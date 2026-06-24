@@ -147,22 +147,57 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveDocumentAsAsync()
     {
-        string? path;
-        if (Document.Store != null)
-        {
-            path = await SaveFilePicker("Save Tour File As…", ["*.zkp"]);
-            if (path == null) return;
-            if (!path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase)) path += ".zkp";
-        }
-        else
-        {
-            path = await SaveFilePicker("Save Tour File As…", ["*.yml"]);
-            if (path == null) return;
-            if (!path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) &&
-                !path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
-                path += ".yml";
-        }
+        // .zkp is always the preferred format; legacy .yml projects are migrated on save.
+        var path = await SaveFilePicker("Save Tour File As…", ["*.zkp"]);
+        if (path == null) return;
+        if (!path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase)) path += ".zkp";
+
+        // Legacy .yml project — migrate loose image files into a new in-memory store.
+        if (Document.Store == null)
+            MigrateToStore();
+
         await DoSaveAsync(path);
+    }
+
+    /// <summary>
+    /// Creates a new <see cref="ZipProjectStore"/>, imports all scene images from the
+    /// filesystem into it, and attaches it to <see cref="Document"/>.
+    /// Called when the user does Save As on a legacy .yml project.
+    /// </summary>
+    private void MigrateToStore()
+    {
+        var store   = ZipProjectStore.CreateEmpty();
+        var baseDir = Document.FilePath != null
+            ? Path.GetDirectoryName(Path.GetFullPath(Document.FilePath))
+            : null;
+
+        foreach (var (id, scene) in Document.Scenes)
+        {
+            if (string.IsNullOrEmpty(scene.Image)) continue;
+
+            var srcPath = Path.IsPathRooted(scene.Image)
+                ? scene.Image
+                : (baseDir != null ? Path.Combine(baseDir, scene.Image) : scene.Image);
+
+            if (!File.Exists(srcPath)) continue;
+
+            var ext = Path.GetExtension(srcPath).ToLowerInvariant();
+            if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+
+            // Drop the old file-path cache entry so the canvas re-decodes from the store.
+            if (!string.IsNullOrEmpty(scene.ResolvedImagePath))
+                BitmapCache.Invalidate(scene.ResolvedImagePath);
+
+            string newKey;
+            using (var fs = File.OpenRead(srcPath))
+                newKey = store.PutImage(id, ext, fs);
+
+            scene.Image         = newKey;
+            scene.BaseDirectory = null;
+        }
+
+        Document.Store    = store;
+        Document.FilePath = null; // path now lives in Store.FilePath after SaveToFile
     }
 
     [RelayCommand]
