@@ -4,6 +4,7 @@ using Dock.Model.Mvvm.Controls;
 using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
+using Zenkei.Services;
 
 namespace Zenkei.ViewModels;
 
@@ -138,22 +139,18 @@ public partial class PropertiesViewModel : Tool
         var store = _main.Document.Store;
         if (store == null) { SceneImageInfo = Path.GetFileName(_scene.Image); return; }
 
-        var ext    = Path.GetExtension(_scene.Image);
-        var format = ImageInfo.GetFormatName(ext);
-
-        // File size from the uncompressed ZIP entry (images are stored without compression).
+        var format    = ImageInfo.GetFormatName(Path.GetExtension(_scene.Image));
         var sizeBytes = store.GetImageEntrySize(_scene.Image);
-        var sizeText  = sizeBytes.HasValue ? ImageInfo.FormatSize(sizeBytes.Value) : "?";
 
-        // Pixel dimensions from the raw image header — no full decode needed.
-        string dimText;
+        (int w, int h)? dims;
         using (var imgStream = store.GetImageStream(_scene.Image))
         {
-            var dims = imgStream != null ? ImageInfo.ReadDimensions(imgStream) : null;
-            dimText = dims.HasValue ? $"{dims.Value.width}×{dims.Value.height}" : "? × ?";
+            var raw = imgStream != null ? ImageInfo.ReadDimensions(imgStream) : null;
+            dims = raw.HasValue ? (raw.Value.width, raw.Value.height) : null;
         }
 
-        SceneImageInfo = $"{format}, {sizeText}, {dimText}";
+        SceneImageInfo = ImageInfo.FormatInfo(format, sizeBytes, dims,
+            SettingsService.Current.ImageInfoStyle);
     }
 
     // ── Private helpers ───────────────────────────────────────────────────────

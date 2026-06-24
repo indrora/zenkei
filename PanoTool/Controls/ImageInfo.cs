@@ -1,3 +1,5 @@
+using Zenkei.Services;
+
 namespace Zenkei.Controls;
 
 /// <summary>
@@ -14,11 +16,64 @@ internal static class ImageInfo
         var e             => e.TrimStart('.').ToUpperInvariant()
     };
 
-    public static string FormatSize(long bytes)
+    public static string FormatSizeMb(long bytes)
     {
         if (bytes >= 1_048_576) return $"{bytes / 1_048_576.0:F1} MB";
         if (bytes >= 1_024)     return $"{bytes / 1_024.0:F0} KB";
         return $"{bytes} B";
+    }
+
+    // Keep the old name as an alias so existing callers don't break.
+    public static string FormatSize(long bytes) => FormatSizeMb(bytes);
+
+    public static string FormatSizeBytes(long bytes) => $"{bytes:N0} B";
+
+    public static string FormatMegapixels(int w, int h) =>
+        $"{w * (long)h / 1_000_000.0:F1} MP";
+
+    /// <summary>
+    /// Builds the image info string for the Properties panel according to
+    /// the user's chosen <see cref="ImageInfoStyle"/>.
+    /// </summary>
+    public static string FormatInfo(
+        string format,
+        long?  bytes,
+        (int w, int h)? dims,
+        ImageInfoStyle style)
+    {
+        var sb = new System.Text.StringBuilder(format);
+
+        var sizeText = bytes.HasValue ? style switch
+        {
+            ImageInfoStyle.MbAndDimensions    => FormatSizeMb(bytes.Value),
+            ImageInfoStyle.BytesAndMegapixels => FormatSizeBytes(bytes.Value),
+            _                                 => null
+        } : null;
+
+        var dimsText = dims.HasValue ? $"{dims.Value.w}×{dims.Value.h}" : "? × ?";
+
+        var mpText = (style == ImageInfoStyle.BytesAndMegapixels && dims.HasValue)
+            ? FormatMegapixels(dims.Value.w, dims.Value.h)
+            : null;
+
+        switch (style)
+        {
+            case ImageInfoStyle.MbAndDimensions:
+                if (sizeText != null) sb.Append(", ").Append(sizeText);
+                sb.Append(", ").Append(dimsText);
+                break;
+
+            case ImageInfoStyle.BytesAndMegapixels:
+                if (sizeText != null) sb.Append(", ").Append(sizeText);
+                if (mpText   != null) sb.Append(", ").Append(mpText);
+                break;
+
+            case ImageInfoStyle.DimensionsOnly:
+                sb.Append(", ").Append(dimsText);
+                break;
+        }
+
+        return sb.ToString();
     }
 
     /// <summary>

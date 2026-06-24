@@ -10,13 +10,32 @@ namespace Zenkei.ViewModels;
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
+    // ── Appearance ────────────────────────────────────────────────────────────
     [ObservableProperty] private ThemeVariantSetting _themeVariant;
     [ObservableProperty] private LookAndFeel _lookAndFeel;
+
+    // ── Performance ───────────────────────────────────────────────────────────
     // NumericUpDown.Value is decimal? — keep as decimal here, convert to int on commit.
     [ObservableProperty] private decimal _bitmapCacheMaxHeight;
 
-    public IEnumerable<ThemeVariantSetting> ThemeVariants => Enum.GetValues<ThemeVariantSetting>();
-    public IEnumerable<LookAndFeel>         LookAndFeels  => Enum.GetValues<LookAndFeel>();
+    // ── Scene info display ────────────────────────────────────────────────────
+    [ObservableProperty] private ImageInfoStyle _imageInfoStyle;
+
+    // ── Import transcoding ────────────────────────────────────────────────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(JpegQualityEnabled))]
+    private bool _transcodeToJpeg;
+
+    // NumericUpDown.Value is decimal?
+    [ObservableProperty] private decimal _jpegQuality;
+
+    /// <summary>True when the quality spinner should be interactive.</summary>
+    public bool JpegQualityEnabled => TranscodeToJpeg;
+
+    // ── Enum collections for combo boxes ─────────────────────────────────────
+    public IEnumerable<ThemeVariantSetting> ThemeVariants   => Enum.GetValues<ThemeVariantSetting>();
+    public IEnumerable<LookAndFeel>         LookAndFeels    => Enum.GetValues<LookAndFeel>();
+    public IEnumerable<ImageInfoStyle>      ImageInfoStyles => Enum.GetValues<ImageInfoStyle>();
 
     public SettingsViewModel()
     {
@@ -24,14 +43,21 @@ public partial class SettingsViewModel : ObservableObject
         _themeVariant       = s.ThemeVariant;
         _lookAndFeel        = s.LookAndFeel;
         _bitmapCacheMaxHeight = s.BitmapCacheMaxHeight;
+        _imageInfoStyle     = s.ImageInfoStyle;
+        _transcodeToJpeg    = s.TranscodeToJpeg;
+        _jpegQuality        = s.JpegQuality;
     }
 
     /// <summary>Persist the working copy and apply to the running application.</summary>
     public void Commit()
     {
-        SettingsService.Current.ThemeVariant      = ThemeVariant;
-        SettingsService.Current.LookAndFeel       = LookAndFeel;
-        SettingsService.Current.BitmapCacheMaxHeight = (int)BitmapCacheMaxHeight;
+        var s = SettingsService.Current;
+        s.ThemeVariant        = ThemeVariant;
+        s.LookAndFeel         = LookAndFeel;
+        s.BitmapCacheMaxHeight = (int)BitmapCacheMaxHeight;
+        s.ImageInfoStyle      = ImageInfoStyle;
+        s.TranscodeToJpeg     = TranscodeToJpeg;
+        s.JpegQuality         = (int)Math.Clamp(JpegQuality, 1, 100);
         SettingsService.Save();
         SettingsService.Apply();
     }
