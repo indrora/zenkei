@@ -6,6 +6,7 @@ using Dock.Model.Mvvm.Controls;
 using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
+using Zenkei.Services;
 using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
@@ -154,12 +155,12 @@ public partial class SceneListViewModel : Tool
             if (string.IsNullOrEmpty(id)) id = "Scene";
             id = UniqueId(id, _main.Document.Scenes.Keys);
 
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+            var origExt = Path.GetExtension(path).ToLowerInvariant();
+            if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
 
             string imageKey;
-            using (var fs = File.OpenRead(path))
-                imageKey = store.PutImage(id, ext, fs);
+            var (imgStream, finalExt) = PrepareImageForStore(path, origExt);
+            using (imgStream) imageKey = store.PutImage(id, finalExt, imgStream);
 
             var scene = new Scene { Id = id, Image = imageKey, Title = id };
             _main.Document.Scenes[id] = scene;
@@ -246,12 +247,12 @@ public partial class SceneListViewModel : Tool
         if (!string.IsNullOrEmpty(oldKey))
             BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
 
-        var ext = Path.GetExtension(path).ToLowerInvariant();
-        if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+        var origExt = Path.GetExtension(path).ToLowerInvariant();
+        if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
 
         string newKey;
-        using (var fs = File.OpenRead(path))
-            newKey = store.PutImage(scene.Id, ext, fs);
+        var (imgStream, finalExt) = PrepareImageForStore(path, origExt);
+        using (imgStream) newKey = store.PutImage(scene.Id, finalExt, imgStream);
 
         scene.Image = newKey;
         _main.MarkDirty();
@@ -366,5 +367,24 @@ public partial class SceneListViewModel : Tool
             var candidate = $"{baseId}_{i}";
             if (!existingIds.Contains(candidate)) return candidate;
         }
+    }
+
+    /// <summary>
+    /// Opens an image file for ingestion into the store.  If the Transcode to JPEG
+    /// setting is on and the file is not already a JPEG, transcodes via Skia first.
+    /// Returns a stream (owned by caller) and the effective extension (".jpg" or original).
+    /// </summary>
+    private static (Stream stream, string ext) PrepareImageForStore(string sourcePath, string origExt)
+    {
+        var s       = SettingsService.Current;
+        var isJpeg  = origExt is ".jpg" or ".jpeg";
+
+        if (s.TranscodeToJpeg && !isJpeg)
+        {
+            using var fs = File.OpenRead(sourcePath);
+            return (JpegTranscoder.Transcode(fs, s.JpegQuality), ".jpg");
+        }
+
+        return (File.OpenRead(sourcePath), origExt);
     }
 }
