@@ -18,7 +18,12 @@ namespace Zenkei.Serialization;
 /// </summary>
 public static class PannellumExporter
 {
-    public static void Export(TourDocument doc, string outputDir, string? tourBaseDir = null, Action<string>? log = null)
+    /// <param name="onProgress">
+    /// Called after each scene image is written: (scenesCopied, totalScenes).
+    /// Invoked on the calling thread — marshal to the UI thread if needed.
+    /// </param>
+    public static void Export(TourDocument doc, string outputDir, string? tourBaseDir = null,
+        Action<string>? log = null, Action<int, int>? onProgress = null)
     {
         Directory.CreateDirectory(outputDir);
         Directory.CreateDirectory(Path.Combine(outputDir, "images"));
@@ -39,16 +44,21 @@ public static class PannellumExporter
 
         // Copy images — from ZIP store for .zkp projects, from filesystem for legacy .yml
         var imageMap = new Dictionary<string, string>(); // sceneId → relative images/ path
-        foreach (var (id, scene) in doc.Scenes)
+        var sceneEntries = doc.Scenes
+            .Where(kv => !string.IsNullOrEmpty(kv.Value.Image))
+            .ToList();
+        int total = sceneEntries.Count;
+        int copied = 0;
+
+        foreach (var (id, scene) in sceneEntries)
         {
-            if (string.IsNullOrEmpty(scene.Image)) continue;
-            var ext      = Path.GetExtension(scene.Image).ToLowerInvariant();
+            var ext      = Path.GetExtension(scene.Image!).ToLowerInvariant();
             var destName = $"{id}{ext}";
             var destPath = Path.Combine(outputDir, "images", destName);
 
             if (doc.Store != null)
             {
-                using var imgStream = doc.Store.GetImageStream(scene.Image);
+                using var imgStream = doc.Store.GetImageStream(scene.Image!);
                 if (imgStream == null)
                 {
                     log?.Invoke($"Warning: image not found in archive for scene '{id}': {scene.Image}");
@@ -59,9 +69,9 @@ public static class PannellumExporter
             }
             else
             {
-                var srcImage = Path.IsPathRooted(scene.Image)
-                    ? scene.Image
-                    : Path.Combine(baseDir, scene.Image);
+                var srcImage = Path.IsPathRooted(scene.Image!)
+                    ? scene.Image!
+                    : Path.Combine(baseDir, scene.Image!);
                 if (!File.Exists(srcImage))
                 {
                     log?.Invoke($"Warning: image not found for scene '{id}': {srcImage}");
@@ -71,6 +81,7 @@ public static class PannellumExporter
             }
             imageMap[id] = $"images/{destName}";
             log?.Invoke($"Copied image: {destName}");
+            onProgress?.Invoke(++copied, total);
         }
 
         // Copy user icons

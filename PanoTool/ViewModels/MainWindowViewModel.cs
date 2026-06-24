@@ -43,6 +43,20 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private string _memoryUsageText = "";
 
+    // ── Progress reporting ────────────────────────────────────────────────────
+
+    /// 0.0–1.0; meaningful only when IsProgressVisible is true.
+    [ObservableProperty]
+    private double _progressValue;
+
+    /// Short human-readable description of the running operation.
+    [ObservableProperty]
+    private string _progressText = "";
+
+    /// True while a long-running operation (export, pre-cache) is active.
+    [ObservableProperty]
+    private bool _isProgressVisible;
+
     public string WindowTitle => Document.CurrentPath != null
         ? $"{Path.GetFileName(Document.CurrentPath)}{(IsDirty ? "*" : "")} — Zenkei"
         : $"Untitled{(IsDirty ? "*" : "")} — Zenkei";
@@ -100,6 +114,26 @@ public partial class MainWindowViewModel : ViewModelBase
     public ICommand RemoveSceneCommand => SceneList.RemoveSceneCommand;
 
     public ICommand ZoomFitCommand => new RelayCommand(() => { });
+
+    private void BeginProgress(string text)
+    {
+        ProgressText    = text;
+        ProgressValue   = 0;
+        IsProgressVisible = true;
+    }
+
+    private void UpdateProgress(int current, int total, string? text = null)
+    {
+        ProgressValue = total > 0 ? (double)current / total : 0;
+        if (text != null) ProgressText = text;
+    }
+
+    private void EndProgress()
+    {
+        IsProgressVisible = false;
+        ProgressValue     = 0;
+        ProgressText      = "";
+    }
 
     [RelayCommand]
     private async Task OpenSettings() =>
@@ -227,15 +261,37 @@ public partial class MainWindowViewModel : ViewModelBase
         var outDir = await SaveFilePicker("Export to folder (choose any file in target folder)", []);
         if (outDir == null) return;
         outDir = Path.GetDirectoryName(outDir) ?? outDir;
+
+        // Capture document ref before leaving the UI thread.
+        var doc = Document;
+        int total = doc.Scenes.Count(kv => !string.IsNullOrEmpty(kv.Value.Image));
+
+        BeginProgress($"Exporting 0/{total} scenes…");
+
+        // Progress callback marshals back to the UI thread.
+        var uiProgress = new Progress<(int current, int total2, string msg)>(p =>
+        {
+            UpdateProgress(p.current, p.total2, $"Exporting {p.current}/{p.total2} scenes…");
+            AppLog.Info(p.msg);
+        });
+
         try
         {
             AppLog.Info($"Exporting to: {outDir}");
-            PannellumExporter.Export(Document, outDir, log: msg => AppLog.Info(msg));
+            await Task.Run(() =>
+                PannellumExporter.Export(doc, outDir,
+                    log: msg => ((IProgress<(int,int,string)>)uiProgress).Report((0, 0, msg)),
+                    onProgress: (cur, tot) =>
+                        ((IProgress<(int,int,string)>)uiProgress).Report((cur, tot, $"Scene {cur}/{tot}"))));
             AppLog.Info("Export complete.");
         }
         catch (Exception ex)
         {
             await ShowError("Export failed", ex.Message);
+        }
+        finally
+        {
+            EndProgress();
         }
     }
 
@@ -306,29 +362,35 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     private async Task PreCacheAsync(TourDocument doc)
     {
-        await Task.Delay(300); // Let the window paint first
+        await Task.Delay(300); // let the window paint first
         var store = doc.Store;
         if (store == null) return;
 
-        int count = 0;
-        foreach (var scene in doc.Scenes.Values.ToList())
+        var scenes = doc.Scenes.Values
+            .Where(s => !string.IsNullOrEmpty(s.Image))
+            .ToList();
+        if (scenes.Count == 0) return;
+
+        BeginProgress($"Pre-caching 0/{scenes.Count} scenes…");
+
+        for (int i = 0; i < scenes.Count; i++)
         {
-            if (string.IsNullOrEmpty(scene.Image)) continue;
-            var key = store.CacheKeyFor(scene.Image);
-            await Dispatcher.UIThread.InvokeAsync(
-                () => BitmapCache.Get(key, () => store.GetImageStream(scene.Image)),
-                DispatcherPriority.Background);
-            count++;
+            var scene = scenes[i];
+            var key   = store.CacheKeyFor(scene.Image!);
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                UpdateProgress(i, scenes.Count, $"Pre-caching {i + 1}/{scenes.Count} scenes…");
+                BitmapCache.Get(key, () => store.GetImageStream(scene.Image!));
+            }, DispatcherPriority.Background);
         }
 
-        if (count > 0)
+        await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            // Thumbnails in the tree can now be filled from the warm cache.
-            await Dispatcher.UIThread.InvokeAsync(
-                () => SceneList.RefreshThumbnails(),
-                DispatcherPriority.Background);
-            AppLog.Info($"Pre-cached {count} scene image(s).");
-        }
+            SceneList.RefreshThumbnails();
+            EndProgress();
+        }, DispatcherPriority.Background);
+
+        AppLog.Info($"Pre-cached {scenes.Count} scene image(s).");
     }
 
     // ── Scene / tab management ────────────────────────────────────────────────
