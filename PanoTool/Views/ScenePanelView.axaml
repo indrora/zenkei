@@ -56,9 +56,11 @@
                 <MenuItem Header="Remove Scene"   Command="{Binding RemoveCommand}"/>
               </ContextMenu>
             </StackPanel.ContextMenu>
-            <!-- Coloured square mimics VS file-type icon -->
-            <Border Width="9" Height="9" Background="#4A9EFF"
-                    CornerRadius="2" VerticalAlignment="Center"/>
+            <!-- Thumbnail strip; falls back to a blue rectangle while loading -->
+            <Border Width="32" Height="18" ClipToBounds="True"
+                    CornerRadius="2" Background="#1A2A3A" VerticalAlignment="Center">
+              <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+            </Border>
             <!-- Default-scene home indicator -->
             <TextBlock Text="⌂"
                        IsVisible="{Binding IsDefaultScene}"

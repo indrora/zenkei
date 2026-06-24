@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Zenkei.Models;
@@ -84,11 +85,22 @@ public sealed class SceneItemNode : SceneTreeNode
     private readonly SceneListViewModel _list;
     private readonly TourDefaults _defaults;
 
-    public override string Icon => ""; // rendered as a small coloured square in AXAML
+    public override string Icon => ""; // rendered as thumbnail in AXAML
 
     // Manual override because [ObservableProperty] cannot produce an override accessor.
     private string _label;
     public override string Label => _label;
+
+    /// Scene thumbnail decoded from BitmapCache; null until RefreshThumbnails() is called.
+    private Bitmap? _thumbnail;
+    public Bitmap? Thumbnail
+    {
+        get => _thumbnail;
+        private set { _thumbnail = value; OnPropertyChanged(); }
+    }
+
+    /// Called by SceneListViewModel to push a freshly-decoded bitmap.
+    internal void SetThumbnail(Bitmap? bmp) => Thumbnail = bmp;
 
     public bool IsDefaultScene => _defaults.FirstScene == Scene.Id;
 
@@ -107,6 +119,7 @@ public sealed class SceneItemNode : SceneTreeNode
         _defaults = defaults;
         _label   = scene.Id;
         defaults.PropertyChanged += OnDefaultsChanged;
+        scene.PropertyChanged  += OnScenePropertyChanged;
 
         // Only markers are direct children; InitialPovNode and ImageFileNode
         // are no longer shown in the tree (their data is in the scene Properties).
@@ -131,6 +144,14 @@ public sealed class SceneItemNode : SceneTreeNode
     {
         if (e.PropertyName == nameof(TourDefaults.FirstScene))
             OnPropertyChanged(nameof(IsDefaultScene));
+    }
+
+    private void OnScenePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        // When the scene's image changes, clear the stale thumbnail immediately.
+        // SceneListViewModel will push a new one after importing the replacement.
+        if (e.PropertyName == nameof(Scene.Image))
+            Thumbnail = null;
     }
 
     private void OnMarkersChanged(object? sender, NotifyCollectionChangedEventArgs e)
