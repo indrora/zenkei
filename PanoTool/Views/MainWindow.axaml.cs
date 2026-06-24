@@ -89,6 +89,12 @@ public partial class MainWindow : Window
 
         vm.ConfirmDialogDelegate = async (title, message) =>
             await new ConfirmDialog(title, message).ShowAsync(this);
+
+        vm.NewProjectDialogDelegate = async () =>
+            await new NewProjectDialog().ShowAsync(this);
+
+        vm.ProjectSettingsDialogDelegate = async (doc, sceneIds) =>
+            await new ProjectSettingsDialog(doc, sceneIds).ShowAsync(this);
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)

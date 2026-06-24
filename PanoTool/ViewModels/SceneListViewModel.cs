@@ -6,6 +6,7 @@ using Dock.Model.Mvvm.Controls;
 using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
+using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
@@ -38,6 +39,9 @@ public partial class SceneListViewModel : Tool
     private SceneTreeNode? _selectedTreeNode;
 
     public bool HasSelectedScene => SelectedScene != null;
+
+    /// The store for the currently open document; used for thumbnail loading.
+    internal ZipProjectStore? ProjectStore { get; private set; }
 
     public SceneListViewModel(MainWindowViewModel main)
     {
@@ -98,8 +102,7 @@ public partial class SceneListViewModel : Tool
                 case SceneItemNode sn:
                     SelectedScene = sn.Scene;
                     // Directly update Properties in case SelectedScene didn't change
-                    // (OnSelectedSceneChanged is skipped when the value is the same,
-                    // e.g. user was viewing a marker and then re-selects the scene node).
+                    // (OnSelectedSceneChanged is skipped when the value is the same).
                     _main.Properties.SetScene(sn.Scene);
                     break;
 
@@ -109,14 +112,11 @@ public partial class SceneListViewModel : Tool
                     break;
 
                 case ImageFileNode ifn:
-                    // Show the scene properties (Image path now editable there).
                     SelectedScene = ifn.RelatedScene;
                     break;
 
                 case MarkerItemNode mn:
                     SelectedScene = mn.RelatedScene;
-                    // Setting SelectedMarker on the editor triggers Properties.SetMarker via
-                    // PanoramaEditorViewModel.OnSelectedMarkerChanged.
                     if (mn.RelatedScene != null)
                     {
                         var editor = _main.GetOrCreateEditor(mn.RelatedScene);
@@ -145,64 +145,31 @@ public partial class SceneListViewModel : Tool
             ["*.jpg", "*.jpeg", "*.png", "*.webp"]);
 
         var store = _main.Document.Store;
+        if (store == null) return; // should not happen — all docs use a store now
 
-        if (store != null)
+        foreach (var path in files)
         {
-            // ZIP mode: import images into the archive
-            foreach (var path in files)
-            {
-                var rawId = Path.GetFileNameWithoutExtension(path);
-                var id    = new string(rawId.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-                if (string.IsNullOrEmpty(id)) id = "Scene";
-                id = UniqueId(id, _main.Document.Scenes.Keys);
+            var rawId = Path.GetFileNameWithoutExtension(path);
+            var id    = new string(rawId.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+            if (string.IsNullOrEmpty(id)) id = "Scene";
+            id = UniqueId(id, _main.Document.Scenes.Keys);
 
-                var ext = Path.GetExtension(path).ToLowerInvariant();
-                if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            if (string.IsNullOrEmpty(ext)) ext = ".jpg";
 
-                string imageKey;
-                using (var fs = File.OpenRead(path))
-                    imageKey = store.PutImage(id, ext, fs);
+            string imageKey;
+            using (var fs = File.OpenRead(path))
+                imageKey = store.PutImage(id, ext, fs);
 
-                var scene = new Scene { Id = id, Image = imageKey, Title = id };
-                _main.Document.Scenes[id] = scene;
-                Scenes.Add(scene);
-                _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
-                _main.MarkDirty();
-                SelectedScene = scene;
-            }
-        }
-        else
-        {
-            // Legacy .yml mode: require images to live inside the project directory
-            var projectBaseDir = _main.Document.FilePath != null
-                ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
-                : null;
-
-            foreach (var path in files)
-            {
-                string imagePath;
-                try { imagePath = _main.RelativizeImagePath(path); }
-                catch (ArgumentException ex)
-                {
-                    await _main.ShowErrorAsync("Image rejected", ex.Message);
-                    continue;
-                }
-
-                if (IsDuplicateImage(path, projectBaseDir))
-                {
-                    await _main.ShowErrorAsync("Duplicate image",
-                        $"Another scene already uses this image:\n{Path.GetFileName(path)}");
-                    continue;
-                }
-
-                var scene = CreateSceneFromImagePath(imagePath);
-                scene.BaseDirectory = projectBaseDir;
-                _main.Document.Scenes[scene.Id] = scene;
-                Scenes.Add(scene);
-                _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
-                _main.MarkDirty();
-                SelectedScene = scene;
-            }
+            var scene = new Scene { Id = id, Image = imageKey, Title = id };
+            _main.Document.Scenes[id] = scene;
+            Scenes.Add(scene);
+            var node = new SceneItemNode(scene, this, _main.Document.Default);
+            _scenesFolder?.AddScene(node);
+            _main.MarkDirty();
+            // Seed thumbnail immediately so the tree row doesn't stay blank.
+            RefreshThumbnailFor(scene);
+            SelectedScene = scene;
         }
     }
 
@@ -231,7 +198,6 @@ public partial class SceneListViewModel : Tool
 
         Scenes.Move(idx, newIdx);
 
-        // Mirror the reorder in the tree folder children
         if (_scenesFolder != null)
         {
             var node = _scenesFolder.Find(SelectedScene);
@@ -245,11 +211,9 @@ public partial class SceneListViewModel : Tool
             }
         }
 
-        // Rebuild dict in new order so the serialiser emits scenes in the right sequence
         _main.Document.Scenes = Scenes.ToDictionary(s => s.Id, s => s);
         _main.MarkDirty();
 
-        // Re-evaluate can-execute for both commands after the move
         MoveSceneUpCommand.NotifyCanExecuteChanged();
         MoveSceneDownCommand.NotifyCanExecuteChanged();
     }
@@ -276,53 +240,22 @@ public partial class SceneListViewModel : Tool
         if (string.IsNullOrEmpty(path)) return;
 
         var store = _main.Document.Store;
+        if (store == null) return;
 
-        if (store != null)
-        {
-            // ZIP mode: replace entry in the archive
-            var oldKey = scene.Image;
-            if (!string.IsNullOrEmpty(oldKey))
-                BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
+        var oldKey = scene.Image;
+        if (!string.IsNullOrEmpty(oldKey))
+            BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
 
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (string.IsNullOrEmpty(ext)) ext = ".jpg";
 
-            string newKey;
-            using (var fs = File.OpenRead(path))
-                newKey = store.PutImage(scene.Id, ext, fs);
+        string newKey;
+        using (var fs = File.OpenRead(path))
+            newKey = store.PutImage(scene.Id, ext, fs);
 
-            scene.Image = newKey;
-            _main.MarkDirty();
-        }
-        else
-        {
-            // Legacy .yml mode: validate path is inside the project directory
-            string imagePath;
-            try { imagePath = _main.RelativizeImagePath(path); }
-            catch (ArgumentException ex)
-            {
-                await _main.ShowErrorAsync("Image rejected", ex.Message);
-                return;
-            }
-
-            var baseDir = _main.Document.FilePath != null
-                ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
-                : null;
-            if (IsDuplicateImage(path, baseDir, excludeScene: scene))
-            {
-                await _main.ShowErrorAsync("Duplicate image",
-                    $"Another scene already uses this image:\n{Path.GetFileName(path)}");
-                return;
-            }
-
-            var oldResolved = scene.ResolvedImagePath;
-            if (!string.IsNullOrEmpty(oldResolved))
-                BitmapCache.Invalidate(oldResolved);
-
-            scene.Image = imagePath;
-            scene.BaseDirectory = baseDir;
-            _main.MarkDirty();
-        }
+        scene.Image = newKey;
+        _main.MarkDirty();
+        RefreshThumbnailFor(scene);
     }
 
     /// <summary>Removes a marker from its scene and resets Properties to the scene.</summary>
@@ -366,14 +299,13 @@ public partial class SceneListViewModel : Tool
             _subscribedScene = null;
         }
 
-        // Invalidate the cached TourSubject so a fresh one wraps the new document.
         _tourSubject = null;
+        ProjectStore = doc.Store;
 
         Scenes.Clear();
         foreach (var scene in doc.Scenes.Values)
             Scenes.Add(scene);
 
-        // Build the project tree.
         _scenesFolder = new ScenesFolderNode();
         foreach (var scene in doc.Scenes.Values)
             _scenesFolder.AddScene(new SceneItemNode(scene, this, doc.Default));
@@ -387,41 +319,44 @@ public partial class SceneListViewModel : Tool
         SelectedScene = Scenes.FirstOrDefault();
     }
 
-    // ── Tree helpers ──────────────────────────────────────────────────────────
+    // ── Thumbnail helpers ─────────────────────────────────────────────────────
 
     /// <summary>
-    /// Refreshes the tree label for a scene node after an ID rename.
-    /// Called by <see cref="MainWindowViewModel.TryRenameScene"/> on success.
+    /// Loads thumbnails for all visible scene nodes from BitmapCache.
+    /// Called after PreCacheAsync warms the cache.
     /// </summary>
+    internal void RefreshThumbnails()
+    {
+        if (_scenesFolder == null || ProjectStore == null) return;
+        foreach (var node in _scenesFolder.Children.OfType<SceneItemNode>())
+            LoadNodeThumbnail(node);
+    }
+
+    /// <summary>
+    /// Refreshes the thumbnail for one specific scene's tree node.
+    /// Called immediately after an image import or change.
+    /// </summary>
+    internal void RefreshThumbnailFor(Scene scene)
+    {
+        if (_scenesFolder == null || ProjectStore == null) return;
+        var node = _scenesFolder.Find(scene);
+        if (node != null) LoadNodeThumbnail(node);
+    }
+
+    private void LoadNodeThumbnail(SceneItemNode node)
+    {
+        if (ProjectStore == null || string.IsNullOrEmpty(node.Scene.Image)) return;
+        var key = ProjectStore.CacheKeyFor(node.Scene.Image);
+        var bmp = BitmapCache.Get(key, () => ProjectStore.GetImageStream(node.Scene.Image));
+        node.SetThumbnail(bmp);
+    }
+
+    // ── Tree helpers ──────────────────────────────────────────────────────────
+
     public void RefreshSceneNodeLabel(Scene scene) =>
         _scenesFolder?.Find(scene)?.RefreshLabel();
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /// <summary>
-    /// Returns true if any scene (other than <paramref name="excludeScene"/>) already
-    /// references the same resolved absolute image path as <paramref name="candidatePath"/>.
-    /// </summary>
-    private bool IsDuplicateImage(string candidatePath, string? baseDir, Scene? excludeScene = null)
-    {
-        var resolved = Path.GetFullPath(candidatePath);
-        return _main.Document.Scenes.Values
-            .Where(s => s != excludeScene && !string.IsNullOrEmpty(s.Image))
-            .Select(s => Path.IsPathRooted(s.Image)
-                ? Path.GetFullPath(s.Image)
-                : Path.GetFullPath(Path.Combine(baseDir ?? ".", s.Image)))
-            .Any(r => string.Equals(r, resolved, StringComparison.OrdinalIgnoreCase));
-    }
-
     // ── Static helpers ────────────────────────────────────────────────────────
-
-    internal static Scene CreateSceneFromImagePath(string imagePath)
-    {
-        var raw = Path.GetFileNameWithoutExtension(imagePath);
-        var id  = new string(raw.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-        if (string.IsNullOrEmpty(id)) id = "Scene";
-        return new Scene { Id = id, Image = imagePath, Title = id };
-    }
 
     public static string UniqueId(string baseId, ICollection<string> existingIds)
     {
