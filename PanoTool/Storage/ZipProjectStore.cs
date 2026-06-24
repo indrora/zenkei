@@ -113,6 +113,12 @@ public sealed class ZipProjectStore : IDisposable
     public void DeleteImage(string key) => _archive.GetEntry(key)?.Delete();
 
     /// <summary>
+    /// Returns the uncompressed byte length of the stored image entry, or null if not found.
+    /// Images are stored without compression, so this equals the original file size.
+    /// </summary>
+    public long? GetImageEntrySize(string key) => _archive.GetEntry(key)?.Length;
+
+    /// <summary>
     /// Returns a stable <see cref="BitmapCache"/> key for <paramref name="entryKey"/>
     /// that is unique to this store instance.
     /// </summary>

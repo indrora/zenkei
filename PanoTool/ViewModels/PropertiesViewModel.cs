@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Dock.Model.Mvvm.Controls;
+using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 
@@ -32,6 +33,11 @@ public partial class PropertiesViewModel : Tool
     [NotifyCanExecuteChangedFor(nameof(ChangeSceneImageCommand))]
     private object? _subject;
 
+    /// Human-readable image metadata for the selected scene:
+    /// e.g. "JPEG, 24.3 MB, 20000×10000" or "(no image)".
+    [ObservableProperty]
+    private string _sceneImageInfo = "";
+
     public PropertiesViewModel(MainWindowViewModel main)
     {
         _main    = main;
@@ -62,8 +68,11 @@ public partial class PropertiesViewModel : Tool
     public void SetScene(Scene? scene)
     {
         DropAll();
+        if (scene != null)
+            scene.PropertyChanged += OnScenePropertyChanged;
         _scene  = scene;
         Subject = scene;
+        RefreshImageInfo();
     }
 
     public void SetMarker(MarkerBase? marker, Scene? scene)
@@ -71,11 +80,12 @@ public partial class PropertiesViewModel : Tool
         DropAll();
         _scene = scene;
 
-        if (marker == null) { Subject = scene; return; }
+        if (marker == null) { Subject = scene; RefreshImageInfo(); return; }
 
         _marker = marker;
         marker.PropertyChanged += OnMarkerChanged;
         Subject = marker;
+        RefreshImageInfo();
     }
 
     public bool CanDeleteMarker  => _marker != null;
@@ -115,6 +125,37 @@ public partial class PropertiesViewModel : Tool
     public void UpdateMarkerCoords(double yaw, double pitch)
         => _marker?.NotifyCoordsChanged();
 
+    // ── Image info ────────────────────────────────────────────────────────────
+
+    private void RefreshImageInfo()
+    {
+        if (_scene == null || string.IsNullOrEmpty(_scene.Image))
+        {
+            SceneImageInfo = "(no image)";
+            return;
+        }
+
+        var store = _main.Document.Store;
+        if (store == null) { SceneImageInfo = Path.GetFileName(_scene.Image); return; }
+
+        var ext    = Path.GetExtension(_scene.Image);
+        var format = ImageInfo.GetFormatName(ext);
+
+        // File size from the uncompressed ZIP entry (images are stored without compression).
+        var sizeBytes = store.GetImageEntrySize(_scene.Image);
+        var sizeText  = sizeBytes.HasValue ? ImageInfo.FormatSize(sizeBytes.Value) : "?";
+
+        // Pixel dimensions from the raw image header — no full decode needed.
+        string dimText;
+        using (var imgStream = store.GetImageStream(_scene.Image))
+        {
+            var dims = imgStream != null ? ImageInfo.ReadDimensions(imgStream) : null;
+            dimText = dims.HasValue ? $"{dims.Value.width}×{dims.Value.height}" : "? × ?";
+        }
+
+        SceneImageInfo = $"{format}, {sizeText}, {dimText}";
+    }
+
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private void DropAll()
@@ -125,11 +166,24 @@ public partial class PropertiesViewModel : Tool
             _marker = null;
         }
 
+        if (_scene != null)
+        {
+            _scene.PropertyChanged -= OnScenePropertyChanged;
+            // Do NOT null _scene here — callers re-assign immediately after DropAll.
+        }
+
         if (_tourSubject != null)
         {
             _tourSubject.PropertyChanged -= OnTourSubjectChanged;
             _tourSubject = null;
         }
+    }
+
+    private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        _main.MarkDirty();
+        if (e.PropertyName == nameof(Scene.Image))
+            RefreshImageInfo();
     }
 
     private void OnMarkerChanged(object? sender, PropertyChangedEventArgs e)
