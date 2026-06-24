@@ -84,6 +84,13 @@ public partial class MainWindow : Window
         vm.InputDialogDelegate = async (title, prompt, defaultValue) =>
             await new InputDialog(title, prompt, defaultValue).ShowAsync(this);
 
+        vm.FolderPickerDelegate = async (title) =>
+        {
+            var opts = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
+            var folders = await StorageProvider.OpenFolderPickerAsync(opts);
+            return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
+        };
+
         vm.OpenSettingsDelegate = async () =>
             await new SettingsWindow().ShowDialog(this);
 

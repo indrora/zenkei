@@ -71,6 +71,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public Func<string, string[], Task<IEnumerable<string>>>? FilePickerDelegate      { get; set; }
     public Func<string, string[], Task<string?>>?             SaveFilePickerDelegate  { get; set; }
     public Func<string, string[], Task<string?>>?             OpenFilePickerDelegate  { get; set; }
+    /// Returns the chosen directory path, or null if the user cancelled.
+    public Func<string, Task<string?>>?                       FolderPickerDelegate    { get; set; }
     public Func<string, string, Task>?                        ShowErrorDelegate       { get; set; }
     /// title, prompt, defaultValue → user string or null on cancel
     public Func<string, string, string, Task<string?>>?       InputDialogDelegate     { get; set; }
@@ -258,9 +260,13 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task ExportAsync()
     {
-        var outDir = await SaveFilePicker("Export to folder (choose any file in target folder)", []);
+        var outDir = FolderPickerDelegate != null
+            ? await FolderPickerDelegate("Choose export folder")
+            : await SaveFilePicker("Export — choose a file inside the target folder", []);
         if (outDir == null) return;
-        outDir = Path.GetDirectoryName(outDir) ?? outDir;
+        // SaveFilePicker fallback gives a file path; take the directory.
+        if (!Directory.Exists(outDir))
+            outDir = Path.GetDirectoryName(outDir) ?? outDir;
 
         // Capture document ref before leaving the UI thread.
         var doc = Document;
