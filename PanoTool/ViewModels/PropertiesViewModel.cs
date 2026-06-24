@@ -1,10 +1,8 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Dock.Model.Mvvm.Controls;
-using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
-using Zenkei.Services;
 
 namespace Zenkei.ViewModels;
 
@@ -31,13 +29,7 @@ public partial class PropertiesViewModel : Tool
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanDeleteMarker))]
     [NotifyPropertyChangedFor(nameof(IsSceneSelected))]
-    [NotifyCanExecuteChangedFor(nameof(ChangeSceneImageCommand))]
     private object? _subject;
-
-    /// Human-readable image metadata for the selected scene:
-    /// e.g. "JPEG, 24.3 MB, 20000×10000" or "(no image)".
-    [ObservableProperty]
-    private string _sceneImageInfo = "";
 
     public PropertiesViewModel(MainWindowViewModel main)
     {
@@ -73,7 +65,6 @@ public partial class PropertiesViewModel : Tool
             scene.PropertyChanged += OnScenePropertyChanged;
         _scene  = scene;
         Subject = scene;
-        RefreshImageInfo();
     }
 
     public void SetMarker(MarkerBase? marker, Scene? scene)
@@ -81,23 +72,15 @@ public partial class PropertiesViewModel : Tool
         DropAll();
         _scene = scene;
 
-        if (marker == null) { Subject = scene; RefreshImageInfo(); return; }
+        if (marker == null) { Subject = scene; return; }
 
         _marker = marker;
         marker.PropertyChanged += OnMarkerChanged;
         Subject = marker;
-        RefreshImageInfo();
     }
 
     public bool CanDeleteMarker  => _marker != null;
     public bool IsSceneSelected  => Subject is Scene;
-
-    [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(IsSceneSelected))]
-    private async Task ChangeSceneImage()
-    {
-        if (_scene != null)
-            await _main.SceneList.ChangeSceneImageAsync(_scene);
-    }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void DeleteSelectedMarker()
@@ -126,33 +109,6 @@ public partial class PropertiesViewModel : Tool
     public void UpdateMarkerCoords(double yaw, double pitch)
         => _marker?.NotifyCoordsChanged();
 
-    // ── Image info ────────────────────────────────────────────────────────────
-
-    private void RefreshImageInfo()
-    {
-        if (_scene == null || string.IsNullOrEmpty(_scene.Image))
-        {
-            SceneImageInfo = "(no image)";
-            return;
-        }
-
-        var store = _main.Document.Store;
-        if (store == null) { SceneImageInfo = Path.GetFileName(_scene.Image); return; }
-
-        var format    = ImageInfo.GetFormatName(Path.GetExtension(_scene.Image));
-        var sizeBytes = store.GetImageEntrySize(_scene.Image);
-
-        (int w, int h)? dims;
-        using (var imgStream = store.GetImageStream(_scene.Image))
-        {
-            var raw = imgStream != null ? ImageInfo.ReadDimensions(imgStream) : null;
-            dims = raw.HasValue ? (raw.Value.width, raw.Value.height) : null;
-        }
-
-        SceneImageInfo = ImageInfo.FormatInfo(format, sizeBytes, dims,
-            SettingsService.Current.ImageInfoStyle);
-    }
-
     // ── Private helpers ───────────────────────────────────────────────────────
 
     private void DropAll()
@@ -177,11 +133,7 @@ public partial class PropertiesViewModel : Tool
     }
 
     private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        _main.MarkDirty();
-        if (e.PropertyName == nameof(Scene.Image))
-            RefreshImageInfo();
-    }
+        => _main.MarkDirty();
 
     private void OnMarkerChanged(object? sender, PropertyChangedEventArgs e)
         => _main.MarkDirty();

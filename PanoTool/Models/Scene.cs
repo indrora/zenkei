@@ -2,7 +2,8 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Zenkei.Models.Markers;
-using Zenkei.PropertyGrid; // [Degrees], [Multiline]
+using Zenkei.PropertyGrid; // [Degrees], [Multiline], [SceneImage]
+using Zenkei.Storage;
 
 namespace Zenkei.Models;
 
@@ -24,8 +25,16 @@ public class Scene : INotifyPropertyChanged
     }
 
     private string _image = "";
-    [Category("Scene"), Description("Panorama image path — edit directly or right-click to browse")]
+    [SceneImage]
+    [Category("Scene"), Description("Panorama image")]
     public string Image { get => _image; set { _image = value; OnPropertyChanged(); } }
+
+    // Runtime-only — injected by SceneListViewModel after load; never serialized.
+    [Browsable(false)]
+    public ZipProjectStore? RuntimeStore { get; set; }
+
+    [Browsable(false)]
+    public Func<Task>? RequestImageReplace { get; set; }
 
     private string _title = "";
     [Category("Scene"), Description("Display name for this scene")]

@@ -30,6 +30,8 @@ public class ZenkeiPropertyGrid : PGControl
         Factories.AddFactory(new MultilineTextCellFactory());
         // SceneIdCellFactory reads SceneNames lazily via the lambda so it always sees the current list.
         Factories.AddFactory(new SceneIdCellFactory(() => SceneNames));
+        // SceneImageCellFactory renders Scene.Image as info text + Replace button (highest priority).
+        Factories.AddFactory(new SceneImageCellFactory());
 
 
         this.DefaultOptionsButton.Content = new FluentIcons.Avalonia.SymbolIcon{ Symbol = FluentIcons.Common.Symbol.Filter };
