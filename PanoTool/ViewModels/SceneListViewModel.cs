@@ -163,6 +163,8 @@ public partial class SceneListViewModel : Tool
             using (imgStream) imageKey = store.PutImage(id, finalExt, imgStream);
 
             var scene = new Scene { Id = id, Image = imageKey, Title = id };
+            scene.RuntimeStore = store;
+            scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
             _main.Document.Scenes[id] = scene;
             Scenes.Add(scene);
             var node = new SceneItemNode(scene, this, _main.Document.Default);
@@ -307,6 +309,13 @@ public partial class SceneListViewModel : Tool
         foreach (var scene in doc.Scenes.Values)
             Scenes.Add(scene);
 
+        // Inject runtime-only state so the PropertyGrid cell factory and image picker work.
+        foreach (var scene in doc.Scenes.Values)
+        {
+            scene.RuntimeStore = doc.Store;
+            scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
+        }
+
         _scenesFolder = new ScenesFolderNode();
         foreach (var scene in doc.Scenes.Values)
             _scenesFolder.AddScene(new SceneItemNode(scene, this, doc.Default));
@@ -317,7 +326,11 @@ public partial class SceneListViewModel : Tool
         TreeNodes.Clear();
         TreeNodes.Add(root);
 
-        SelectedScene = Scenes.FirstOrDefault();
+        // Open the scene designated as default; fall back to first.
+        var defaultId = doc.Default.FirstScene;
+        SelectedScene = (!string.IsNullOrEmpty(defaultId) && doc.Scenes.TryGetValue(defaultId, out var defScene))
+            ? defScene
+            : Scenes.FirstOrDefault();
     }
 
     // ── Thumbnail helpers ─────────────────────────────────────────────────────
