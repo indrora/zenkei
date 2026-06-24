@@ -14,12 +14,6 @@
       <DockPanel>
         <TextBlock Text="Explorer" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
-          <Button Command="{Binding MoveSceneUpCommand}"
-                  ToolTip.Tip="Move selected scene up"
-                  Padding="6,2">↑</Button>
-          <Button Command="{Binding MoveSceneDownCommand}"
-                  ToolTip.Tip="Move selected scene down"
-                  Padding="6,2">↓</Button>
           <Button Command="{Binding AddImageCommand}"
                   ToolTip.Tip="Add image as new scene"
                   Padding="6,2">+</Button>
@@ -65,6 +59,11 @@
             <!-- Coloured square mimics VS file-type icon -->
             <Border Width="9" Height="9" Background="#4A9EFF"
                     CornerRadius="2" VerticalAlignment="Center"/>
+            <!-- Default-scene home indicator -->
+            <TextBlock Text="⌂"
+                       IsVisible="{Binding IsDefaultScene}"
+                       Foreground="#FFD700" FontSize="12" VerticalAlignment="Center"
+                       ToolTip.Tip="Default scene"/>
             <TextBlock Text="{Binding Label}"
                        FontFamily="Cascadia Code,Consolas,Courier New,monospace"
                        FontSize="12" VerticalAlignment="Center"/>

@@ -48,6 +48,7 @@ public sealed class TourSubject : INotifyPropertyChanged
         set { _doc.Default.HFov = value; Notify(); }
     }
 
+    [SceneId]
     [Category("Defaults"), Description("ID of the scene shown first when the tour loads")]
     public string InitialScene
     {

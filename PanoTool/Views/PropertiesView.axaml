@@ -6,7 +6,7 @@
              x:DataType="vm:PropertiesViewModel"
              MinWidth="200">
 
-  <Grid RowDefinitions="*,Auto">
+  <Grid RowDefinitions="*,Auto,Auto">
     <!-- Shown when nothing is selected -->
     <TextBlock Grid.Row="0"
                IsVisible="{Binding Subject, Converter={x:Static ObjectConverters.IsNull}}"
@@ -17,8 +17,17 @@
     <!-- PropertyGrid fills the panel; null DataContext renders as an empty grid -->
     <controls:ZenkeiPropertyGrid x:Name="PropGrid" Grid.Row="0" DataContext="{Binding Subject}"/>
 
-    <!-- Delete button — visible only when a real marker is selected -->
+    <!-- Change Image button — visible when a scene is selected -->
     <Button Grid.Row="1"
+            Content="Change Image…"
+            Command="{Binding ChangeSceneImageCommand}"
+            IsVisible="{Binding IsSceneSelected}"
+            Margin="4,4,4,0"
+            HorizontalAlignment="Stretch"
+            HorizontalContentAlignment="Center"/>
+
+    <!-- Delete button — visible only when a real marker is selected -->
+    <Button Grid.Row="2"
             Content="Delete Marker"
             Command="{Binding DeleteSelectedMarkerCommand}"
             IsVisible="{Binding CanDeleteMarker}"

@@ -28,6 +28,8 @@ public partial class PropertiesViewModel : Tool
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanDeleteMarker))]
+    [NotifyPropertyChangedFor(nameof(IsSceneSelected))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeSceneImageCommand))]
     private object? _subject;
 
     public PropertiesViewModel(MainWindowViewModel main)
@@ -76,7 +78,15 @@ public partial class PropertiesViewModel : Tool
         Subject = marker;
     }
 
-    public bool CanDeleteMarker => _marker != null;
+    public bool CanDeleteMarker  => _marker != null;
+    public bool IsSceneSelected  => Subject is Scene;
+
+    [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(IsSceneSelected))]
+    private async Task ChangeSceneImage()
+    {
+        if (_scene != null)
+            await _main.SceneList.ChangeSceneImageAsync(_scene);
+    }
 
     [CommunityToolkit.Mvvm.Input.RelayCommand]
     private void DeleteSelectedMarker()

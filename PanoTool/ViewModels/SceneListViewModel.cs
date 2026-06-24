@@ -169,7 +169,7 @@ public partial class SceneListViewModel : Tool
             scene.BaseDirectory = projectBaseDir;
             _main.Document.Scenes[scene.Id] = scene;
             Scenes.Add(scene);
-            _scenesFolder?.AddScene(new SceneItemNode(scene, this));
+            _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
             _main.MarkDirty();
             SelectedScene = scene;
         }
@@ -325,7 +325,7 @@ public partial class SceneListViewModel : Tool
         // Build the project tree.
         _scenesFolder = new ScenesFolderNode();
         foreach (var scene in doc.Scenes.Values)
-            _scenesFolder.AddScene(new SceneItemNode(scene, this));
+            _scenesFolder.AddScene(new SceneItemNode(scene, this, doc.Default));
 
         var root = new TourRootNode(doc);
         root.Children.Add(_scenesFolder);

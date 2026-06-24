@@ -82,12 +82,15 @@ public sealed class SceneItemNode : SceneTreeNode
     public Scene Scene { get; }
 
     private readonly SceneListViewModel _list;
+    private readonly TourDefaults _defaults;
 
     public override string Icon => ""; // rendered as a small coloured square in AXAML
 
     // Manual override because [ObservableProperty] cannot produce an override accessor.
     private string _label;
     public override string Label => _label;
+
+    public bool IsDefaultScene => _defaults.FirstScene == Scene.Id;
 
     public override ObservableCollection<SceneTreeNode> Children { get; } = [];
     public override Scene? RelatedScene => Scene;
@@ -97,11 +100,13 @@ public sealed class SceneItemNode : SceneTreeNode
     public IRelayCommand ChangeImageCommand { get; }
     public IRelayCommand RemoveCommand     { get; }
 
-    public SceneItemNode(Scene scene, SceneListViewModel list)
+    public SceneItemNode(Scene scene, SceneListViewModel list, TourDefaults defaults)
     {
-        Scene  = scene;
-        _list  = list;
-        _label = scene.Id;
+        Scene    = scene;
+        _list    = list;
+        _defaults = defaults;
+        _label   = scene.Id;
+        defaults.PropertyChanged += OnDefaultsChanged;
 
         // Only markers are direct children; InitialPovNode and ImageFileNode
         // are no longer shown in the tree (their data is in the scene Properties).
@@ -120,6 +125,12 @@ public sealed class SceneItemNode : SceneTreeNode
     {
         _label = Scene.Id;
         OnPropertyChanged(nameof(Label));
+    }
+
+    private void OnDefaultsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TourDefaults.FirstScene))
+            OnPropertyChanged(nameof(IsDefaultScene));
     }
 
     private void OnMarkersChanged(object? sender, NotifyCollectionChangedEventArgs e)
