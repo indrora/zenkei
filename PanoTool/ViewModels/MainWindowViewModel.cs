@@ -57,6 +57,12 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty]
     private bool _isProgressVisible;
 
+    /// True from the moment PreCacheAsync starts decoding until it finishes or is cancelled.
+    [ObservableProperty]
+    private bool _isPreCaching;
+
+    private CancellationTokenSource? _preCacheCts;
+
     public string WindowTitle => Document.CurrentPath != null
         ? $"{Path.GetFileName(Document.CurrentPath)}{(IsDirty ? "*" : "")} — Zenkei"
         : $"Untitled{(IsDirty ? "*" : "")} — Zenkei";
@@ -137,6 +143,17 @@ public partial class MainWindowViewModel : ViewModelBase
         ProgressText      = "";
     }
 
+    /// <summary>
+    /// Cancels any in-flight pre-cache operation.  Call before disposing the old store
+    /// to guarantee the pre-cache loop can't access a disposed ZipProjectStore.
+    /// </summary>
+    private void CancelPreCache()
+    {
+        _preCacheCts?.Cancel();
+        _preCacheCts = null;
+        IsPreCaching = false;
+    }
+
     [RelayCommand]
     private async Task OpenSettings() =>
         await (OpenSettingsDelegate?.Invoke() ?? Task.CompletedTask);
@@ -155,6 +172,7 @@ public partial class MainWindowViewModel : ViewModelBase
             if (opts == null) return; // user cancelled the dialog
         }
 
+        CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
         var old   = Document;
         var store = ZipProjectStore.CreateEmpty();
         var doc   = new TourDocument { Store = store };
@@ -198,6 +216,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 legacyMigrated = true;
             }
 
+            CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
             var old = Document;
             _editors.Clear();
             Document = doc;
@@ -305,6 +324,10 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
+            // Ensure there's always a default scene so the viewer knows where to start.
+            if (string.IsNullOrEmpty(Document.Default.FirstScene) && Document.Scenes.Count > 0)
+                Document.Default.FirstScene = Document.Scenes.Keys.First();
+
             if (Document.Store != null)
             {
                 TourYamlSerializer.SaveManifestToStore(Document);
@@ -346,6 +369,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 legacyMigrated = true;
             }
 
+            CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
             var old = Document;
             _editors.Clear();
             Document = doc;
@@ -368,7 +392,12 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     private async Task PreCacheAsync(TourDocument doc)
     {
+        var cts = new CancellationTokenSource();
+        _preCacheCts = cts;
+
         await Task.Delay(300); // let the window paint first
+        if (cts.IsCancellationRequested) return;
+
         var store = doc.Store;
         if (store == null) return;
 
@@ -377,14 +406,17 @@ public partial class MainWindowViewModel : ViewModelBase
             .ToList();
         if (scenes.Count == 0) return;
 
+        IsPreCaching = true;
         BeginProgress($"Pre-caching 0/{scenes.Count} scenes…");
 
         for (int i = 0; i < scenes.Count; i++)
         {
+            if (cts.IsCancellationRequested) { EndProgress(); IsPreCaching = false; return; }
             var scene = scenes[i];
             var key   = store.CacheKeyFor(scene.Image!);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                if (cts.IsCancellationRequested) return;
                 UpdateProgress(i, scenes.Count, $"Pre-caching {i + 1}/{scenes.Count} scenes…");
                 BitmapCache.Get(key, () => store.GetImageStream(scene.Image!));
             }, DispatcherPriority.Background);
@@ -392,11 +424,14 @@ public partial class MainWindowViewModel : ViewModelBase
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            if (cts.IsCancellationRequested) return;
             SceneList.RefreshThumbnails();
             EndProgress();
+            IsPreCaching = false;
         }, DispatcherPriority.Background);
 
-        AppLog.Info($"Pre-cached {scenes.Count} scene image(s).");
+        if (!cts.IsCancellationRequested)
+            AppLog.Info($"Pre-cached {scenes.Count} scene image(s).");
     }
 
     // ── Scene / tab management ────────────────────────────────────────────────

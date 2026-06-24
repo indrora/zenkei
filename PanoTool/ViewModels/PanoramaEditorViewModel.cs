@@ -106,6 +106,12 @@ public partial class PanoramaEditorViewModel : Document
         }
     }
 
+    /// <summary>
+    /// True while the background pre-cache is warming the bitmap cache.
+    /// Forwarded from <see cref="MainWindowViewModel.IsPreCaching"/> so the canvas can bind.
+    /// </summary>
+    public bool IsPreCaching => _main.IsPreCaching;
+
     public PanoramaEditorViewModel(Scene scene, MainWindowViewModel main)
     {
         Scene = scene;
@@ -116,6 +122,13 @@ public partial class PanoramaEditorViewModel : Document
         CanClose = true;
         CanPin = false;
         CanFloat = false;
+
+        // Forward IsPreCaching notifications to any canvas that subscribes to this VM.
+        _main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.IsPreCaching))
+                OnPropertyChanged(nameof(IsPreCaching));
+        };
     }
 
     /// <summary>

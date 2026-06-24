@@ -163,8 +163,14 @@ public class PanoramaCanvas : Control
 
         if (!string.IsNullOrEmpty(cacheKey) && scene != null)
         {
+            // While pre-cache is running, only serve already-cached bitmaps.
+            // This avoids competing with the pre-cacher and using the store inline
+            // while it may be warming.  OnVmPropertyChanged retriggers a full load
+            // when IsPreCaching goes false and the cache is warm.
             _bitmap = store != null
-                ? BitmapCache.Get(cacheKey, () => store.GetImageStream(scene.Image))
+                ? (vm?.IsPreCaching == true
+                    ? BitmapCache.Get(cacheKey)
+                    : BitmapCache.Get(cacheKey, () => store.GetImageStream(scene.Image)))
                 : BitmapCache.Get(cacheKey);
 
             if (_bitmap != null)
@@ -253,8 +259,12 @@ public class PanoramaCanvas : Control
 
         if (_bitmap == null)
         {
+            var vm = DataContext as PanoramaEditorViewModel;
+            var label = vm?.IsPreCaching == true
+                ? "Caching images…"
+                : "No image loaded — select a scene";
             var msg = new FormattedText(
-                "No image loaded — select a scene",
+                label,
                 CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
                 new Typeface(FontFamily.Default), 18, Brushes.Gray);
             context.DrawText(msg, new Point(
@@ -543,6 +553,17 @@ public class PanoramaCanvas : Control
         if (e.PropertyName == nameof(PanoramaEditorViewModel.PanZoomScale))
         {
             RestoreFromDoc();
+            InvalidateVisual();
+        }
+        else if (e.PropertyName == nameof(PanoramaEditorViewModel.IsPreCaching))
+        {
+            var vm = DataContext as PanoramaEditorViewModel;
+            if (vm?.IsPreCaching == false)
+            {
+                // Pre-cache just finished — reload from the now-warm cache.
+                _loadedImagePath = null;
+                LoadSceneImage();
+            }
             InvalidateVisual();
         }
     }
