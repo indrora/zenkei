@@ -36,9 +36,9 @@
     <!-- Performance -->
     <TextBlock Text="Performance" Classes="SectionHeader"/>
     <Grid ColumnDefinitions="130,*">
-      <TextBlock Grid.Column="0" Text="Thumbnail max width:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="0" Text="Thumbnail max height:" VerticalAlignment="Center"/>
       <NumericUpDown Grid.Column="1"
-                     Value="{Binding BitmapCacheMaxWidth}"
+                     Value="{Binding BitmapCacheMaxHeight}"
                      Minimum="256" Maximum="8192" Increment="256"
                      FormatString="0"
                      HorizontalAlignment="Stretch"/>

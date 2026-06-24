@@ -9,14 +9,16 @@ namespace Zenkei.Controls;
 ///   • File-path key  – legacy .yml projects; resolved absolute path on disk.
 ///   • Store key      – .zkp projects; synthetic "zkp:{storeGuid}/{entryKey}" URI.
 ///
-/// Decoded at <see cref="MaxEditorWidth"/> px wide.  Export reads source data directly.
+/// Decoded at <see cref="MaxEditorHeight"/> px tall (height constraint preserves
+/// the aspect ratio of equirectangular images better than width on portrait monitors).
+/// Export reads source data directly.
 /// WeakReference values let GC reclaim bitmaps when no canvas holds a strong ref.
 /// Must be accessed on the Avalonia UI thread only.
 /// </summary>
 internal static class BitmapCache
 {
     // Set from SettingsService.Apply() on startup and when preferences change.
-    internal static int MaxEditorWidth { get; set; } = 2048;
+    internal static int MaxEditorHeight { get; set; } = 2048;
 
     private static readonly Dictionary<string, WeakReference<Bitmap>> _cache = new();
 
@@ -36,7 +38,7 @@ internal static class BitmapCache
         try
         {
             using var stream = File.OpenRead(resolvedPath);
-            var bmp = Bitmap.DecodeToWidth(stream, MaxEditorWidth, BitmapInterpolationMode.MediumQuality);
+            var bmp = Bitmap.DecodeToHeight(stream, MaxEditorHeight, BitmapInterpolationMode.MediumQuality);
             _cache[resolvedPath] = new WeakReference<Bitmap>(bmp);
             return bmp;
         }
@@ -61,7 +63,7 @@ internal static class BitmapCache
             if (stream == null) return null;
             using (stream)
             {
-                var bmp = Bitmap.DecodeToWidth(stream, MaxEditorWidth, BitmapInterpolationMode.MediumQuality);
+                var bmp = Bitmap.DecodeToHeight(stream, MaxEditorHeight, BitmapInterpolationMode.MediumQuality);
                 _cache[cacheKey] = new WeakReference<Bitmap>(bmp);
                 return bmp;
             }

@@ -44,7 +44,7 @@ public static class SettingsService
     {
         ApplyThemeVariant();
         ApplyLookAndFeel();
-        BitmapCache.MaxEditorWidth = Current.BitmapCacheMaxWidth;
+        BitmapCache.MaxEditorHeight = Current.BitmapCacheMaxHeight;
     }
 
     public static void ApplyThemeVariant()

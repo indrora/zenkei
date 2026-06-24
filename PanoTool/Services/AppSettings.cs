@@ -14,8 +14,8 @@ public class AppSettings
 {
     public ThemeVariantSetting ThemeVariant  { get; set; } = ThemeVariantSetting.Dark;
     public LookAndFeel         LookAndFeel   { get; set; } = LookAndFeel.Fluent;
-    /// <summary>Max pixel width for editor thumbnail decode (BitmapCache).</summary>
-    public int  BitmapCacheMaxWidth          { get; set; } = 2048;
+    /// <summary>Max pixel height for editor thumbnail decode (BitmapCache).</summary>
+    public int  BitmapCacheMaxHeight         { get; set; } = 2048;
     /// <summary>Decode and cache all scene images in the background after opening a project.</summary>
     public bool PreCacheOnOpen               { get; set; } = true;
 }
