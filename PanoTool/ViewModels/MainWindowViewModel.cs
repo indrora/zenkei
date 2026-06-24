@@ -173,6 +173,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
+        BitmapCache.Clear();
         var old   = Document;
         var store = ZipProjectStore.CreateEmpty();
         var doc   = new TourDocument { Store = store };
@@ -217,6 +218,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
+            BitmapCache.Clear();
             var old = Document;
             _editors.Clear();
             Document = doc;
@@ -370,6 +372,7 @@ public partial class MainWindowViewModel : ViewModelBase
             }
 
             CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
+            BitmapCache.Clear();
             var old = Document;
             _editors.Clear();
             Document = doc;

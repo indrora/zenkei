@@ -76,4 +76,10 @@ internal static class BitmapCache
     /// re-decodes from the source.  Call before replacing a scene's image.
     /// </summary>
     public static void Invalidate(string key) => _cache.Remove(key);
+
+    /// <summary>
+    /// Removes all entries.  Call when a new project is opened so bitmaps from
+    /// the previous project are not kept alive by the dictionary's key strings.
+    /// </summary>
+    public static void Clear() => _cache.Clear();
 }

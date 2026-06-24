@@ -558,9 +558,11 @@ public class PanoramaCanvas : Control
         else if (e.PropertyName == nameof(PanoramaEditorViewModel.IsPreCaching))
         {
             var vm = DataContext as PanoramaEditorViewModel;
-            if (vm?.IsPreCaching == false)
+            if (vm?.IsPreCaching == false && _bitmap == null)
             {
-                // Pre-cache just finished — reload from the now-warm cache.
+                // Pre-cache just finished and we don't have a bitmap yet —
+                // reload from the now-warm cache.  If _bitmap is already set,
+                // leave it alone to avoid a WeakRef-eviction window.
                 _loadedImagePath = null;
                 LoadSceneImage();
             }

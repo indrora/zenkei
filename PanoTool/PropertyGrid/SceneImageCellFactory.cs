@@ -71,34 +71,42 @@ public class SceneImageCellFactory : AbstractCellEditFactory
 
     private static void UpdateInfoText(TextBlock block, PropertyCellContext context)
     {
-        if (context.Target is not Scene scene || string.IsNullOrEmpty(scene.Image))
+        try
         {
-            block.Text = "(no image)";
-            return;
-        }
-
-        var store = scene.RuntimeStore;
-        if (store == null)
-        {
-            block.Text = System.IO.Path.GetFileName(scene.Image);
-            return;
-        }
-
-        var ext    = System.IO.Path.GetExtension(scene.Image);
-        var format = ImageInfo.GetFormatName(ext);
-        var bytes  = store.GetImageEntrySize(scene.Image);
-
-        (int w, int h)? dims = null;
-        using (var s = store.GetImageStream(scene.Image))
-        {
-            if (s != null)
+            if (context.Target is not Scene scene || string.IsNullOrEmpty(scene.Image))
             {
-                var raw = ImageInfo.ReadDimensions(s);
-                if (raw.HasValue) dims = (raw.Value.width, raw.Value.height);
+                block.Text = "(no image)";
+                return;
             }
-        }
 
-        block.Text = ImageInfo.FormatInfo(format, bytes, dims,
-            SettingsService.Current.ImageInfoStyle);
+            var store = scene.RuntimeStore;
+            if (store == null)
+            {
+                block.Text = System.IO.Path.GetFileName(scene.Image);
+                return;
+            }
+
+            var ext    = System.IO.Path.GetExtension(scene.Image);
+            var format = ImageInfo.GetFormatName(ext);
+            var bytes  = store.GetImageEntrySize(scene.Image);
+
+            (int w, int h)? dims = null;
+            using (var s = store.GetImageStream(scene.Image))
+            {
+                if (s != null)
+                {
+                    var raw = ImageInfo.ReadDimensions(s);
+                    if (raw.HasValue) dims = (raw.Value.width, raw.Value.height);
+                }
+            }
+
+            block.Text = ImageInfo.FormatInfo(format, bytes, dims,
+                SettingsService.Current.ImageInfoStyle);
+        }
+        catch
+        {
+            // Suppress any store or format exception so the PropertyGrid keeps rendering.
+            block.Text = string.Empty;
+        }
     }
 }
