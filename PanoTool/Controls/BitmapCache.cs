@@ -5,24 +5,24 @@ using Avalonia.Media.Imaging;
 namespace Zenkei.Controls;
 
 /// <summary>
-/// Caches downscaled editor bitmaps keyed by resolved absolute image path.
-/// Decoded at <see cref="MaxEditorWidth"/> px wide — sufficient for the editor canvas
-/// at any practical display resolution. Export uses original source files directly.
+/// Caches downscaled editor bitmaps.  Two keying modes:
+///   • File-path key  – legacy .yml projects; resolved absolute path on disk.
+///   • Store key      – .zkp projects; synthetic "zkp:{storeGuid}/{entryKey}" URI.
 ///
+/// Decoded at <see cref="MaxEditorWidth"/> px wide.  Export reads source data directly.
 /// WeakReference values let GC reclaim bitmaps when no canvas holds a strong ref.
-/// Must be accessed on the Avalonia UI thread only (same thread as LoadSceneImage).
+/// Must be accessed on the Avalonia UI thread only.
 /// </summary>
 internal static class BitmapCache
 {
     // Set from SettingsService.Apply() on startup and when preferences change.
-    // Full-res export copies source files directly via File.Copy.
     internal static int MaxEditorWidth { get; set; } = 2048;
 
     private static readonly Dictionary<string, WeakReference<Bitmap>> _cache = new();
 
     /// <summary>
     /// Returns a cached downscaled bitmap for <paramref name="resolvedPath"/>,
-    /// decoding and caching it on the first call or after GC eviction.
+    /// decoding from disk and caching on the first call or after GC eviction.
     /// Returns null if the file is missing or unreadable.
     /// </summary>
     public static Bitmap? Get(string resolvedPath)
@@ -44,9 +44,34 @@ internal static class BitmapCache
     }
 
     /// <summary>
-    /// Drops the cache entry for <paramref name="resolvedPath"/> so the next
-    /// <see cref="Get"/> call re-decodes from disk. Call this before changing
-    /// a scene's image so the old bitmap is not served to the next open.
+    /// Returns a cached bitmap identified by <paramref name="cacheKey"/>,
+    /// calling <paramref name="streamProvider"/> to open the source on first access.
+    /// Used for .zkp store images where the key is a synthetic "zkp:…" URI.
+    /// Returns null if the provider returns null or decoding fails.
     /// </summary>
-    public static void Invalidate(string resolvedPath) => _cache.Remove(resolvedPath);
+    public static Bitmap? Get(string cacheKey, Func<Stream?> streamProvider)
+    {
+        if (_cache.TryGetValue(cacheKey, out var weakRef)
+            && weakRef.TryGetTarget(out var cached))
+            return cached;
+
+        try
+        {
+            var stream = streamProvider();
+            if (stream == null) return null;
+            using (stream)
+            {
+                var bmp = Bitmap.DecodeToWidth(stream, MaxEditorWidth, BitmapInterpolationMode.MediumQuality);
+                _cache[cacheKey] = new WeakReference<Bitmap>(bmp);
+                return bmp;
+            }
+        }
+        catch { return null; }
+    }
+
+    /// <summary>
+    /// Drops the cache entry for <paramref name="key"/> so the next Get call
+    /// re-decodes from the source.  Call before replacing a scene's image.
+    /// </summary>
+    public static void Invalidate(string key) => _cache.Remove(key);
 }

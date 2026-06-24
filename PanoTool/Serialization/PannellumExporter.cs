@@ -25,7 +25,7 @@ public static class PannellumExporter
         Directory.CreateDirectory(Path.Combine(outputDir, "icons"));
 
         var baseDir = tourBaseDir
-            ?? (doc.FilePath != null ? Path.GetDirectoryName(doc.FilePath) : null)
+            ?? (doc.CurrentPath != null ? Path.GetDirectoryName(doc.CurrentPath) : null)
             ?? Directory.GetCurrentDirectory();
 
         // Copy pannellum assets
@@ -37,18 +37,38 @@ public static class PannellumExporter
                 File.Copy(src, Path.Combine(outputDir, f), overwrite: true);
         }
 
-        // Copy images
+        // Copy images — from ZIP store for .zkp projects, from filesystem for legacy .yml
         var imageMap = new Dictionary<string, string>(); // sceneId → relative images/ path
         foreach (var (id, scene) in doc.Scenes)
         {
             if (string.IsNullOrEmpty(scene.Image)) continue;
-            var srcImage = Path.IsPathRooted(scene.Image)
-                ? scene.Image
-                : Path.Combine(baseDir, scene.Image);
-            if (!File.Exists(srcImage)) { log?.Invoke($"Warning: image not found for scene '{id}': {srcImage}"); continue; }
-            var ext = Path.GetExtension(srcImage).ToLowerInvariant();
+            var ext      = Path.GetExtension(scene.Image).ToLowerInvariant();
             var destName = $"{id}{ext}";
-            File.Copy(srcImage, Path.Combine(outputDir, "images", destName), overwrite: true);
+            var destPath = Path.Combine(outputDir, "images", destName);
+
+            if (doc.Store != null)
+            {
+                using var imgStream = doc.Store.GetImageStream(scene.Image);
+                if (imgStream == null)
+                {
+                    log?.Invoke($"Warning: image not found in archive for scene '{id}': {scene.Image}");
+                    continue;
+                }
+                using var dest = File.Create(destPath);
+                imgStream.CopyTo(dest);
+            }
+            else
+            {
+                var srcImage = Path.IsPathRooted(scene.Image)
+                    ? scene.Image
+                    : Path.Combine(baseDir, scene.Image);
+                if (!File.Exists(srcImage))
+                {
+                    log?.Invoke($"Warning: image not found for scene '{id}': {srcImage}");
+                    continue;
+                }
+                File.Copy(srcImage, destPath, overwrite: true);
+            }
             imageMap[id] = $"images/{destName}";
             log?.Invoke($"Copied image: {destName}");
         }

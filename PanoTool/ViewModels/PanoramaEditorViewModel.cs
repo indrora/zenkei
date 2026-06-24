@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
+using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
@@ -21,6 +22,12 @@ public partial class PanoramaEditorViewModel : Document
     public string SceneId { get; set; }
 
     public Scene Scene { get; }
+
+    /// <summary>
+    /// The ZIP store for the current project, or null for legacy .yml projects.
+    /// The canvas uses this to load images from the archive.
+    /// </summary>
+    public ZipProjectStore? Store => _main.Document.Store;
 
     // ── Pan/zoom state ────────────────────────────────────────────────────────
     // Null scale = "fit to window" mode; the canvas recalculates on every resize.

@@ -119,9 +119,18 @@ public class PanoramaCanvas : Control
             // Unsubscribe old VM, subscribe new — so external PanZoomScale=null triggers re-fit.
             if (change.OldValue is PanoramaEditorViewModel oldVm) oldVm.PropertyChanged -= OnVmPropertyChanged;
             if (change.NewValue is PanoramaEditorViewModel newVm) newVm.PropertyChanged += OnVmPropertyChanged;
-            // DataContext (re-)bound on every tab switch — restore saved transform.
             if (_bitmap != null)
+            {
+                // DataContext (re-)bound on every tab switch — restore saved transform.
                 RestoreFromDoc();
+            }
+            else if (Scene != null)
+            {
+                // DataContext arrived after Scene (can happen in ZIP projects where the
+                // store is only accessible through the VM).  Retry the image load now.
+                _loadedImagePath = null;
+                LoadSceneImage();
+            }
         }
     }
 
@@ -134,21 +143,35 @@ public class PanoramaCanvas : Control
 
     private void LoadSceneImage()
     {
-        var path = Scene?.ResolvedImagePath;
-        if (path == _loadedImagePath) return;
-        _loadedImagePath = path;
-        // BitmapCache owns bitmap lifetime; GC + finalizer reclaim native memory when unreferenced.
+        var scene = Scene;
+        var vm    = DataContext as PanoramaEditorViewModel;
+        var store = vm?.Store;
+
+        // For ZIP projects, use a stable "zkp:…" cache key so the bitmap survives
+        // tab switches.  For legacy .yml, fall back to the resolved filesystem path.
+        string? cacheKey;
+        if (store != null && !string.IsNullOrEmpty(scene?.Image))
+            cacheKey = store.CacheKeyFor(scene.Image);
+        else
+            cacheKey = scene?.ResolvedImagePath;
+
+        if (cacheKey == _loadedImagePath) return;
+        _loadedImagePath = cacheKey;
+        // BitmapCache owns bitmap lifetime; GC + finalizer reclaim native memory.
         _bitmap = null;
         _imgW = _imgH = 0;
 
-        if (!string.IsNullOrEmpty(path))
+        if (!string.IsNullOrEmpty(cacheKey) && scene != null)
         {
-            _bitmap = BitmapCache.Get(path);
+            _bitmap = store != null
+                ? BitmapCache.Get(cacheKey, () => store.GetImageStream(scene.Image))
+                : BitmapCache.Get(cacheKey);
+
             if (_bitmap != null)
             {
                 _imgW = _bitmap.PixelSize.Width;
                 _imgH = _bitmap.PixelSize.Height;
-                // Restore from doc (which may call FitToWindow if PanZoomScale is null).
+                // Restore from doc (may call FitToWindow if PanZoomScale is null).
                 // Returns early if the control isn't sized yet; OnSizeChanged handles it.
                 RestoreFromDoc();
             }
@@ -503,6 +526,9 @@ public class PanoramaCanvas : Control
     {
         if (e.PropertyName == nameof(Scene.Image))
         {
+            // Force unconditional reload: the key can be identical (same scene ID + ext)
+            // even when the underlying image bytes have been replaced in the store.
+            _loadedImagePath = null;
             LoadSceneImage();
             InvalidateVisual();
         }
