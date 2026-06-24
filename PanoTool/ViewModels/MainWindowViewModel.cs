@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using System.Windows.Input;
-using Avalonia.Xaml.Interactions.Core;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
+using Zenkei.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.Serialization;
 using Zenkei.Services;
+using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
@@ -35,41 +36,46 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private bool _isDirty;
 
-    public string WindowTitle => Document.FilePath != null
-        ? $"{Path.GetFileName(Document.FilePath)}{(IsDirty ? "*" : "")} — Zenkei"
+    public string WindowTitle => Document.CurrentPath != null
+        ? $"{Path.GetFileName(Document.CurrentPath)}{(IsDirty ? "*" : "")} — Zenkei"
         : $"Untitled{(IsDirty ? "*" : "")} — Zenkei";
 
     // Maps sceneId → open editor (so we reuse tabs instead of duplicating)
     private readonly Dictionary<string, PanoramaEditorViewModel> _editors = new();
 
-    // Delegates for showing dialogs — set by the View
-    public Func<string, string[], Task<IEnumerable<string>>>? FilePickerDelegate { get; set; }
-    public Func<string, string[], Task<string?>>? SaveFilePickerDelegate { get; set; }
-    public Func<string, string[], Task<string?>>? OpenFilePickerDelegate { get; set; }
-    public Func<string, string, Task>? ShowErrorDelegate { get; set; }
-    // title, prompt, defaultValue → user-entered string or null on cancel
-    public Func<string, string, string, Task<string?>>? InputDialogDelegate { get; set; }
-    public Func<Task>? OpenSettingsDelegate { get; set; }
+    // ── Dialog delegates (set by the View) ───────────────────────────────────
+
+    public Func<string, string[], Task<IEnumerable<string>>>? FilePickerDelegate      { get; set; }
+    public Func<string, string[], Task<string?>>? SaveFilePickerDelegate              { get; set; }
+    public Func<string, string[], Task<string?>>? OpenFilePickerDelegate              { get; set; }
+    public Func<string, string, Task>? ShowErrorDelegate                              { get; set; }
+    /// title, prompt, defaultValue → user-entered string or null on cancel
+    public Func<string, string, string, Task<string?>>? InputDialogDelegate           { get; set; }
+    public Func<Task>? OpenSettingsDelegate                                           { get; set; }
+    /// title, message → true if the user chose to discard
+    public Func<string, string, Task<bool>>? ConfirmDialogDelegate                   { get; set; }
 
     public MainWindowViewModel()
     {
         SceneList  = new SceneListViewModel(this);
         Properties = new PropertiesViewModel(this);
 
+        // Start with a fresh in-memory ZIP project so images can be added immediately
+        // without choosing a save location first.
+        Document = new TourDocument { Store = ZipProjectStore.CreateEmpty() };
+
         DockFactory = new DockFactory(SceneList, Properties, new OutputViewModel());
         Layout = DockFactory.CreateLayout();
         DockFactory.InitLayout(Layout);
+
+        SceneList.LoadFromDocument(Document);
     }
 
     /// <summary>Forwards to SceneListViewModel.AddImageCommand for toolbar binding.</summary>
-    public ICommand AddSceneCommand => SceneList.AddImageCommand;
+    public ICommand AddSceneCommand    => SceneList.AddImageCommand;
     public ICommand RemoveSceneCommand => SceneList.RemoveSceneCommand;
 
-
-    public ICommand ZoomFitCommand => new RelayCommand(() =>
-    {
-        
-    });
+    public ICommand ZoomFitCommand => new RelayCommand(() => { });
 
     [RelayCommand]
     private async Task OpenSettings() =>
@@ -78,27 +84,47 @@ public partial class MainWindowViewModel : ViewModelBase
     // ── Document operations ───────────────────────────────────────────────────
 
     [RelayCommand]
-    private void NewDocument()
+    private async Task NewDocument()
     {
+        if (!await ConfirmDiscardAsync()) return;
+
+        var old = Document;
+        Document = new TourDocument { Store = ZipProjectStore.CreateEmpty() };
+        IsDirty  = false;
         _editors.Clear();
-        Document = new TourDocument();
-        IsDirty = false;
         SceneList.LoadFromDocument(Document);
+        old.Store?.Dispose();
     }
 
     [RelayCommand]
     private async Task OpenDocumentAsync()
     {
-        var path = await OpenFilePicker("Open Tour File", ["*.yml", "*.yaml"]);
+        if (!await ConfirmDiscardAsync()) return;
+
+        var path = await OpenFilePicker(
+            "Open Tour File",
+            ["*.zkp", "*.yml", "*.yaml"]);
         if (path == null) return;
 
         try
         {
-            var doc = TourYamlSerializer.Load(path);
+            TourDocument doc;
+            if (path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase))
+            {
+                var store = ZipProjectStore.OpenFromFile(path);
+                doc = TourYamlSerializer.LoadFromStore(store);
+            }
+            else
+            {
+                doc = TourYamlSerializer.Load(path);
+            }
+
+            var old = Document;
             _editors.Clear();
             Document = doc;
-            IsDirty = false;
+            IsDirty  = false;
             SceneList.LoadFromDocument(doc);
+            old.Store?.Dispose();
             AppLog.Info($"Opened: {Path.GetFileName(path)}");
         }
         catch (Exception ex)
@@ -110,20 +136,32 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task SaveDocumentAsync()
     {
-        if (Document.FilePath == null)
+        if (Document.CurrentPath == null)
         {
             await SaveDocumentAsAsync();
             return;
         }
-        await DoSaveAsync(Document.FilePath);
+        await DoSaveAsync(Document.CurrentPath);
     }
 
     [RelayCommand]
     private async Task SaveDocumentAsAsync()
     {
-        var path = await SaveFilePicker("Save Tour File As…", ["*.yml"]);
-        if (path == null) return;
-        if (!path.EndsWith(".yml") && !path.EndsWith(".yaml")) path += ".yml";
+        string? path;
+        if (Document.Store != null)
+        {
+            path = await SaveFilePicker("Save Tour File As…", ["*.zkp"]);
+            if (path == null) return;
+            if (!path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase)) path += ".zkp";
+        }
+        else
+        {
+            path = await SaveFilePicker("Save Tour File As…", ["*.yml"]);
+            if (path == null) return;
+            if (!path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase) &&
+                !path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase))
+                path += ".yml";
+        }
         await DoSaveAsync(path);
     }
 
@@ -131,8 +169,6 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task ExportAsync()
     {
         var outDir = await SaveFilePicker("Export to folder (choose any file in target folder)", []);
-        
-
         if (outDir == null) return;
         outDir = Path.GetDirectoryName(outDir) ?? outDir;
         try
@@ -151,9 +187,20 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            Document.FilePath = path;
-            TourYamlSerializer.Save(Document, path);
+            if (Document.Store != null)
+            {
+                TourYamlSerializer.SaveManifestToStore(Document);
+                Document.Store.SaveToFile(path);
+            }
+            else
+            {
+                Document.FilePath = path;
+                TourYamlSerializer.Save(Document, path);
+            }
             IsDirty = false;
+            // IsDirty setter fires WindowTitle notification, but CurrentPath may have changed
+            // (first save of a new document).  Notify explicitly to pick up the new filename.
+            OnPropertyChanged(nameof(WindowTitle));
             AppLog.Info($"Saved: {Path.GetFileName(path)}");
         }
         catch (Exception ex)
@@ -168,11 +215,22 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            var doc = Serialization.TourYamlSerializer.Load(path);
+            TourDocument doc;
+            if (path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase))
+            {
+                var store = ZipProjectStore.OpenFromFile(path);
+                doc = TourYamlSerializer.LoadFromStore(store);
+            }
+            else
+            {
+                doc = TourYamlSerializer.Load(path);
+            }
+            var old = Document;
             _editors.Clear();
             Document = doc;
-            IsDirty = false;
+            IsDirty  = false;
             SceneList.LoadFromDocument(doc);
+            old.Store?.Dispose();
         }
         catch { /* silently ignore bad files on startup */ }
     }
@@ -195,27 +253,32 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public void MarkDirty() => IsDirty = true;
 
-    // ── Scene rename ──────────────────────────────────────────────────────────
+    // ── Dirty-check ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Renames a scene's internal ID.
-    /// Returns null on success; an error message on failure (bad chars, duplicate, empty).
-    /// Updates: Scenes dict key, Scene.Id, all SceneMarker cross-references, and the
-    /// open editor tab (Title, Id, SceneId) so the tab label refreshes immediately.
+    /// Returns true immediately if the document is clean.
+    /// If dirty, shows a confirmation dialog and returns true only if the user
+    /// chose to discard changes.
     /// </summary>
+    public async Task<bool> ConfirmDiscardAsync()
+    {
+        if (!IsDirty) return true;
+        if (ConfirmDialogDelegate != null)
+            return await ConfirmDialogDelegate(
+                "Unsaved changes",
+                "The project has unsaved changes. Discard them?");
+        return true; // no delegate (tests / headless) → allow
+    }
+
+    // ── Scene rename ──────────────────────────────────────────────────────────
+
     public string? TryRenameScene(Scene scene, string newId)
     {
         newId = newId.Trim();
-        if (string.IsNullOrEmpty(newId))
-            return "ID cannot be empty.";
-
-        if (!newId.All(c => char.IsLetterOrDigit(c) || c == '_'))
-            return "ID may only contain letters, digits, and underscores.";
-
-        if (newId == scene.Id) return null; // nothing to do
-
-        if (Document.Scenes.ContainsKey(newId))
-            return $"A scene with ID '{newId}' already exists.";
+        if (string.IsNullOrEmpty(newId))                          return "ID cannot be empty.";
+        if (!newId.All(c => char.IsLetterOrDigit(c) || c == '_')) return "ID may only contain letters, digits, and underscores.";
+        if (newId == scene.Id)                                     return null;
+        if (Document.Scenes.ContainsKey(newId))                   return $"A scene with ID '{newId}' already exists.";
 
         var oldId = scene.Id;
 
@@ -223,34 +286,49 @@ public partial class MainWindowViewModel : ViewModelBase
         scene.Id = newId;
         Document.Scenes[newId] = scene;
 
-        // Update all scene-link markers that point to the old ID.
+        // Update all scene-link markers that pointed to the old ID.
         foreach (var s in Document.Scenes.Values)
             foreach (var m in s.Markers.OfType<SceneMarker>())
                 if (m.TargetScene == oldId)
                     m.TargetScene = newId;
 
-        // Update the open editor tab without requiring a re-open.
+        // Rename the image entry in the store so it stays in sync with the scene ID.
+        if (Document.Store != null && !string.IsNullOrEmpty(scene.Image))
+        {
+            var ext     = Path.GetExtension(scene.Image);
+            var newKey  = $"scenes/{newId}{ext}";
+            var oldKey  = scene.Image;
+            var imgData = Document.Store.GetImageStream(oldKey);
+            if (imgData != null)
+            {
+                using (imgData)
+                    Document.Store.PutImage(newId, ext, imgData);
+                Document.Store.DeleteImage(oldKey);
+                BitmapCache.Invalidate(Document.Store.CacheKeyFor(oldKey));
+                scene.Image = newKey;
+            }
+        }
+
+        // Keep the open editor tab in sync without requiring a re-open.
         if (_editors.TryGetValue(oldId, out var editor))
         {
             _editors.Remove(oldId);
             editor.SceneId = newId;
-            editor.Title = newId;
-            editor.Id = $"PanoEditor_{newId}";
+            editor.Title   = newId;
+            editor.Id      = $"PanoEditor_{newId}";
             _editors[newId] = editor;
         }
 
-        // Refresh the tree node label now that the ID has changed.
         SceneList.RefreshSceneNodeLabel(scene);
-
         MarkDirty();
         return null;
     }
 
-    // ── Image path safety ─────────────────────────────────────────────────────
+    // ── Image path safety (legacy .yml mode only) ─────────────────────────────
 
     /// <summary>
-    /// Returns a project-relative path for <paramref name="absoluteImagePath"/>,
-    /// or the original path when the project is unsaved.
+    /// Returns a project-relative path for <paramref name="absoluteImagePath"/>.
+    /// Only used for legacy .yml projects; ZIP projects import images into the store.
     /// Throws <see cref="ArgumentException"/> when the path escapes the project directory.
     /// </summary>
     public string RelativizeImagePath(string absoluteImagePath)
@@ -259,13 +337,11 @@ public partial class MainWindowViewModel : ViewModelBase
 
         var projectDir = Path.GetDirectoryName(Path.GetFullPath(Document.FilePath))!;
         var fullImage  = Path.GetFullPath(absoluteImagePath);
-        // Boundary includes the trailing separator so "projectDir_extra" doesn't pass.
         var boundary   = projectDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
                          + Path.DirectorySeparatorChar;
 
         if (!fullImage.StartsWith(boundary, StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException(
-                $"Image must be inside the project folder:\n{projectDir}");
+            throw new ArgumentException($"Image must be inside the project folder:\n{projectDir}");
 
         return Path.GetRelativePath(projectDir, fullImage);
     }

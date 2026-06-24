@@ -144,34 +144,65 @@ public partial class SceneListViewModel : Tool
             "Select panorama image(s)",
             ["*.jpg", "*.jpeg", "*.png", "*.webp"]);
 
-        var projectBaseDir = _main.Document.FilePath != null
-            ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
-            : null;
+        var store = _main.Document.Store;
 
-        foreach (var path in files)
+        if (store != null)
         {
-            string imagePath;
-            try { imagePath = _main.RelativizeImagePath(path); }
-            catch (ArgumentException ex)
+            // ZIP mode: import images into the archive
+            foreach (var path in files)
             {
-                await _main.ShowErrorAsync("Image rejected", ex.Message);
-                continue;
-            }
+                var rawId = Path.GetFileNameWithoutExtension(path);
+                var id    = new string(rawId.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+                if (string.IsNullOrEmpty(id)) id = "Scene";
+                id = UniqueId(id, _main.Document.Scenes.Keys);
 
-            if (IsDuplicateImage(path, projectBaseDir))
+                var ext = Path.GetExtension(path).ToLowerInvariant();
+                if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+
+                string imageKey;
+                using (var fs = File.OpenRead(path))
+                    imageKey = store.PutImage(id, ext, fs);
+
+                var scene = new Scene { Id = id, Image = imageKey, Title = id };
+                _main.Document.Scenes[id] = scene;
+                Scenes.Add(scene);
+                _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
+                _main.MarkDirty();
+                SelectedScene = scene;
+            }
+        }
+        else
+        {
+            // Legacy .yml mode: require images to live inside the project directory
+            var projectBaseDir = _main.Document.FilePath != null
+                ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
+                : null;
+
+            foreach (var path in files)
             {
-                await _main.ShowErrorAsync("Duplicate image",
-                    $"Another scene already uses this image:\n{Path.GetFileName(path)}");
-                continue;
-            }
+                string imagePath;
+                try { imagePath = _main.RelativizeImagePath(path); }
+                catch (ArgumentException ex)
+                {
+                    await _main.ShowErrorAsync("Image rejected", ex.Message);
+                    continue;
+                }
 
-            var scene = CreateSceneFromImagePath(imagePath);
-            scene.BaseDirectory = projectBaseDir;
-            _main.Document.Scenes[scene.Id] = scene;
-            Scenes.Add(scene);
-            _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
-            _main.MarkDirty();
-            SelectedScene = scene;
+                if (IsDuplicateImage(path, projectBaseDir))
+                {
+                    await _main.ShowErrorAsync("Duplicate image",
+                        $"Another scene already uses this image:\n{Path.GetFileName(path)}");
+                    continue;
+                }
+
+                var scene = CreateSceneFromImagePath(imagePath);
+                scene.BaseDirectory = projectBaseDir;
+                _main.Document.Scenes[scene.Id] = scene;
+                Scenes.Add(scene);
+                _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
+                _main.MarkDirty();
+                SelectedScene = scene;
+            }
         }
     }
 
@@ -235,7 +266,7 @@ public partial class SceneListViewModel : Tool
             await _main.ShowErrorAsync("Rename failed", err);
     }
 
-    /// <summary>Opens a file picker and replaces the scene's image path.</summary>
+    /// <summary>Opens a file picker and replaces the scene's image.</summary>
     internal async Task ChangeSceneImageAsync(Scene scene)
     {
         var files = await _main.PickFilesAsync(
@@ -244,34 +275,54 @@ public partial class SceneListViewModel : Tool
         var path = files.FirstOrDefault();
         if (string.IsNullOrEmpty(path)) return;
 
-        string imagePath;
-        try { imagePath = _main.RelativizeImagePath(path); }
-        catch (ArgumentException ex)
+        var store = _main.Document.Store;
+
+        if (store != null)
         {
-            await _main.ShowErrorAsync("Image rejected", ex.Message);
-            return;
-        }
+            // ZIP mode: replace entry in the archive
+            var oldKey = scene.Image;
+            if (!string.IsNullOrEmpty(oldKey))
+                BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
 
-        var baseDir = _main.Document.FilePath != null
-            ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
-            : null;
-        if (IsDuplicateImage(path, baseDir, excludeScene: scene))
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            if (string.IsNullOrEmpty(ext)) ext = ".jpg";
+
+            string newKey;
+            using (var fs = File.OpenRead(path))
+                newKey = store.PutImage(scene.Id, ext, fs);
+
+            scene.Image = newKey;
+            _main.MarkDirty();
+        }
+        else
         {
-            await _main.ShowErrorAsync("Duplicate image",
-                $"Another scene already uses this image:\n{Path.GetFileName(path)}");
-            return;
+            // Legacy .yml mode: validate path is inside the project directory
+            string imagePath;
+            try { imagePath = _main.RelativizeImagePath(path); }
+            catch (ArgumentException ex)
+            {
+                await _main.ShowErrorAsync("Image rejected", ex.Message);
+                return;
+            }
+
+            var baseDir = _main.Document.FilePath != null
+                ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
+                : null;
+            if (IsDuplicateImage(path, baseDir, excludeScene: scene))
+            {
+                await _main.ShowErrorAsync("Duplicate image",
+                    $"Another scene already uses this image:\n{Path.GetFileName(path)}");
+                return;
+            }
+
+            var oldResolved = scene.ResolvedImagePath;
+            if (!string.IsNullOrEmpty(oldResolved))
+                BitmapCache.Invalidate(oldResolved);
+
+            scene.Image = imagePath;
+            scene.BaseDirectory = baseDir;
+            _main.MarkDirty();
         }
-
-        // Invalidate before overwriting so the old cached thumbnail is freed promptly.
-        var oldResolved = scene.ResolvedImagePath;
-        if (!string.IsNullOrEmpty(oldResolved))
-            BitmapCache.Invalidate(oldResolved);
-
-        scene.Image = imagePath;
-        scene.BaseDirectory = _main.Document.FilePath != null
-            ? Path.GetDirectoryName(Path.GetFullPath(_main.Document.FilePath))
-            : null;
-        _main.MarkDirty();
     }
 
     /// <summary>Removes a marker from its scene and resets Properties to the scene.</summary>
