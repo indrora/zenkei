@@ -163,14 +163,8 @@ public class PanoramaCanvas : Control
 
         if (!string.IsNullOrEmpty(cacheKey) && scene != null)
         {
-            // While pre-cache is running, only serve already-cached bitmaps.
-            // This avoids competing with the pre-cacher and using the store inline
-            // while it may be warming.  OnVmPropertyChanged retriggers a full load
-            // when IsPreCaching goes false and the cache is warm.
             _bitmap = store != null
-                ? (vm?.IsPreCaching == true
-                    ? BitmapCache.Get(cacheKey)
-                    : BitmapCache.Get(cacheKey, () => store.GetImageStream(scene.Image)))
+                ? BitmapCache.Get(cacheKey, () => store.GetImageStream(scene.Image))
                 : BitmapCache.Get(cacheKey);
 
             if (_bitmap != null)
@@ -560,9 +554,8 @@ public class PanoramaCanvas : Control
             var vm = DataContext as PanoramaEditorViewModel;
             if (vm?.IsPreCaching == false && _bitmap == null)
             {
-                // Pre-cache just finished and we don't have a bitmap yet —
-                // reload from the now-warm cache.  If _bitmap is already set,
-                // leave it alone to avoid a WeakRef-eviction window.
+                // Pre-cache finished and we still have no bitmap — retry the load
+                // (covers the case where the canvas attached before the store was ready).
                 _loadedImagePath = null;
                 LoadSceneImage();
             }

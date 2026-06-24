@@ -149,4 +149,15 @@ public class DockFactory : Factory
         if (existing != null)
             RemoveDockable(existing, false);
     }
+
+    /// <summary>
+    /// Removes all editor tabs from the document dock.  Call before loading a new
+    /// project so stale tabs with mismatched scene/store pairs cannot be reused.
+    /// </summary>
+    public void CloseAllDocuments()
+    {
+        if (_documentDock?.VisibleDockables is null) return;
+        foreach (var doc in _documentDock.VisibleDockables.OfType<PanoramaEditorViewModel>().ToList())
+            RemoveDockable(doc, false);
+    }
 }
