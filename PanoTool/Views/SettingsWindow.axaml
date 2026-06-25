@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Zenkei.ViewModels"
+        xmlns:svc="using:Zenkei.Services"
         x:Class="Zenkei.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="Preferences"
@@ -26,12 +27,24 @@
       <ComboBox Grid.Row="0" Grid.Column="1"
                 ItemsSource="{Binding ThemeVariants}"
                 SelectedItem="{Binding ThemeVariant}"
-                HorizontalAlignment="Stretch"/>
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Converter={x:Static svc:EnumDescriptionConverter.Instance}}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
       <TextBlock Grid.Row="2" Grid.Column="0" Text="Look &amp; Feel:" VerticalAlignment="Center"/>
       <ComboBox Grid.Row="2" Grid.Column="1"
                 ItemsSource="{Binding LookAndFeels}"
                 SelectedItem="{Binding LookAndFeel}"
-                HorizontalAlignment="Stretch"/>
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Converter={x:Static svc:EnumDescriptionConverter.Instance}}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
     </Grid>
 
     <!-- Performance -->
@@ -54,7 +67,13 @@
       <ComboBox Grid.Column="1"
                 ItemsSource="{Binding ImageInfoStyles}"
                 SelectedItem="{Binding ImageInfoStyle}"
-                HorizontalAlignment="Stretch"/>
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Converter={x:Static svc:EnumDescriptionConverter.Instance}}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
     </Grid>
 
     <!-- Import transcoding -->

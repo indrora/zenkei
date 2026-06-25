@@ -1,6 +1,13 @@
+using System.ComponentModel;
+
 namespace Zenkei.Services;
 
-public enum ThemeVariantSetting { Dark, Light, System }
+public enum ThemeVariantSetting
+{
+    [Description("Dark")]   Dark,
+    [Description("Light")]  Light,
+    [Description("System")] System,
+}
 
 /// <summary>
 /// Look-and-feel theme package.
@@ -8,17 +15,19 @@ public enum ThemeVariantSetting { Dark, Light, System }
 /// Cupertino = Devolutions macOS-style theme (Devolutions.AvaloniaTheme.MacOS).
 /// DevExpress = Devolutions DevExpress-style theme (Devolutions.AvaloniaTheme.DevExpress).
 /// </summary>
-public enum LookAndFeel { Fluent, Cupertino, DevExpress }
+public enum LookAndFeel
+{
+    [Description("Fluent")]     Fluent,
+    [Description("Cupertino")]  Cupertino,
+    [Description("DevExpress")] DevExpress,
+}
 
 /// <summary>Controls what metadata is displayed in the scene Properties panel.</summary>
 public enum ImageInfoStyle
 {
-    /// JPEG, 24.3 MB, 20000×10000
-    MbAndDimensions,
-    /// JPEG, 25,497,600 B, 200.0 MP
-    BytesAndMegapixels,
-    /// JPEG, 20000×10000
-    DimensionsOnly,
+    [Description("MB and Dimensions")]    MbAndDimensions,
+    [Description("Bytes and Megapixels")] BytesAndMegapixels,
+    [Description("Dimensions Only")]      DimensionsOnly,
 }
 
 public class AppSettings
