@@ -383,11 +383,46 @@ public partial class SceneListViewModel : Tool
     }
 
     /// <summary>
+    /// Imports a pre-selected list of images using caller-supplied scene IDs.
+    /// Called by <see cref="MainWindowViewModel.NewDocument"/> after the dialog collects
+    /// the initial scene list, so the new project arrives pre-populated.
+    /// </summary>
+    internal void AddImagesFromPaths(IEnumerable<SceneImageSpec> specs)
+    {
+        var store = _main.Document.Store;
+        if (store == null) return;
+
+        Scene? firstAdded = null;
+        foreach (var spec in specs)
+        {
+            var origExt = Path.GetExtension(spec.FilePath).ToLowerInvariant();
+            if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
+
+            string imageKey;
+            var (imgStream, finalExt) = PrepareImageForStore(spec.FilePath, origExt);
+            using (imgStream) imageKey = store.PutImage(spec.Id, finalExt, imgStream);
+
+            var scene = new Scene { Id = spec.Id, Image = imageKey, Title = spec.Id };
+            scene.RuntimeStore        = store;
+            scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
+            _main.Document.Scenes[spec.Id] = scene;
+            Scenes.Add(scene);
+            _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
+            _main.MarkDirty();
+            RefreshThumbnailFor(scene);
+            firstAdded ??= scene;
+        }
+
+        if (firstAdded != null)
+            SelectedScene = firstAdded;
+    }
+
+    /// <summary>
     /// Opens an image file for ingestion into the store.  If the Transcode to JPEG
     /// setting is on and the file is not already a JPEG, transcodes via Skia first.
     /// Returns a stream (owned by caller) and the effective extension (".jpg" or original).
     /// </summary>
-    private static (Stream stream, string ext) PrepareImageForStore(string sourcePath, string origExt)
+    internal static (Stream stream, string ext) PrepareImageForStore(string sourcePath, string origExt)
     {
         var s       = SettingsService.Current;
         var isJpeg  = origExt is ".jpg" or ".jpeg";

@@ -13,8 +13,11 @@ using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
+/// <summary>A single scene entry collected by the New Project dialog.</summary>
+public record SceneImageSpec(string Id, string FilePath);
+
 /// <summary>Options returned by the New Project dialog.</summary>
-public record NewProjectOptions(string Title, string Author, double HFov);
+public record NewProjectOptions(string Title, string Author, double HFov, IReadOnlyList<SceneImageSpec> Scenes);
 
 public partial class MainWindowViewModel : ViewModelBase
 {
@@ -214,6 +217,14 @@ public partial class MainWindowViewModel : ViewModelBase
         IsDirty  = false;
         SceneList.LoadFromDocument(Document);
         old.Store?.Dispose();
+
+        // Import scene images that were queued in the dialog.
+        if (opts?.Scenes is { Count: > 0 } scenes)
+        {
+            SceneList.AddImagesFromPaths(scenes);
+            if (SettingsService.Current.PreCacheOnOpen)
+                _ = PreCacheAsync(Document);
+        }
     }
 
     [RelayCommand]
