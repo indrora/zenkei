@@ -146,7 +146,7 @@ public partial class SceneListViewModel : Tool
             ["*.jpg", "*.jpeg", "*.png", "*.webp"]);
 
         var store = _main.Document.Store;
-        if (store == null) return; // should not happen — all docs use a store now
+        if (store == null) return; // defensive: NewDocument and Open* always set a store
 
         foreach (var path in files)
         {
