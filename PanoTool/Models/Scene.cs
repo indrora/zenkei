@@ -56,7 +56,8 @@ public class Scene : INotifyPropertyChanged
             : Path.Combine(BaseDirectory, Image);
 
     // Radians — read/written by the canvas and serializer; degrees via InitialPosition below.
-    private YawPitch _initial;
+    // Default is straight ahead at equatorial center (yaw=0°, pitch=90°).
+    private YawPitch _initial = new YawPitch(0.0, Math.PI / 2);
     [Browsable(false)]
     public YawPitch Initial
     {
