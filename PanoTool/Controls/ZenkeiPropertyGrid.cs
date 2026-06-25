@@ -14,10 +14,11 @@ namespace Zenkei.Controls;
 public class ZenkeiPropertyGrid : PGControl
 {
     /// <summary>
-    /// Scene IDs available for <see cref="SceneIdCellFactory"/> to populate its ComboBox.
-    /// Set from <see cref="Zenkei.Views.PropertiesView"/> when DataContext changes.
+    /// Factory that returns the live scene-ID list for <see cref="SceneIdCellFactory"/>.
+    /// Set from <see cref="Zenkei.Views.PropertiesView"/> to a delegate that reads
+    /// from the current document so it remains correct after open/new-project.
     /// </summary>
-    public IEnumerable<string>? SceneNames { get; set; }
+    public Func<IEnumerable<string>?>? SceneNamesFactory { get; set; }
 
     public ZenkeiPropertyGrid()
     {
@@ -28,8 +29,9 @@ public class ZenkeiPropertyGrid : PGControl
         Factories.AddFactory(new YawPitchCellFactory());
         Factories.AddFactory(new DegreeCellFactory());
         Factories.AddFactory(new MultilineTextCellFactory());
-        // SceneIdCellFactory reads SceneNames lazily via the lambda so it always sees the current list.
-        Factories.AddFactory(new SceneIdCellFactory(() => SceneNames));
+        // SceneIdCellFactory calls SceneNamesFactory each time the dropdown opens so it
+        // always reflects the current document even after a new/open replaces it.
+        Factories.AddFactory(new SceneIdCellFactory(() => SceneNamesFactory?.Invoke()));
         // SceneImageCellFactory renders Scene.Image as info text + Replace button (highest priority).
         Factories.AddFactory(new SceneImageCellFactory());
 

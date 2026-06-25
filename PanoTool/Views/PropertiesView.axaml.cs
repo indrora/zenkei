@@ -15,7 +15,10 @@ public partial class PropertiesView : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         var grid = this.FindControl<ZenkeiPropertyGrid>("PropGrid");
-        if (grid != null)
-            grid.SceneNames = (DataContext as PropertiesViewModel)?.DocumentSceneNames;
+        var vm   = DataContext as PropertiesViewModel;
+        if (grid != null && vm != null)
+            // Use a delegate so the factory always reads the current document's scene
+            // list rather than the snapshot that existed when the view was first created.
+            grid.SceneNamesFactory = () => vm.DocumentSceneNames;
     }
 }
