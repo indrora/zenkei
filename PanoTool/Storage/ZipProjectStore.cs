@@ -146,6 +146,23 @@ public sealed class ZipProjectStore : IDisposable
         FilePath = path;
     }
 
+    /// <summary>
+    /// Returns the number of image entries and the total raw byte count of all
+    /// entries currently held in memory (images + manifest).
+    /// </summary>
+    public (int ImageCount, long TotalBytes) GetStats()
+    {
+        int images = 0;
+        long bytes = 0;
+        foreach (var (key, data) in _entries)
+        {
+            if (key.StartsWith("scenes/", StringComparison.OrdinalIgnoreCase))
+                images++;
+            bytes += data.Length;
+        }
+        return (images, bytes);
+    }
+
     // ── Lifetime ──────────────────────────────────────────────────────────────
 
     public void Dispose() => _entries.Clear();

@@ -40,8 +40,10 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private bool _isDirty;
 
-    [ObservableProperty]
-    private string _memoryUsageText = "";
+    [ObservableProperty] private string _memoryUsageText   = "";
+    [ObservableProperty] private string _processMemoryText = "";
+    [ObservableProperty] private string _cacheMemoryText   = "";
+    [ObservableProperty] private string _storeMemoryText   = "";
 
     // ── Progress reporting ────────────────────────────────────────────────────
 
@@ -113,8 +115,29 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void UpdateMemoryUsage()
     {
-        var mb = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / (1024 * 1024);
-        MemoryUsageText = $"{mb} MB";
+        var rss   = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
+        var rssMb = rss / (1024 * 1024);
+        MemoryUsageText = $"{rssMb} MB";
+
+        ProcessMemoryText = $"Process working set: {rssMb} MB";
+
+        var (live, dead, cacheBytes) = BitmapCache.GetStats();
+        var cacheMb = cacheBytes / (1024.0 * 1024.0);
+        CacheMemoryText = dead == 0
+            ? $"Decoded bitmaps: {live} · {cacheMb:F1} MB"
+            : $"Decoded bitmaps: {live} live · {dead} evicted · {cacheMb:F1} MB";
+
+        var store = Document.Store;
+        if (store != null)
+        {
+            var (images, storeBytes) = store.GetStats();
+            var storeMb = storeBytes / (1024.0 * 1024.0);
+            StoreMemoryText = $"Project archive: {images} image{(images == 1 ? "" : "s")} · {storeMb:F1} MB";
+        }
+        else
+        {
+            StoreMemoryText = "Project archive: —";
+        }
     }
 
     /// <summary>Forwards to SceneListViewModel.AddImageCommand for toolbar binding.</summary>

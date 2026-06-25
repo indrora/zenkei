@@ -82,4 +82,28 @@ internal static class BitmapCache
     /// the previous project are not kept alive by the dictionary's key strings.
     /// </summary>
     public static void Clear() => _cache.Clear();
+
+    /// <summary>
+    /// Returns the count of WeakReference slots that still have a live target,
+    /// and an estimate of the decoded pixel memory those bitmaps occupy (RGBA32).
+    /// Dead slots are counted separately; they will be evicted on the next Clear.
+    /// </summary>
+    public static (int Live, int Dead, long EstimatedBytes) GetStats()
+    {
+        int live = 0, dead = 0;
+        long bytes = 0;
+        foreach (var weakRef in _cache.Values)
+        {
+            if (weakRef.TryGetTarget(out var bmp))
+            {
+                live++;
+                bytes += (long)bmp.PixelSize.Width * bmp.PixelSize.Height * 4; // RGBA32
+            }
+            else
+            {
+                dead++;
+            }
+        }
+        return (live, dead, bytes);
+    }
 }
