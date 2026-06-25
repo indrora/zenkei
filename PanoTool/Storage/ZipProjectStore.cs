@@ -4,10 +4,12 @@ using System.Text;
 namespace Zenkei.Storage;
 
 /// <summary>
-/// In-memory ZIP archive that backs a .zkp project file.
+/// In-memory store that backs a .zkp project file.
 ///
-/// The archive lives entirely in RAM from creation until an explicit Save,
-/// so users can work without choosing a save location up-front.
+/// All entries are loaded into a plain byte-array dictionary at open time; no
+/// ZipArchive is kept open.  Mutations (PutImage, PutManifestYaml, DeleteImage)
+/// update the dictionary directly.  SaveToFile composes a fresh ZIP from the
+/// current dictionary contents — it never reads from an archive it has written.
 ///
 /// Layout inside the archive:
 ///   tour.yaml          – serialised TourDocument manifest
@@ -15,108 +17,100 @@ namespace Zenkei.Storage;
 /// </summary>
 public sealed class ZipProjectStore : IDisposable
 {
-    private MemoryStream _ms;
-    private ZipArchive _archive;
+    // All current entry data; reads and writes operate on this dictionary, not on
+    // a ZipArchive.  Keys are lower-case entry paths (e.g. "scenes/lobby.jpg").
+    private readonly Dictionary<string, byte[]> _entries =
+        new(StringComparer.OrdinalIgnoreCase);
 
-    // Stable across saves — used to key BitmapCache entries so they survive
-    // a SaveToFile/reopen cycle without forcing a full re-decode.
+    // Stable across saves — used to key BitmapCache entries so decoded bitmaps
+    // survive a SaveToFile cycle without forcing a full re-decode.
     private readonly Guid _id = Guid.NewGuid();
 
     public string? FilePath { get; private set; }
     public bool IsOnDisk => FilePath != null;
 
-    private ZipProjectStore(MemoryStream ms, ZipArchive archive, string? filePath)
-    {
-        _ms      = ms;
-        _archive = archive;
-        FilePath = filePath;
-    }
+    private ZipProjectStore(string? filePath) => FilePath = filePath;
 
     // ── Factory ───────────────────────────────────────────────────────────────
 
-    public static ZipProjectStore CreateEmpty()
-    {
-        var ms      = new MemoryStream();
-        var archive = new ZipArchive(ms, ZipArchiveMode.Update, leaveOpen: true);
-        return new ZipProjectStore(ms, archive, filePath: null);
-    }
+    public static ZipProjectStore CreateEmpty() => new(filePath: null);
 
+    /// <summary>
+    /// Reads every entry from the ZIP on disk into memory, then closes the archive.
+    /// Subsequent reads and writes operate entirely on the in-memory dictionary.
+    /// </summary>
     public static ZipProjectStore OpenFromFile(string path)
     {
-        var bytes = File.ReadAllBytes(path);
-        var ms    = new MemoryStream(bytes.Length);
-        ms.Write(bytes, 0, bytes.Length);
-        ms.Position = 0;
-        var archive = new ZipArchive(ms, ZipArchiveMode.Update, leaveOpen: true);
-        return new ZipProjectStore(ms, archive, filePath: path);
+        var store = new ZipProjectStore(filePath: path);
+        var raw   = File.ReadAllBytes(path);
+        using var ms      = new MemoryStream(raw, writable: false);
+        using var archive = new ZipArchive(ms, ZipArchiveMode.Read, leaveOpen: false);
+        foreach (var entry in archive.Entries)
+        {
+            using var src = entry.Open();
+            using var buf = new MemoryStream((int)Math.Max(entry.Length, 0));
+            src.CopyTo(buf);
+            store._entries[entry.FullName] = buf.ToArray();
+        }
+        return store;
     }
 
     // ── Manifest ──────────────────────────────────────────────────────────────
 
     public string? GetManifestYaml()
     {
-        var entry = _archive.GetEntry("tour.yaml");
-        if (entry == null) return null;
-        using var reader = new StreamReader(entry.Open(), Encoding.UTF8);
-        return reader.ReadToEnd();
+        if (!_entries.TryGetValue("tour.yaml", out var bytes)) return null;
+        return Encoding.UTF8.GetString(bytes);
     }
 
     public void PutManifestYaml(string yaml)
     {
-        _archive.GetEntry("tour.yaml")?.Delete();
-        var entry = _archive.CreateEntry("tour.yaml", CompressionLevel.Fastest);
-        // No BOM — some YAML parsers choke on it
-        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        writer.Write(yaml);
+        // No BOM — some YAML parsers choke on it.
+        _entries["tour.yaml"] =
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false).GetBytes(yaml);
     }
 
     // ── Images ────────────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Copies an image from <paramref name="source"/> into the archive under
+    /// Copies an image from <paramref name="source"/> into the store under
     /// <c>scenes/&lt;sceneId&gt;&lt;ext&gt;</c>.  Removes any prior entry for this scene
     /// regardless of extension.  Returns the entry key, e.g. <c>scenes/lobby.jpg</c>.
     /// </summary>
     public string PutImage(string sceneId, string ext, Stream source)
     {
-        // Remove any prior image for this scene, regardless of extension.
-        foreach (var old in _archive.Entries
-            .Where(e => e.FullName.StartsWith($"scenes/{sceneId}.", StringComparison.OrdinalIgnoreCase))
+        // Drop any pre-existing image for this scene (may be a different extension).
+        foreach (var old in _entries.Keys
+            .Where(k => k.StartsWith($"scenes/{sceneId}.", StringComparison.OrdinalIgnoreCase))
             .ToList())
-            old.Delete();
+            _entries.Remove(old);
 
-        var key   = $"scenes/{sceneId}{ext.ToLowerInvariant()}";
-        // NoCompression: JPEG/PNG/WebP are already compressed; deflating adds latency for no gain.
-        var entry = _archive.CreateEntry(key, CompressionLevel.NoCompression);
-        using var dest = entry.Open();
-        source.CopyTo(dest);
+        var key = $"scenes/{sceneId}{ext.ToLowerInvariant()}";
+        using var buf = new MemoryStream();
+        source.CopyTo(buf);
+        _entries[key] = buf.ToArray();
         return key;
     }
 
     /// <summary>
-    /// Returns a copy of the image data as a seekable <see cref="MemoryStream"/>,
-    /// or <see langword="null"/> if the entry is not present.
+    /// Returns the image data as a seekable <see cref="MemoryStream"/> wrapping the
+    /// stored bytes (no copy), or <see langword="null"/> if the entry is absent.
+    /// Callers should dispose the stream; it does not affect the stored bytes.
     /// </summary>
     public Stream? GetImageStream(string key)
     {
-        var entry = _archive.GetEntry(key);
-        if (entry == null) return null;
-
-        // Copy to a fresh MemoryStream so callers get a seekable, independently-owned stream.
-        var copy = new MemoryStream((int)entry.Length);
-        using var src = entry.Open();
-        src.CopyTo(copy);
-        copy.Position = 0;
-        return copy;
+        if (!_entries.TryGetValue(key, out var bytes)) return null;
+        return new MemoryStream(bytes, writable: false);
     }
 
-    public void DeleteImage(string key) => _archive.GetEntry(key)?.Delete();
+    public void DeleteImage(string key) => _entries.Remove(key);
 
     /// <summary>
-    /// Returns the uncompressed byte length of the stored image entry, or null if not found.
-    /// Images are stored without compression, so this equals the original file size.
+    /// Returns the byte length of the stored image entry, or null if not found.
+    /// For images stored without compression this equals the original file size.
     /// </summary>
-    public long? GetImageEntrySize(string key) => _archive.GetEntry(key)?.Length;
+    public long? GetImageEntrySize(string key)
+        => _entries.TryGetValue(key, out var bytes) ? bytes.Length : null;
 
     /// <summary>
     /// Returns a stable <see cref="BitmapCache"/> key for <paramref name="entryKey"/>
@@ -127,31 +121,32 @@ public sealed class ZipProjectStore : IDisposable
     // ── Persistence ───────────────────────────────────────────────────────────
 
     /// <summary>
-    /// Writes the archive to disk atomically via a temp-file rename and updates
-    /// <see cref="FilePath"/>.  The store remains open for continued editing.
+    /// Writes all current entries to a brand-new ZIP on disk via a temp-file rename,
+    /// then updates <see cref="FilePath"/>.  The dictionary is the authoritative source;
+    /// the on-disk file is always composed fresh from it.
     /// </summary>
     public void SaveToFile(string path)
     {
-        // Dispose finalises the archive (writes the central directory to the stream).
-        _archive.Dispose();
-        var bytes = _ms.ToArray();
-        _ms.Dispose();
-
         var tmp = path + ".tmp";
-        File.WriteAllBytes(tmp, bytes);
+        using (var fs      = File.Create(tmp))
+        using (var archive = new ZipArchive(fs, ZipArchiveMode.Create, leaveOpen: false))
+        {
+            foreach (var (key, bytes) in _entries)
+            {
+                // Images are already compressed; only the manifest benefits from deflate.
+                var level = key.StartsWith("scenes/", StringComparison.OrdinalIgnoreCase)
+                    ? CompressionLevel.NoCompression
+                    : CompressionLevel.Fastest;
+                var entry = archive.CreateEntry(key, level);
+                using var dest = entry.Open();
+                dest.Write(bytes);
+            }
+        }
         File.Move(tmp, path, overwrite: true);
         FilePath = path;
-
-        // Reopen so editing can continue after saving.
-        _ms      = new MemoryStream(bytes.Length);
-        _ms.Write(bytes, 0, bytes.Length);
-        _ms.Position = 0;
-        _archive = new ZipArchive(_ms, ZipArchiveMode.Update, leaveOpen: true);
     }
 
-    public void Dispose()
-    {
-        _archive.Dispose();
-        _ms.Dispose();
-    }
+    // ── Lifetime ──────────────────────────────────────────────────────────────
+
+    public void Dispose() => _entries.Clear();
 }
