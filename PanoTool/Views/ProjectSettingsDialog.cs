@@ -1,94 +1,121 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Media;
+using Zenkei.Controls;
 using Zenkei.Icons;
 using Zenkei.Models;
 
 namespace Zenkei.Views;
 
 /// <summary>
-/// Modal dialog for editing tour-wide settings: title, author, default HFov,
-/// and the initial/default scene.
+/// Modal dialog for the tour-wide settings, on two tabs:
+///   • General — title, author, first scene, marker icon style;
+///   • Viewer defaults — the viewer settings every scene inherits (field of view,
+///     zoom and look limits, auto-rotate, compass, horizon), in the same property
+///     grid the Properties panel uses.
 ///
-/// Edits a live snapshot; values are only committed to <paramref name="doc"/> when
-/// the user clicks OK.  Cancel restores the originals.
+/// Everything is edited on a working copy; the document is only written when the
+/// user clicks OK, so Cancel has nothing to put back.
 /// </summary>
 public sealed class ProjectSettingsDialog : Window
 {
-    private readonly TourDocument   _doc;
-    private readonly string         _origTitle, _origAuthor;
-    private readonly double         _origHFov;
-    private readonly string?        _origFirstScene;
-    private readonly MarkerIconTheme _origTheme;
-    private bool                    _applied;
+    private readonly TourDefaults _working;
+    private bool                  _applied;
 
-    private readonly TextBox        _title;
-    private readonly TextBox        _author;
-    private readonly NumericUpDown  _hfov;
-    private readonly ComboBox       _firstScene;
-    private readonly ComboBox       _theme;
+    private readonly TextBox  _title;
+    private readonly TextBox  _author;
+    private readonly ComboBox _firstScene;
+    private readonly ComboBox _theme;
+
+    /// <summary>The working copy the Viewer defaults tab edits (exposed for tests).</summary>
+    internal TourDefaults WorkingDefaults => _working;
 
     public ProjectSettingsDialog(TourDocument doc, IEnumerable<string> sceneIds)
     {
-        _doc            = doc;
-        _origTitle      = doc.Information.Title  ?? "";
-        _origAuthor     = doc.Information.Author ?? "";
-        _origHFov       = doc.Default.HFov;
-        _origFirstScene = doc.Default.FirstScene;
-        _origTheme      = doc.Default.MarkerTheme;
+        ArgumentNullException.ThrowIfNull(doc);
+        _working = doc.Default.Clone();
 
         Title                 = "Project Settings";
-        Width                 = 380;
-        CanResize             = false;
-        SizeToContent         = SizeToContent.Height;
+        Width                 = 440;
+        Height                = 560;
+        MinWidth              = 380;
+        MinHeight             = 360;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar         = false;
 
-        _title  = new TextBox { Text = _origTitle,  Margin = new Thickness(12, 0, 12, 10) };
-        _author = new TextBox { Text = _origAuthor, Margin = new Thickness(12, 0, 12, 10) };
-        _hfov   = new NumericUpDown
-        {
-            Value        = (decimal)_origHFov,
-            Minimum      = 10,
-            Maximum      = 360,
-            Increment    = 10,
-            FormatString = "0",
-            Margin       = new Thickness(12, 0, 12, 10)
-        };
+        // ── General ──────────────────────────────────────────────────────────
+        _title  = new TextBox { Text = doc.Information.Title  ?? "", Margin = new Thickness(0, 0, 0, 10) };
+        _author = new TextBox { Text = doc.Information.Author ?? "", Margin = new Thickness(0, 0, 0, 10) };
 
         // "" = no default scene; list prepends it so the user can clear the selection.
-        var ids = new[] { "" }.Concat(sceneIds).ToList();
+        var ids = new[] { "" }.Concat(sceneIds ?? []).ToList();
         _firstScene = new ComboBox
         {
             ItemsSource         = ids,
-            SelectedItem        = _origFirstScene ?? "",
+            SelectedItem        = _working.FirstScene ?? "",
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin              = new Thickness(12, 0, 12, 10)
+            Margin              = new Thickness(0, 0, 0, 10),
         };
 
         _theme = new ComboBox
         {
             ItemsSource         = Enum.GetValues<MarkerIconTheme>(),
-            SelectedItem        = _origTheme,
+            SelectedItem        = _working.MarkerTheme,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin              = new Thickness(12, 0, 12, 10)
+            Margin              = new Thickness(0, 0, 0, 10),
         };
 
-        var ok = new Button
+        var general = new StackPanel
         {
-            Content   = "OK",
-            IsDefault = true,
-            MinWidth  = 80,
-            Margin    = new Thickness(0, 0, 8, 0)
+            Margin = new Thickness(12, 14, 12, 4),
+            Children =
+            {
+                Caption("Title"),                 _title,
+                Caption("Author"),                _author,
+                Caption("Default / first scene"), _firstScene,
+                Caption("Marker icon style"),     _theme,
+            },
         };
+
+        // ── Viewer defaults ──────────────────────────────────────────────────
+        var note = new TextBlock
+        {
+            Text         = "These apply to every scene. A scene can override any of them in its own properties; an empty box leaves the viewer's built-in behaviour.",
+            FontSize     = 11,
+            Opacity      = 0.7,
+            TextWrapping = TextWrapping.Wrap,
+            Margin       = new Thickness(12, 10, 12, 6),
+        };
+        var grid = new ZenkeiPropertyGrid { DataContext = _working };
+        var viewer = new DockPanel();
+        DockPanel.SetDock(note, Avalonia.Controls.Dock.Top);
+        viewer.Children.Add(note);
+        viewer.Children.Add(grid);
+
+        var tabs = new TabControl
+        {
+            Items =
+            {
+                new TabItem { Header = "General",         Content = general },
+                new TabItem { Header = "Viewer defaults", Content = viewer },
+            },
+        };
+
+        // ── Buttons ──────────────────────────────────────────────────────────
+        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) =>
         {
             doc.Information.Title  = _title.Text?.Trim()  ?? "";
             doc.Information.Author = _author.Text?.Trim() ?? "";
-            doc.Default.HFov       = (double)(_hfov.Value ?? 120);
+
             var sel = _firstScene.SelectedItem as string;
-            doc.Default.FirstScene = string.IsNullOrEmpty(sel) ? null : sel;
+            _working.FirstScene = string.IsNullOrEmpty(sel) ? null : sel;
             if (_theme.SelectedItem is MarkerIconTheme theme)
-                doc.Default.MarkerTheme = theme;
+                _working.MarkerTheme = theme;
+
+            // Assigns only what differs, so an untouched dialog changes nothing.
+            doc.Default.CopyFrom(_working);
             _applied = true;
             Close();
         };
@@ -96,48 +123,34 @@ public sealed class ProjectSettingsDialog : Window
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
 
-        Content = new StackPanel
+        var buttons = new StackPanel
         {
-            Margin = new Thickness(0, 16, 0, 12),
-            Children =
-            {
-                new TextBlock { Text = "Title",                      Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
-                _title,
-                new TextBlock { Text = "Author",                     Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
-                _author,
-                new TextBlock { Text = "Default field of view (°)", Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
-                _hfov,
-                new TextBlock { Text = "Default / first scene",     Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
-                _firstScene,
-                new TextBlock { Text = "Marker icon style",          Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
-                _theme,
-                new StackPanel
-                {
-                    Orientation         = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Margin              = new Thickness(12, 4, 12, 0),
-                    Spacing             = 8,
-                    Children            = { ok, cancel }
-                }
-            }
+            Orientation         = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin              = new Thickness(12, 8, 12, 12),
+            Spacing             = 8,
+            Children            = { ok, cancel },
         };
+
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(tabs);
+        Content = root;
     }
+
+    private static TextBlock Caption(string text) => new()
+    {
+        Text = text, Margin = new Thickness(0, 0, 0, 3), FontSize = 11, Opacity = 0.7,
+    };
 
     /// <summary>
     /// Shows the dialog and returns true if the user clicked OK (changes were applied).
-    /// On cancel the original values are restored.
+    /// Nothing is written to the document otherwise.
     /// </summary>
     public async Task<bool> ShowAsync(Window owner)
     {
         await ShowDialog(owner);
-        if (!_applied)
-        {
-            _doc.Information.Title  = _origTitle;
-            _doc.Information.Author = _origAuthor;
-            _doc.Default.HFov       = _origHFov;
-            _doc.Default.FirstScene = _origFirstScene;
-            _doc.Default.MarkerTheme = _origTheme;
-        }
         return _applied;
     }
 }

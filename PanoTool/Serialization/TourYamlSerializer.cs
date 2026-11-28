@@ -75,6 +75,12 @@ public static class TourYamlSerializer
         // Only written for a non-default theme, so existing files are unchanged.
         if (doc.Default.MarkerTheme != Zenkei.Icons.MarkerIconTheme.Fluent)
             defaults.Add("markerTheme", doc.Default.MarkerTheme.ToString().ToLowerInvariant());
+        // Tour-wide viewer defaults: written only when set, like the per-scene ones.
+        foreach (var (key, get, _) in ViewerSettingTable.Numbers)
+            if (get(doc.Default) is { } number)
+                defaults.Add(key, NumNode(number));
+        if (doc.Default.Compass)
+            defaults.Add("compass", "true");
         root.Add("default", defaults);
 
         var scenesMap = new YamlMappingNode();
@@ -93,11 +99,12 @@ public static class TourYamlSerializer
             // Optional viewer settings: written only when set.
             if (!string.IsNullOrEmpty(scene.Author))
                 sceneMap.Add("author", scene.Author);
-            foreach (var (key, get, _) in ViewerNumbers)
+            foreach (var (key, get, _) in ViewerSettingTable.Numbers)
                 if (get(scene) is { } number)
                     sceneMap.Add(key, NumNode(number));
-            if (scene.Compass)
-                sceneMap.Add("compass", "true");
+            // true and false are both worth writing: false overrides a tour default of true.
+            if (scene.Compass is { } compass)
+                sceneMap.Add("compass", compass ? "true" : "false");
 
             if (scene.Markers.Count > 0)
             {
@@ -157,6 +164,10 @@ public static class TourYamlSerializer
             if (!string.IsNullOrEmpty(firstScene))
                 doc.Default.FirstScene = firstScene;
             doc.Default.MarkerTheme = Zenkei.Icons.MarkerIconLibrary.ParseTheme(GetString(defNode, "markerTheme"));
+            foreach (var (key, _, set) in ViewerSettingTable.Numbers)
+                if (TryGetDouble(defNode, key, out var number))
+                    set(doc.Default, number);
+            doc.Default.Compass = GetBool(defNode, "compass");
         }
 
         if (TryGetMapping(root, "markers", out var iconsNode))
@@ -191,10 +202,11 @@ public static class TourYamlSerializer
             scene.HFov = hfov;
 
         scene.Author = GetString(node, "author");
-        foreach (var (key, _, set) in ViewerNumbers)
+        foreach (var (key, _, set) in ViewerSettingTable.Numbers)
             if (TryGetDouble(node, key, out var number))
                 set(scene, number);
-        scene.Compass = GetBool(node, "compass");
+        // Absent = follow the tour's default; present = this scene's own choice.
+        scene.Compass = GetString(node, "compass") == null ? null : GetBool(node, "compass");
 
         if (TryGetSequence(node, "initial", out var initialSeq) && initialSeq.Children.Count >= 2)
         {
@@ -215,26 +227,6 @@ public static class TourYamlSerializer
 
         return scene;
     }
-
-    /// <summary>
-    /// The optional numeric viewer settings of a scene: YAML key (the same name
-    /// Pannellum uses), getter and setter.  One table drives both reading and writing,
-    /// and the exporter, so a setting cannot be saved but not loaded.
-    /// </summary>
-    internal static readonly (string Key, Func<Scene, double?> Get, Action<Scene, double?> Set)[] ViewerNumbers =
-    [
-        ("minHfov",                   s => s.MinHFov,                   (s, v) => s.MinHFov = v),
-        ("maxHfov",                   s => s.MaxHFov,                   (s, v) => s.MaxHFov = v),
-        ("minYaw",                    s => s.MinYaw,                    (s, v) => s.MinYaw = v),
-        ("maxYaw",                    s => s.MaxYaw,                    (s, v) => s.MaxYaw = v),
-        ("minPitch",                  s => s.MinPitch,                  (s, v) => s.MinPitch = v),
-        ("maxPitch",                  s => s.MaxPitch,                  (s, v) => s.MaxPitch = v),
-        ("autoRotate",                s => s.AutoRotate,                (s, v) => s.AutoRotate = v),
-        ("autoRotateInactivityDelay", s => s.AutoRotateInactivityDelay, (s, v) => s.AutoRotateInactivityDelay = v),
-        ("northOffset",               s => s.NorthOffset,               (s, v) => s.NorthOffset = v),
-        ("horizonPitch",              s => s.HorizonPitch,              (s, v) => s.HorizonPitch = v),
-        ("horizonRoll",               s => s.HorizonRoll,               (s, v) => s.HorizonRoll = v),
-    ];
 
     private static MarkerBase ParseMarker(YamlMappingNode node)
     {

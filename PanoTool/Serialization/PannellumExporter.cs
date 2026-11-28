@@ -313,6 +313,14 @@ public static class PannellumExporter
             : doc.Scenes.Keys.FirstOrDefault() ?? "";
         jw.WriteString("firstScene", firstScene);
         jw.WriteNumber("hfov", doc.Default.HFov);
+        // Tour-wide viewer defaults.  Pannellum itself applies its "default" section
+        // to every scene and lets a scene's own setting win, which is exactly the
+        // inheritance the editor shows.
+        foreach (var (key, get, _) in ViewerSettingTable.Numbers)
+            if (get(doc.Default) is { } number)
+                jw.WriteNumber(key, number);
+        if (doc.Default.Compass)
+            jw.WriteBoolean("compass", true);
         jw.WriteNumber("sceneFadeDuration", 1000);
         if (options.AutoLoad)
             jw.WriteBoolean("autoLoad", true);
@@ -355,11 +363,11 @@ public static class PannellumExporter
             // Optional per-scene viewer settings; the YAML keys are Pannellum's own names.
             if (!string.IsNullOrWhiteSpace(scene.Author))
                 jw.WriteString("author", scene.Author);
-            foreach (var (key, get, _) in TourYamlSerializer.ViewerNumbers)
+            foreach (var (key, get, _) in ViewerSettingTable.Numbers)
                 if (get(scene) is { } number)
                     jw.WriteNumber(key, number);
-            if (scene.Compass)
-                jw.WriteBoolean("compass", true);
+            if (scene.Compass is { } compass)
+                jw.WriteBoolean("compass", compass);
 
             // Bookmarked markers, listed under the scene in the page's Scenes panel.
             var bookmarks = withSceneList ? scene.Markers.ToList().Where(m => m.Bookmark).ToList() : [];

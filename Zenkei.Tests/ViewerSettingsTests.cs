@@ -67,7 +67,7 @@ public class ViewerSettingsTests
         Assert.Null(plain.Author);
         Assert.Null(plain.MinHFov);
         Assert.Null(plain.AutoRotate);
-        Assert.False(plain.Compass);
+        Assert.Null(plain.Compass); // not set: follows the tour's default
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public class ViewerSettingsTests
         stack.Undo();
         stack.Undo();
         Assert.Null(scene.AutoRotate);
-        Assert.False(scene.Compass);
+        Assert.Null(scene.Compass);
         Assert.Null(scene.MinPitch);
     }
 

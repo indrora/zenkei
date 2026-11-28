@@ -9,7 +9,7 @@ using Zenkei.Storage;
 
 namespace Zenkei.Models;
 
-public class Scene : INotifyPropertyChanged
+public class Scene : INotifyPropertyChanged, IViewerSettings
 {
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -98,13 +98,16 @@ public class Scene : INotifyPropertyChanged
     private double? _hFov;
     [Degrees]
     [Undoable("Change Field of View")]
-    [Category("View"), Description("Horizontal field of view in degrees (overrides tour default)")]
+    [DisplayName("Field of View")]
+    [Category("View"), Description("Horizontal field of view this scene opens with; empty to use the tour's default")]
     public double? HFov { get => _hFov; set { _hFov = value; OnPropertyChanged(); } }
 
     // ── Viewer behaviour (Pannellum per-scene settings) ────────────────────────
-    // All optional: null / false means "leave the viewer's default", and nothing is
-    // written to the project file or the exported tour for it.  Angles are in the
-    // viewer's own convention: yaw −180…180 (0 = image centre), pitch −90 (down) … 90 (up).
+    // All optional: null means "not set for this scene" — the tour's default of the
+    // same name (TourDefaults) applies, and failing that the viewer's own.  Nothing is
+    // written to the project file or the exported tour for an unset value.  Angles are
+    // in the viewer's own convention: yaw −180…180 (0 = image centre), pitch −90 (down)
+    // … 90 (up).
 
     private string? _author;
     [Undoable("Edit Scene Author")]
@@ -171,11 +174,12 @@ public class Scene : INotifyPropertyChanged
         set { _autoRotateInactivityDelay = value; OnPropertyChanged(); }
     }
 
-    private bool _compass;
+    // Three states: null follows the tour's default, true / false override it.
+    private bool? _compass;
     [Undoable("Change Compass", Coalesce = false)]
     [DisplayName("Show Compass")]
-    [Category("Compass"), Description("Show a compass in the viewer")]
-    public bool Compass { get => _compass; set { _compass = value; OnPropertyChanged(); } }
+    [Category("Compass"), Description("Show a compass in the viewer; reset to follow the tour's default")]
+    public bool? Compass { get => _compass; set { _compass = value; OnPropertyChanged(); } }
 
     private double? _northOffset;
     [Degrees, Range(-180.0, 180.0)]
