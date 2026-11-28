@@ -85,8 +85,16 @@ internal static class TourPageTemplate
     .zk-embed-bar { display: flex; align-items: center; gap: 4px; padding: 6px 6px 6px 14px; }
     #zk-embed-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #zk-embed-pop { text-decoration: none; }
+    .zk-embed-bar .zk-btn { display: inline-flex; padding: 7px 9px; }
+    .zk-embed-bar svg { width: 16px; height: 16px; fill: currentColor; }
     #zk-embed-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+    #zk-embed-media { flex: 1; min-height: 0; display: flex; align-items: center;
+      justify-content: center; background: #0d0e12; }
+    #zk-embed-media img, #zk-embed-media video { max-width: 100%; max-height: 100%; }
+    #zk-embed-media audio { width: min(520px, 90%); }
+    #zk-embed-media p { max-width: 420px; padding: 24px; margin: 0; text-align: center;
+      line-height: 1.5; opacity: 0.85; }
+    #zk-embed-frame[hidden], #zk-embed-media[hidden], #zk-embed-save[hidden] { display: none; }
 
     /* ── Load failure ── */
     #zk-error { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -114,13 +122,19 @@ internal static class TourPageTemplate
     <div class="zk-embed-win zk-surface">
       <div class="zk-embed-bar">
         <span id="zk-embed-title"></span>
+        <a id="zk-embed-save" class="zk-btn" hidden title="Download" aria-label="Download">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7.25 1h1.5v7.7l2.7-2.7 1.05 1.05L8 11.55 3.5 7.05 4.55 6l2.7 2.7zM2 13h12v1.5H2z"/></svg>
+        </a>
         <a id="zk-embed-pop" class="zk-btn" target="_blank" rel="noopener noreferrer"
-           title="Open in a new tab" aria-label="Open in a new tab">&#8599;</a>
-        <button id="zk-embed-close" class="zk-btn" type="button"
-                title="Close" aria-label="Close">&#10005;</button>
+           title="Open in a new tab" aria-label="Open in a new tab">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2h5v5h-1.5V4.55L7.55 9.5 6.5 8.45 11.45 3.5H9zM3 4h4v1.5H4.5v6h6V9H12v4H3z"/></svg>
+        </a>
+        <button id="zk-embed-close" class="zk-btn" type="button" title="Close" aria-label="Close">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.3 2.25 8 6.95l4.7-4.7 1.05 1.05L9.05 8l4.7 4.7-1.05 1.05L8 9.05l-4.7 4.7-1.05-1.05L6.95 8l-4.7-4.7z"/></svg>
+        </button>
       </div>
-      <iframe id="zk-embed-frame" title="Linked page" referrerpolicy="no-referrer"
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <iframe id="zk-embed-frame" title="Preview" referrerpolicy="no-referrer"></iframe>
+      <div id="zk-embed-media" hidden></div>
     </div>
   </div>
 
@@ -137,17 +151,62 @@ internal static class TourPageTemplate
       $('zk-error').hidden = false;
     }
 
-    // ── Embedded links ──────────────────────────────────────────────────────
-    function openEmbed(url, title) {
-      $('zk-embed-title').textContent = title || url;
-      $('zk-embed-pop').href = url;
-      $('zk-embed-frame').src = url;
+    // ── Preview window: embedded links and attachments ──────────────────────
+    // item: { url, title, kind, name }.  kind is 'page' for someone else's web page,
+    // or how to show one of the tour's own files: 'image', 'video', 'audio', 'frame'
+    // (PDF, text) or 'file' (no preview).  name is set for attachments and becomes
+    // the download name.
+    function openViewer(item) {
+      var frame = $('zk-embed-frame');
+      var media = $('zk-embed-media');
+      media.textContent = '';
+
+      $('zk-embed-title').textContent = item.title || item.name || item.url;
+      $('zk-embed-pop').href = item.url;
+      var save = $('zk-embed-save');
+      save.hidden = !item.name;
+      if (item.name) {
+        save.href = item.url;
+        save.setAttribute('download', item.name);
+      }
+
+      var element = null;
+      if (item.kind === 'image') {
+        element = document.createElement('img');
+        element.alt = item.title || item.name || '';
+      } else if (item.kind === 'video' || item.kind === 'audio') {
+        element = document.createElement(item.kind);
+        element.controls = true;
+      } else if (item.kind === 'file') {
+        element = document.createElement('p');
+        element.textContent = 'This kind of file cannot be previewed here. ' +
+          'Use the buttons above to download it or open it in a new tab.';
+      }
+
+      if (element) {
+        if (item.kind !== 'file') element.src = item.url;
+        media.appendChild(element);
+        frame.src = 'about:blank';
+      } else {
+        // Other people's pages are sandboxed.  The tour's own files are not: browsers
+        // refuse to show a PDF inside a sandboxed frame.
+        if (item.kind === 'page') {
+          frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
+        } else {
+          frame.removeAttribute('sandbox');
+        }
+        frame.src = item.url;
+      }
+      frame.hidden = !!element;
+      media.hidden = !element;
+
       $('zk-embed').hidden = false;
       $('zk-embed-close').focus();
     }
     function closeEmbed() {
       $('zk-embed').hidden = true;
       $('zk-embed-frame').src = 'about:blank';   // stop whatever the page was doing
+      $('zk-embed-media').textContent = '';      // …and any playing video or audio
     }
     $('zk-embed-close').addEventListener('click', closeEmbed);
     $('zk-embed').addEventListener('click', function (e) {
@@ -218,12 +277,20 @@ internal static class TourPageTemplate
     function start(config) {
       var meta = config.zenkei || {};
 
-      // tour.json cannot hold functions, so links marked for embedding get their
-      // click handler here.
+      // tour.json cannot hold functions, so embedded links and attachments get their
+      // click handlers here.
       Object.keys(config.scenes || {}).forEach(function (id) {
         (config.scenes[id].hotSpots || []).forEach(function (spot) {
-          if (!spot.zkEmbed) return;
-          spot.clickHandlerFunc = function () { openEmbed(spot.zkEmbed, spot.text); };
+          if (spot.zkEmbed) {
+            spot.clickHandlerFunc = function () {
+              openViewer({ url: spot.zkEmbed, title: spot.text, kind: 'page' });
+            };
+          } else if (spot.zkAttachment) {
+            var file = spot.zkAttachment;
+            spot.clickHandlerFunc = function () {
+              openViewer({ url: file.url, title: spot.text, kind: file.kind, name: file.name });
+            };
+          }
         });
       });
 

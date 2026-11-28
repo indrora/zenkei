@@ -250,6 +250,9 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(HasCurrentScene))]
     private void AddLinkMarker() => WithCurrentEditor(e => e.AddLinkMarkerCommand.Execute(null));
 
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void AddAttachmentMarker() => WithCurrentEditor(e => e.AddAttachmentMarkerCommand.Execute(null));
+
     /// Deletes the marker shown in Properties (the selected one).
     [RelayCommand(CanExecute = nameof(CanDeleteMarker))]
     private void DeleteMarker() => Properties.DeleteSelectedMarkerCommand.Execute(null);
@@ -289,6 +292,7 @@ public partial class MainWindowViewModel : ViewModelBase
         AddInfoMarkerCommand.NotifyCanExecuteChanged();
         AddSceneMarkerCommand.NotifyCanExecuteChanged();
         AddLinkMarkerCommand.NotifyCanExecuteChanged();
+        AddAttachmentMarkerCommand.NotifyCanExecuteChanged();
         ZoomInCommand.NotifyCanExecuteChanged();
         ZoomOutCommand.NotifyCanExecuteChanged();
         ZoomActualCommand.NotifyCanExecuteChanged();
@@ -681,7 +685,16 @@ public partial class MainWindowViewModel : ViewModelBase
             if (Document.Store != null)
             {
                 TourYamlSerializer.SaveManifestToStore(Document);
-                Document.Store.SaveToFile(path);
+                // Attachments that no marker points at any more (replaced, or their
+                // marker was deleted) are kept in memory for undo but not written.
+                var attached = Document.Scenes.Values
+                    .SelectMany(s => s.Markers.OfType<AttachmentMarker>())
+                    .Select(m => m.File)
+                    .Where(f => !string.IsNullOrEmpty(f))
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                Document.Store.SaveToFile(path, key =>
+                    !key.StartsWith(ZipProjectStore.AttachmentPrefix, StringComparison.OrdinalIgnoreCase)
+                    || attached.Contains(key));
             }
             else
             {
@@ -1098,6 +1111,23 @@ public partial class MainWindowViewModel : ViewModelBase
 
             scene.Image         = newKey;
             scene.BaseDirectory = null;
+        }
+
+        // Files referenced by attachment markers move into the archive as well, so the
+        // project no longer depends on anything beside the old .yml.
+        foreach (var marker in doc.Scenes.Values.SelectMany(s => s.Markers).OfType<AttachmentMarker>())
+        {
+            if (string.IsNullOrEmpty(marker.File)) continue;
+            var source = Path.IsPathRooted(marker.File)
+                ? marker.File
+                : (baseDir != null ? Path.Combine(baseDir, marker.File) : marker.File);
+            if (!File.Exists(source)) continue; // left as is; export reports it as missing
+
+            var name = Path.GetFileName(source);
+            var key  = ZipProjectStore.NewAttachmentKey(name);
+            store.PutImageBytes(key, File.ReadAllBytes(source));
+            marker.File = key;
+            if (string.IsNullOrWhiteSpace(marker.FileName)) marker.FileName = name;
         }
 
         doc.Store    = store;

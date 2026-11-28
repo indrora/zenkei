@@ -1,0 +1,36 @@
+using System.ComponentModel;
+using Zenkei.Editing;
+using Zenkei.PropertyGrid;
+
+namespace Zenkei.Models.Markers;
+
+/// <summary>
+/// A marker that carries a file — a photo, video, PDF, anything.  In the exported
+/// tour it opens a preview window from which the file can be downloaded or opened in
+/// a new tab.  The file itself lives in the project archive under <c>attachments/</c>.
+/// </summary>
+public class AttachmentMarker : MarkerBase
+{
+    public override string Type => "attachment";
+
+    // Archive entry key (e.g. "attachments/1a2b3c4d-brochure.pdf"); "" = nothing attached yet.
+    // Rendered by AttachmentFileCellFactory as file info plus a "Choose File…" button.
+    private string _file = "";
+    [AttachmentFile]
+    [Undoable("Change Attachment", Coalesce = false)]
+    [Category("Attachment"), Description("The file visitors can preview and download")]
+    public string File { get => _file; set { _file = value ?? ""; OnPropertyChanged(); } }
+
+    // The file's original name: shown to visitors and used as the download name
+    // (the archive key carries a prefix to keep entries unique).
+    private string? _fileName;
+    [Browsable(false)]
+    [Undoable("Change Attachment", Coalesce = false)]
+    public string? FileName { get => _fileName; set { _fileName = value; OnPropertyChanged(); } }
+
+    private string? _text;
+    [Undoable("Edit Attachment Label")]
+    [DisplayName("Label")]
+    [Category("Attachment"), Description("Text shown when hovering the marker and as the preview's title; the file name is used when empty")]
+    public string? Text { get => _text; set { _text = value; OnPropertyChanged(); } }
+}

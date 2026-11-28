@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
+using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
@@ -52,6 +53,58 @@ public partial class PropertiesViewModel : Tool
     // Moving to another object ends the current undo step: edits to different
     // subjects must never merge, however quickly they follow each other.
     partial void OnSubjectChanged(object? value) => _main.UndoStack.Seal();
+
+    // ── Attachments (used by the grid's attachment cell) ──────────────────────
+
+    /// <summary>"brochure.pdf · 1.2 MB" for the marker's file, or null when nothing is attached.</summary>
+    public string? DescribeAttachment(AttachmentMarker marker)
+    {
+        if (marker == null || string.IsNullOrEmpty(marker.File)) return null;
+        var name  = string.IsNullOrWhiteSpace(marker.FileName) ? Path.GetFileName(marker.File) : marker.FileName;
+        var bytes = _main.Document.Store?.GetImageBytes(marker.File);
+        if (bytes == null) return $"{name} · missing from the project";
+        return bytes.Length >= 1024 * 1024
+            ? $"{name} · {bytes.Length / (1024.0 * 1024.0):F1} MB"
+            : $"{name} · {Math.Max(1, bytes.Length / 1024)} KB";
+    }
+
+    /// <summary>
+    /// Lets the user choose a file and attaches it to <paramref name="marker"/>, copying
+    /// it into the project archive.  One undo step; a previous file stays in memory so
+    /// undo can restore it, and is dropped from the project file on the next save.
+    /// </summary>
+    public async Task PickAttachmentAsync(AttachmentMarker marker)
+    {
+        if (marker == null) return;
+        var store = _main.Document.Store;
+        if (store == null) return;
+
+        var path = (await _main.PickFilesAsync("Choose a file to attach", ["*"])).FirstOrDefault();
+        if (string.IsNullOrEmpty(path)) return;
+
+        byte[] bytes;
+        try
+        {
+            bytes = await File.ReadAllBytesAsync(path);
+        }
+        catch (Exception ex)
+        {
+            await _main.ShowErrorAsync("Could not attach file", $"{Path.GetFileName(path)}: {ex.Message}");
+            return;
+        }
+
+        var name = Path.GetFileName(path);
+        var key  = ZipProjectStore.NewAttachmentKey(name);
+        store.PutImageBytes(key, bytes);
+
+        using (_main.UndoStack.BeginGroup("Change Attachment"))
+        {
+            // Name first: the grid refreshes its file cell when File changes, and
+            // should then already see the new name.
+            marker.FileName = name;
+            marker.File     = key;
+        }
+    }
 
     // ── Public subject API ────────────────────────────────────────────────────
 

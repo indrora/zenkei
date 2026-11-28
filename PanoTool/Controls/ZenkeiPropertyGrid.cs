@@ -20,6 +20,12 @@ public class ZenkeiPropertyGrid : PGControl
     /// </summary>
     public Func<IEnumerable<string>?>? SceneNamesFactory { get; set; }
 
+    /// <summary>Describes an attachment marker's file ("name · size"); set by PropertiesView.</summary>
+    public Func<Zenkei.Models.Markers.AttachmentMarker, string?>? AttachmentDescriber { get; set; }
+
+    /// <summary>Lets the user choose a file for an attachment marker; set by PropertiesView.</summary>
+    public Func<Zenkei.Models.Markers.AttachmentMarker, Task>? AttachmentPicker { get; set; }
+
     public ZenkeiPropertyGrid()
     {
         // Factories is initialised in PropertyGrid() before InitializeComponent,
@@ -34,6 +40,10 @@ public class ZenkeiPropertyGrid : PGControl
         Factories.AddFactory(new SceneIdCellFactory(() => SceneNamesFactory?.Invoke()));
         // SceneImageCellFactory renders Scene.Image as info text + Replace button (highest priority).
         Factories.AddFactory(new SceneImageCellFactory());
+        // AttachmentFileCellFactory renders AttachmentMarker.File as file info + "Choose File…".
+        Factories.AddFactory(new AttachmentFileCellFactory(
+            m => AttachmentDescriber?.Invoke(m),
+            m => AttachmentPicker?.Invoke(m)));
         // MarkerIconCellFactory renders MarkerBase.Marker as a drop-down of icon badges.
         Factories.AddFactory(new MarkerIconCellFactory());
 

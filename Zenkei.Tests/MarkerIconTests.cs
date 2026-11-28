@@ -34,6 +34,7 @@ public partial class MarkerIconTests
     [InlineData("info",  "info")]
     [InlineData("scene", "arrow-up")]
     [InlineData("link",  "link")]
+    [InlineData("attachment", "attachment")]
     [InlineData(null,    "info")]
     [InlineData("bogus", "info")]
     public void Library_HasADefaultIconForEveryMarkerType(string? type, string expected)

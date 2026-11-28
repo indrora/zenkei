@@ -39,6 +39,9 @@ public static class MarkerIconLibrary
         "V19.4 A1,1 0 0 1 12.8,20.4 H11.2 A1,1 0 0 1 10.2,19.4 Z";
 
     /// <summary>All built-in icons in picker order (grouped: information, navigation, links).</summary>
+    /// <summary>Serialised marker types, in the order the UI lists them.</summary>
+    public static IReadOnlyList<string> MarkerTypes { get; } = ["info", "scene", "link", "attachment"];
+
     public static IReadOnlyList<MarkerIcon> All { get; } =
     [
         // ── Information / points of interest ──
@@ -99,6 +102,7 @@ public static class MarkerIconLibrary
         new("email",      "Email",       Symbol.Mail),
         new("phone",      "Phone",       Symbol.Call),
         new("download",   "Download",    Symbol.ArrowDownload),
+        new("attachment", "Attachment",  Symbol.Attach),
     ];
 
     // Case-insensitive: names are typed by hand in legacy .yml projects.
@@ -108,8 +112,9 @@ public static class MarkerIconLibrary
     /// <summary>Icon used when a marker of <paramref name="markerType"/> names none of its own.</summary>
     public static MarkerIcon DefaultFor(string? markerType) => markerType switch
     {
-        "scene" => s_byName["arrow-up"],
-        "link"  => s_byName["link"],
+        "scene"      => s_byName["arrow-up"],
+        "link"       => s_byName["link"],
+        "attachment" => s_byName["attachment"],
         _       => s_byName["info"],
     };
 
@@ -133,10 +138,12 @@ public static class MarkerIconLibrary
 
     /// <summary>
     /// Badge colours per marker type: the fill tells the three kinds apart at a glance
-    /// (grey = info, green = scene link, blue = web link) whatever icon is chosen.
+    /// (grey = info, green = scene link, blue = web link, purple = attachment) whatever
+    /// icon is chosen.
     /// </summary>
     public static (Color Fill, Color Border) ColorsFor(string? markerType) => markerType switch
     {
+        "attachment" => (Color.FromRgb(130, 80, 200), Color.FromRgb(185, 150, 240)),
         "link"  => (Color.FromRgb(30, 100, 220),  Color.FromRgb(100, 160, 255)),
         "scene" => (Color.FromRgb(30, 160, 60),   Color.FromRgb(80, 200, 100)),
         _       => (Color.FromRgb(120, 120, 120), Color.FromRgb(200, 200, 200)),

@@ -98,6 +98,7 @@
     <KeyBinding Gesture="Ctrl+I"         Command="{Binding AddInfoMarkerCommand}"/>
     <KeyBinding Gesture="Ctrl+L"         Command="{Binding AddSceneMarkerCommand}"/>
     <KeyBinding Gesture="Ctrl+K"         Command="{Binding AddLinkMarkerCommand}"/>
+    <KeyBinding Gesture="Ctrl+J"         Command="{Binding AddAttachmentMarkerCommand}"/>
     <!-- Project -->
     <KeyBinding Gesture="Ctrl+Shift+P"   Command="{Binding ProjectSettingsCommand}"/>
   </Window.KeyBindings>
@@ -228,6 +229,13 @@
             <controls:MarkerIconView MarkerType="link" Width="16" Height="16"/>
           </MenuItem.Icon>
         </MenuItem>
+        <MenuItem Header="Add _Attachment"
+          Command="{Binding AddAttachmentMarkerCommand}"
+          InputGesture="Ctrl+J">
+          <MenuItem.Icon>
+            <controls:MarkerIconView MarkerType="attachment" Width="16" Height="16"/>
+          </MenuItem.Icon>
+        </MenuItem>
         <Separator/>
         <MenuItem Header="_Delete Marker"
           Command="{Binding DeleteMarkerCommand}"
@@ -334,6 +342,13 @@
             <StackPanel Orientation="Horizontal">
               <controls:MarkerIconView MarkerType="link" Width="20" Height="20"/>
               <TextBlock Text="Web Link"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddAttachmentMarkerCommand}"
+            ToolTip.Tip="Add a marker that carries a file (photo, video, PDF…) in the middle of the view (Ctrl+J)">
+            <StackPanel Orientation="Horizontal">
+              <controls:MarkerIconView MarkerType="attachment" Width="20" Height="20"/>
+              <TextBlock Text="Attachment"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding DeleteMarkerCommand}"

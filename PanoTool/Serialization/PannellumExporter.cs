@@ -17,6 +17,7 @@ namespace Zenkei.Serialization;
 ///   &lt;outDir&gt;/pannellum.min.css
 ///   &lt;outDir&gt;/images/&lt;sceneId&gt;.jpg   (copied from source, or scaled down — see ExportOptions)
 ///   &lt;outDir&gt;/thumbs/&lt;sceneId&gt;.jpg   (small previews for the page's scene list)
+///   &lt;outDir&gt;/files/&lt;name&gt;           (files carried by attachment markers)
 ///   &lt;outDir&gt;/icons/zk-&lt;name&gt;.png      (built-in marker icon glyphs in use)
 ///   &lt;outDir&gt;/icons/&lt;name&gt;.{png,svg}  (copied from user icon paths)
 ///
@@ -140,6 +141,33 @@ public static class PannellumExporter
             onProgress?.Invoke(++copied, total);
         }
 
+        // Attachment files: one copy per file in use, under files/.
+        var attachmentUrls = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // key → relative URL
+        foreach (var marker in doc.Scenes.Values.SelectMany(s => s.Markers.ToList()).OfType<AttachmentMarker>())
+        {
+            var key = marker.File;
+            if (string.IsNullOrEmpty(key) || attachmentUrls.ContainsKey(key)) continue;
+
+            byte[]? bytes = doc.Store?.GetImageBytes(key);
+            if (bytes == null)
+            {
+                // Legacy loose-file project: the "key" is a path beside the tour file.
+                var source = Path.IsPathRooted(key) ? key : Path.Combine(baseDir, key);
+                if (File.Exists(source)) bytes = File.ReadAllBytes(source);
+            }
+            if (bytes == null)
+            {
+                log?.Invoke($"Warning: attachment not found, its marker exports without a file: {key}");
+                continue;
+            }
+
+            Directory.CreateDirectory(Path.Combine(outputDir, "files"));
+            var fileName = CssSafeFileName(Path.GetFileName(key));
+            File.WriteAllBytes(Path.Combine(outputDir, "files", fileName), bytes);
+            attachmentUrls[key] = $"files/{fileName}";
+            log?.Invoke($"Copied attachment: {fileName}");
+        }
+
         // Built-in marker icons: write the glyph PNG for each one a marker uses.
         var builtInIconFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // name → icons/ file
         foreach (var name in UsedBuiltInIconNames(doc))
@@ -174,7 +202,7 @@ public static class PannellumExporter
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
         // Build tour.json
-        var tourJson = BuildTourJson(doc, imageMap, thumbMap, customIconFiles, options, withSceneList);
+        var tourJson = BuildTourJson(doc, imageMap, thumbMap, customIconFiles, attachmentUrls, options, withSceneList);
         File.WriteAllText(Path.Combine(outputDir, "tour.json"), tourJson, utf8);
         log?.Invoke("Wrote tour.json");
 
@@ -213,6 +241,7 @@ public static class PannellumExporter
         Dictionary<string, string> imageMap,
         Dictionary<string, string> thumbMap,
         Dictionary<string, string> customIconFiles,
+        Dictionary<string, string> attachmentUrls,
         ExportOptions options,
         bool withSceneList)
     {
@@ -271,7 +300,7 @@ public static class PannellumExporter
             {
                 jw.WriteStartArray("hotSpots");
                 foreach (var m in scene.Markers.ToList())
-                    WriteHotspot(jw, m, customIconFiles);
+                    WriteHotspot(jw, m, customIconFiles, attachmentUrls);
                 jw.WriteEndArray();
             }
 
@@ -288,7 +317,8 @@ public static class PannellumExporter
     private static void WriteHotspot(
         Utf8JsonWriter jw,
         MarkerBase m,
-        Dictionary<string, string> customIconFiles)
+        Dictionary<string, string> customIconFiles,
+        Dictionary<string, string> attachmentUrls)
     {
         var coords = m.Coords ?? new YawPitch(0.0, Math.PI / 2);
         var (yaw, pitch) = RadToPannellum(coords.Yaw, coords.Pitch);
@@ -310,6 +340,25 @@ public static class PannellumExporter
                 jw.WriteString("type", "info");
                 jw.WriteString("text", im.Text);
                 break;
+            case AttachmentMarker am:
+            {
+                var name = string.IsNullOrWhiteSpace(am.FileName) ? Path.GetFileName(am.File) : am.FileName.Trim();
+                jw.WriteString("type", "info");
+                jw.WriteString("text", !string.IsNullOrWhiteSpace(am.Text) ? am.Text.Trim()
+                                     : !string.IsNullOrEmpty(name)         ? name
+                                     : "Attachment");
+                // index.html opens a preview for "zkAttachment"; without the file the
+                // marker is still shown, as a plain tooltip.
+                if (attachmentUrls.TryGetValue(am.File, out var url))
+                {
+                    jw.WriteStartObject("zkAttachment");
+                    jw.WriteString("url", url);
+                    jw.WriteString("name", string.IsNullOrEmpty(name) ? Path.GetFileName(url) : name);
+                    jw.WriteString("kind", AttachmentKind(name));
+                    jw.WriteEndObject();
+                }
+                break;
+            }
             case SceneMarker sm:
                 jw.WriteString("type", "scene");
                 jw.WriteString("sceneId", sm.TargetScene);
@@ -342,7 +391,7 @@ public static class PannellumExporter
         sb.AppendLine("    .zk-hotspot:hover { filter: brightness(1.2); }");
 
         // Badge colours, matching the editor.
-        foreach (var type in new[] { "info", "scene", "link" })
+        foreach (var type in MarkerIconLibrary.MarkerTypes)
         {
             var (fill, _) = MarkerIconLibrary.ColorsFor(type);
             sb.AppendLine($"    .zk-type-{type} {{ background-color: rgb({fill.R},{fill.G},{fill.B}); }}");
@@ -357,6 +406,29 @@ public static class PannellumExporter
                           " background-color: transparent; border: none; border-radius: 0; box-shadow: none; }");
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// How the tour page previews a file, from its extension: "image", "video" and
+    /// "audio" get the matching element, "frame" (PDF, plain text) is shown in a frame,
+    /// and "file" has no preview — only download / open.
+    /// </summary>
+    internal static string AttachmentKind(string? fileName) =>
+        Path.GetExtension(fileName ?? "").ToLowerInvariant() switch
+        {
+            ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".avif" or ".bmp" or ".svg" => "image",
+            ".mp4" or ".webm" or ".ogv" or ".mov" or ".m4v"                                 => "video",
+            ".mp3" or ".wav" or ".ogg" or ".oga" or ".m4a" or ".flac" or ".aac"              => "audio",
+            ".pdf" or ".txt"                                                                => "frame",
+            _                                                                               => "file",
+        };
+
+    /// <summary>A file name safe to use in a URL path without escaping.</summary>
+    private static string CssSafeFileName(string name)
+    {
+        var ext  = Path.GetExtension(name);
+        var stem = Path.GetFileNameWithoutExtension(name);
+        return CssSafe(stem) + new string(ext.Where(c => char.IsAsciiLetterOrDigit(c) || c == '.').ToArray());
     }
 
     /// <summary>Tooltip (and embedded-window title) for a web link: its label, else the site name.</summary>

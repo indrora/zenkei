@@ -117,17 +117,21 @@ public partial class PanoramaEditorViewModel : Document
     [RelayCommand]
     private void AddLinkMarker() => AddMarker(new LinkMarker(), ViewCenter);
 
+    [RelayCommand]
+    private void AddAttachmentMarker() => AddMarker(new AttachmentMarker(), ViewCenter);
+
     /// <summary>
-    /// Adds a marker of the given serialised type ("info", "scene", "link") at an exact
+    /// Adds a marker of the given serialised type ("info", "scene", "link", "attachment") at an exact
     /// panorama position — used by the canvas context menu.
     /// </summary>
     public void AddMarker(string type, double yaw, double pitch)
     {
         MarkerBase marker = type switch
         {
-            "link"  => new LinkMarker(),
-            "scene" => new SceneMarker(),
-            _       => new InfoMarker()
+            "link"       => new LinkMarker(),
+            "scene"      => new SceneMarker(),
+            "attachment" => new AttachmentMarker(),
+            _            => new InfoMarker()
         };
         AddMarker(marker, new YawPitch(yaw, pitch), avoidOverlap: false);
     }

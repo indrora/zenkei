@@ -244,6 +244,12 @@ public static class TourYamlSerializer
                 Text  = GetString(node, "text"),
                 Embed = GetBool(node, "embed"),
             },
+            "attachment" => new AttachmentMarker
+            {
+                File     = GetString(node, "file") ?? "",
+                FileName = GetString(node, "name"),
+                Text     = GetString(node, "text"),
+            },
             "scene" => new SceneMarker
             {
                 TargetScene = GetString(node, "scene") ?? "",
@@ -282,6 +288,11 @@ public static class TourYamlSerializer
                 if (lm.Embed) node.Add("embed", "true");
                 break;
             case InfoMarker  im: node.Add("text",  im.Text ?? "");   break;
+            case AttachmentMarker am:
+                node.Add("file", am.File);
+                if (!string.IsNullOrEmpty(am.FileName)) node.Add("name", am.FileName);
+                if (!string.IsNullOrEmpty(am.Text))     node.Add("text", am.Text);
+                break;
             case SceneMarker sm:
                 node.Add("scene", sm.TargetScene);
                 if (!string.IsNullOrEmpty(sm.Text)) node.Add("text", sm.Text);

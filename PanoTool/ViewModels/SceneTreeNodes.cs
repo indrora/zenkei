@@ -216,6 +216,9 @@ public sealed class MarkerItemNode : SceneTreeNode
         LinkMarker  lm => OrPlaceholder(
             string.IsNullOrWhiteSpace(lm.Text) ? HostOf(lm.Url) : Trunc(FirstLine(lm.Text), 48),
             "(no address)"),
+        AttachmentMarker am => OrPlaceholder(
+            string.IsNullOrWhiteSpace(am.Text) ? am.FileName : Trunc(FirstLine(am.Text), 48),
+            "(no file)"),
         _              => "Marker"
     };
 
@@ -225,6 +228,7 @@ public sealed class MarkerItemNode : SceneTreeNode
         InfoMarker  im => string.IsNullOrWhiteSpace(im.Text),
         SceneMarker sm => string.IsNullOrWhiteSpace(sm.TargetScene),
         LinkMarker  lm => string.IsNullOrWhiteSpace(lm.Url) && string.IsNullOrWhiteSpace(lm.Text),
+        AttachmentMarker am => string.IsNullOrWhiteSpace(am.File) && string.IsNullOrWhiteSpace(am.Text),
         _              => false
     };
 
@@ -238,6 +242,8 @@ public sealed class MarkerItemNode : SceneTreeNode
         LinkMarker  lm => (string.IsNullOrWhiteSpace(lm.Text) ? "" : lm.Text + "\n")
                           + OrPlaceholder(lm.Url, "Web link")
                           + (lm.Embed ? "\nOpens in an embedded window" : ""),
+        AttachmentMarker am => (string.IsNullOrWhiteSpace(am.Text) ? "" : am.Text + "\n")
+                          + (string.IsNullOrWhiteSpace(am.File) ? "No file attached" : $"File: {am.FileName ?? am.File}"),
         _              => "Marker"
     };
 

@@ -99,6 +99,7 @@ public partial class PanoramaEditorView : UserControl
             Item("Add Info Marker", "info"),
             Item("Add Scene Link",  "scene"),
             Item("Add Web Link",    "link"),
+            Item("Add Attachment",  "attachment"),
         };
         foreach (var mi in items)
             mi.Click += OnContextMenuItemClick;

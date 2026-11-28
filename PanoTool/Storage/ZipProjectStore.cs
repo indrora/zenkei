@@ -112,6 +112,24 @@ public sealed class ZipProjectStore : IDisposable
 
     public void DeleteImage(string key) => _entries.Remove(key);
 
+    // ── Attachments ───────────────────────────────────────────────────────────
+
+    /// <summary>Folder (key prefix) attachment files are stored under.</summary>
+    public const string AttachmentPrefix = "attachments/";
+
+    /// <summary>
+    /// A fresh, unique entry key for an attached file, e.g.
+    /// <c>attachments/1a2b3c4d-brochure.pdf</c>.  The random prefix keeps two files
+    /// with the same name apart; the name is reduced to archive- and URL-safe characters.
+    /// </summary>
+    public static string NewAttachmentKey(string fileName)
+    {
+        var name = Path.GetFileName(fileName ?? "");
+        var safe = new string(name.Select(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-' or '_' ? c : '_').ToArray());
+        if (string.IsNullOrEmpty(safe.Trim('.', '_'))) safe = "file";
+        return $"{AttachmentPrefix}{Guid.NewGuid():N}"[..(AttachmentPrefix.Length + 8)] + "-" + safe;
+    }
+
     /// <summary>
     /// Returns the stored bytes for <paramref name="key"/> (the live array, not a copy —
     /// treat it as read-only), or null if absent.  Lets undo steps keep a removed or
@@ -152,7 +170,11 @@ public sealed class ZipProjectStore : IDisposable
     /// then updates <see cref="FilePath"/>.  The dictionary is the authoritative source;
     /// the on-disk file is always composed fresh from it.
     /// </summary>
-    public void SaveToFile(string path)
+    /// <param name="include">
+    /// Optional filter: entries it rejects are left out of the file but stay in memory
+    /// (attachments no marker refers to any more — undo could still bring them back).
+    /// </param>
+    public void SaveToFile(string path, Func<string, bool>? include = null)
     {
         var tmp = path + ".tmp";
         using (var fs      = File.Create(tmp))
@@ -160,6 +182,7 @@ public sealed class ZipProjectStore : IDisposable
         {
             foreach (var (key, bytes) in _entries)
             {
+                if (include != null && !include(key)) continue;
                 // Images are already compressed; only the manifest benefits from deflate.
                 var level = key.StartsWith("scenes/", StringComparison.OrdinalIgnoreCase)
                     ? CompressionLevel.NoCompression
