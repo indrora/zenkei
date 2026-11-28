@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
@@ -10,6 +12,10 @@ namespace Zenkei.ViewModels;
 /// <summary>
 /// ViewModel for one panorama editor tab in the center DocumentDock.
 /// Owns the scene being edited and the currently selected marker.
+///
+/// Marker edits made here change the model directly; the document's change tracker
+/// turns them into undo steps and keeps the modified flag, so nothing in this class
+/// needs to record them.
 /// </summary>
 public partial class PanoramaEditorViewModel : Document
 {
@@ -49,6 +55,13 @@ public partial class PanoramaEditorViewModel : Document
 
     private bool IsZoomed => PanZoomScale.HasValue;
 
+    /// <summary>
+    /// Panorama direction at the middle of the visible canvas (radians), kept current
+    /// by the canvas.  New markers added from the toolbar/menu land here, so they
+    /// appear in view even when the user is zoomed into one corner of the image.
+    /// </summary>
+    public YawPitch ViewCenter { get; set; } = new(0.0, Math.PI / 2.0);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanDeleteMarker))]
     [NotifyCanExecuteChangedFor(nameof(DeleteSelectedMarkerCommand))]
@@ -64,30 +77,66 @@ public partial class PanoramaEditorViewModel : Document
     [RelayCommand(CanExecute = nameof(CanDeleteMarker))]
     private void DeleteSelectedMarker()
     {
-        if (SelectedMarker == null) return;
-        Scene.Markers.Remove(SelectedMarker);
-        SelectedMarker = null;
-        _main.Properties.SetScene(Scene);
-        _main.MarkDirty();
+        var marker = SelectedMarker;
+        if (marker == null) return;
+        // OnMarkersChanged clears the selection once the marker has left the list.
+        Scene.Markers.Remove(marker);
     }
 
     [RelayCommand]
-    private void AddInfoMarker() => AddMarkerAtCenter(new InfoMarker());
+    private void AddInfoMarker() => AddMarker(new InfoMarker(), ViewCenter);
 
     [RelayCommand]
-    private void AddSceneMarker() => AddMarkerAtCenter(new SceneMarker());
+    private void AddSceneMarker() => AddMarker(new SceneMarker(), ViewCenter);
 
     [RelayCommand]
-    private void AddLinkMarker() => AddMarkerAtCenter(new LinkMarker());
+    private void AddLinkMarker() => AddMarker(new LinkMarker(), ViewCenter);
 
-    private void AddMarkerAtCenter(MarkerBase marker)
+    /// <summary>
+    /// Adds a marker of the given serialised type ("info", "scene", "link") at an exact
+    /// panorama position — used by the canvas context menu.
+    /// </summary>
+    public void AddMarker(string type, double yaw, double pitch)
     {
-        // Place at equator centre — yaw=0 rad, pitch=π/2 rad (dead centre of the image)
-        marker.Coords = new YawPitch(0.0, Math.PI / 2.0);
+        MarkerBase marker = type switch
+        {
+            "link"  => new LinkMarker(),
+            "scene" => new SceneMarker(),
+            _       => new InfoMarker()
+        };
+        AddMarker(marker, new YawPitch(yaw, pitch), avoidOverlap: false);
+    }
+
+    private void AddMarker(MarkerBase marker, YawPitch at, bool avoidOverlap = true)
+    {
+        // Position first, then add: the marker enters the document complete, so the
+        // whole thing is a single "Add Marker" undo step.
+        marker.Coords = avoidOverlap ? FreeSpotNear(at) : at;
         Scene.Markers.Add(marker);
         SelectedMarker = marker;
-        _main.Properties.SetMarker(marker, Scene);
-        _main.MarkDirty();
+    }
+
+    /// <summary>
+    /// Returns <paramref name="at"/>, stepped diagonally until no existing marker sits
+    /// on the same spot — repeated "add" clicks would otherwise stack markers invisibly.
+    /// </summary>
+    private YawPitch FreeSpotNear(YawPitch at)
+    {
+        const double step = 0.2; // radians ≈ 11.5°: about one marker width at fit zoom
+        var spot = at;
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var candidate = spot;
+            var occupied = Scene.Markers.Any(m => m.Coords is { } c
+                && Math.Abs(c.Yaw   - candidate.Yaw)   < step / 2
+                && Math.Abs(c.Pitch - candidate.Pitch) < step / 2);
+            if (!occupied) break;
+
+            spot = new YawPitch(
+                Math.Clamp(spot.Yaw   + step,       -Math.PI, Math.PI),
+                Math.Clamp(spot.Pitch + step * 0.5,  0.0,     Math.PI));
+        }
+        return spot;
     }
 
     /// <summary>
@@ -123,32 +172,60 @@ public partial class PanoramaEditorViewModel : Document
         CanPin = false;
         CanFloat = false;
 
-        // Forward IsPreCaching notifications to any canvas that subscribes to this VM.
-        _main.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(MainWindowViewModel.IsPreCaching))
-                OnPropertyChanged(nameof(IsPreCaching));
-        };
+        _main.PropertyChanged           += OnMainPropertyChanged;
+        Scene.PropertyChanged           += OnScenePropertyChanged;
+        Scene.Markers.CollectionChanged += OnMarkersChanged;
     }
 
     /// <summary>
-    /// Called when Scene.Title changes externally; refreshes the tab subtitle.
+    /// Unsubscribes from the main view-model and the scene.  Called when the editor is
+    /// discarded (scene removed, document replaced) so it does not outlive its tab.
+    /// </summary>
+    public void Detach()
+    {
+        _main.PropertyChanged           -= OnMainPropertyChanged;
+        Scene.PropertyChanged           -= OnScenePropertyChanged;
+        Scene.Markers.CollectionChanged -= OnMarkersChanged;
+    }
+
+    // Forward IsPreCaching notifications to any canvas that subscribes to this VM.
+    private void OnMainPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.IsPreCaching))
+            OnPropertyChanged(nameof(IsPreCaching));
+    }
+
+    // The tab subtitle shows the scene title; follow edits from anywhere (grid, undo).
+    private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Scene.Title))
+            RefreshTitle();
+    }
+
+    // A marker can leave the scene through several doors (canvas, tree, Properties,
+    // undo of an add).  Whatever the route, never keep a deleted marker selected.
+    private void OnMarkersChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (SelectedMarker != null && !Scene.Markers.Contains(SelectedMarker))
+            SelectedMarker = null;
+    }
+
+    /// <summary>
+    /// Called when Scene.Title changes; refreshes the tab subtitle.
     /// Title (= SceneId) is unchanged — tab labels are the internal ID.
     /// </summary>
     public void RefreshTitle() => OnPropertyChanged(nameof(TabSubTitle));
 
-    /// <summary>Relay from canvas MarkerMoved event — updates the Properties panel live.</summary>
-    public void OnMarkerMoved(double yaw, double pitch)
-    {
-        _main.Properties.UpdateMarkerCoords(yaw, pitch);
-        _main.MarkDirty();
-    }
+    /// <summary>
+    /// Ends the current undo step.  The canvas calls this at the start and end of a
+    /// drag so each drag is its own step instead of merging with neighbouring edits.
+    /// </summary>
+    public void SealUndoStep() => _main.UndoStack.Seal();
 
-    /// <summary>Relay from canvas InitialViewChanged — syncs the Properties panel display.</summary>
+    /// <summary>Relay from canvas InitialViewChanged — brings the scene into the Properties panel.</summary>
     public void OnInitialViewChanged(double yaw, double pitch)
     {
         // Scene.Initial is already updated by the canvas before this event fires.
-        _main.Properties.SyncInitialView(yaw, pitch);
-        _main.MarkDirty();
+        _main.Properties.SyncInitialView(Scene);
     }
 }

@@ -29,6 +29,15 @@
     </Style>
   </Window.Styles>
 
+  <!-- MenuItem.InputGesture only *displays* a shortcut; these bindings make it work.
+       A focused TextBox handles Ctrl+Z/Ctrl+Y itself (text undo), so document undo
+       applies everywhere else. -->
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+Z"       Command="{Binding UndoCommand}"/>
+    <KeyBinding Gesture="Ctrl+Y"       Command="{Binding RedoCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}"/>
+  </Window.KeyBindings>
+
   <DockPanel>
 
     <!-- ── Menu bar ──────────────────────────────────────────────────────── -->
@@ -53,6 +62,13 @@
           InputGesture="Ctrl+E"/>
       </MenuItem>
       <MenuItem Header="_Edit">
+        <MenuItem Header="{Binding UndoMenuHeader}"
+          Command="{Binding UndoCommand}"
+          InputGesture="Ctrl+Z"/>
+        <MenuItem Header="{Binding RedoMenuHeader}"
+          Command="{Binding RedoCommand}"
+          InputGesture="Ctrl+Y"/>
+        <Separator/>
         <MenuItem Header="_Preferences…"
           Command="{Binding OpenSettingsCommand}"
           InputGesture="Ctrl+,"/>

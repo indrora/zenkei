@@ -1,3 +1,5 @@
+using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -53,9 +55,6 @@ public class PanoramaCanvas : Control
     public event Action<MarkerBase?>? MarkerSelected;
     public event Action<double, double>? AddMarkerRequested; // (yaw, pitch)
 
-    /// <summary>Fired on every frame while a marker is being dragged.</summary>
-    public event Action<MarkerBase, double, double>? MarkerMoved; // (marker, yaw, pitch)
-
     /// <summary>Fired on every frame while the initial viewpoint is being dragged.</summary>
     public event Action<double, double>? InitialViewChanged; // (yaw, pitch)
 
@@ -81,6 +80,15 @@ public class PanoramaCanvas : Control
     // dragging the initial-viewpoint special marker
     private bool _draggingInitial;
 
+    // Model objects this canvas currently listens to.  Subscriptions exist only while
+    // the control is in the visual tree: Dock can rebuild the view on every tab switch,
+    // and a discarded canvas must not stay reachable (with its bitmap) through events
+    // on the long-lived scene / view-model.
+    private bool _attached;
+    private Scene? _hookedScene;
+    private readonly List<MarkerBase> _hookedMarkers = [];
+    private PanoramaEditorViewModel? _hookedVm;
+
     private const float MarkerRadius = 14f;
     private const float HitRadius = 18f;
     // circle radius of the initial-viewpoint glyph + tick extensions
@@ -101,24 +109,19 @@ public class PanoramaCanvas : Control
 
         if (change.Property == SceneProperty)
         {
-            // Unsubscribe old scene, subscribe new — so image path changes redraw us.
-            if (change.OldValue is Scene oldScene) oldScene.PropertyChanged -= OnScenePropertyChanged;
-            if (change.NewValue is Scene newScene) newScene.PropertyChanged += OnScenePropertyChanged;
+            // Follow the new scene — so image, marker and initial-view changes redraw us.
+            if (_attached) HookScene(change.NewValue as Scene);
             LoadSceneImage();
             InvalidateVisual();
         }
         else if (change.Property == SelectedMarkerProperty)
         {
-            // Unsubscribe old, subscribe new — so editor-side coord changes redraw us.
-            if (change.OldValue is MarkerBase oldM) oldM.PropertyChanged -= OnSelectedMarkerPropertyChanged;
-            if (change.NewValue is MarkerBase newM) newM.PropertyChanged += OnSelectedMarkerPropertyChanged;
-            InvalidateVisual();
+            InvalidateVisual(); // selection ring moved
         }
         else if (change.Property == DataContextProperty)
         {
-            // Unsubscribe old VM, subscribe new — so external PanZoomScale=null triggers re-fit.
-            if (change.OldValue is PanoramaEditorViewModel oldVm) oldVm.PropertyChanged -= OnVmPropertyChanged;
-            if (change.NewValue is PanoramaEditorViewModel newVm) newVm.PropertyChanged += OnVmPropertyChanged;
+            // Follow the new VM — so external PanZoomScale=null triggers re-fit.
+            if (_attached) HookVm(change.NewValue as PanoramaEditorViewModel);
             if (_bitmap != null)
             {
                 // DataContext (re-)bound on every tab switch — restore saved transform.
@@ -138,7 +141,89 @@ public class PanoramaCanvas : Control
     {
         base.OnAttachedToVisualTree(e);
         Focusable = true;
+        _attached = true;
+        HookScene(Scene);
+        HookVm(DataContext as PanoramaEditorViewModel);
         LoadSceneImage();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnDetachedFromVisualTree(e);
+        _attached = false;
+        HookScene(null);
+        HookVm(null);
+    }
+
+    // ── Model subscriptions ───────────────────────────────────────────────────
+
+    /// <summary>Moves this canvas's scene subscriptions to <paramref name="scene"/> (null = none).</summary>
+    private void HookScene(Scene? scene)
+    {
+        if (ReferenceEquals(_hookedScene, scene)) return;
+
+        if (_hookedScene != null)
+        {
+            _hookedScene.PropertyChanged           -= OnScenePropertyChanged;
+            _hookedScene.Markers.CollectionChanged -= OnMarkersCollectionChanged;
+        }
+        UnhookMarkers();
+
+        _hookedScene = scene;
+        if (scene == null) return;
+
+        scene.PropertyChanged           += OnScenePropertyChanged;
+        scene.Markers.CollectionChanged += OnMarkersCollectionChanged;
+        HookMarkers(scene);
+    }
+
+    // Every marker is watched, not just the selected one: undo/redo and the tree can
+    // change a marker that is not selected, and it still has to be redrawn.
+    private void HookMarkers(Scene scene)
+    {
+        foreach (var marker in scene.Markers)
+        {
+            marker.PropertyChanged += OnMarkerPropertyChanged;
+            _hookedMarkers.Add(marker);
+        }
+    }
+
+    private void UnhookMarkers()
+    {
+        foreach (var marker in _hookedMarkers)
+            marker.PropertyChanged -= OnMarkerPropertyChanged;
+        _hookedMarkers.Clear();
+    }
+
+    private void HookVm(PanoramaEditorViewModel? vm)
+    {
+        if (ReferenceEquals(_hookedVm, vm)) return;
+        if (_hookedVm != null) _hookedVm.PropertyChanged -= OnVmPropertyChanged;
+        _hookedVm = vm;
+        if (vm != null)
+        {
+            vm.PropertyChanged += OnVmPropertyChanged;
+            ReportViewCenter();
+        }
+    }
+
+    private void OnMarkersCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        // Marker lists are small; re-subscribing wholesale is simpler than diffing.
+        UnhookMarkers();
+        if (_hookedScene != null) HookMarkers(_hookedScene);
+
+        // A drag must not keep steering a marker that has just been deleted.
+        if (_dragging != null && _hookedScene?.Markers.Contains(_dragging) != true)
+            _dragging = null;
+        InvalidateVisual();
+    }
+
+    private void OnMarkerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Position and icon both change what is drawn.
+        if (e.PropertyName is nameof(MarkerBase.Coords) or nameof(MarkerBase.Marker))
+            InvalidateVisual();
     }
 
     private void LoadSceneImage()
@@ -200,6 +285,19 @@ public class PanoramaCanvas : Control
             // No saved state → fit to window (stays in fit mode until user zooms).
             FitToWindow();
         }
+        ReportViewCenter();
+    }
+
+    /// <summary>
+    /// Tells the view-model which panorama direction is in the middle of the canvas,
+    /// so "add marker" commands can place new markers where the user is looking.
+    /// </summary>
+    private void ReportViewCenter()
+    {
+        if (_bitmap == null || Bounds.Width <= 0 || Bounds.Height <= 0) return;
+        if (DataContext is not PanoramaEditorViewModel vm) return;
+        var (yaw, pitch) = CanvasToCoords(new Point(Bounds.Width / 2, Bounds.Height / 2));
+        vm.ViewCenter = new YawPitch(yaw, pitch);
     }
 
     /// <summary>
@@ -231,6 +329,7 @@ public class PanoramaCanvas : Control
         vm.PanZoomOffX  = _offX;
         vm.PanZoomOffY  = _offY;
         vm.PanZoomScale = _scale;
+        ReportViewCenter();
     }
 
     protected override void OnSizeChanged(SizeChangedEventArgs e)
@@ -377,12 +476,15 @@ public class PanoramaCanvas : Control
     {
         base.OnKeyDown(e);
         if (e.Key == Key.Space) _spaceHeld = true;
-        if (e.Key == Key.Delete && SelectedMarker != null && Scene != null)
+        if (e.Key == Key.Delete && SelectedMarker != null
+            && DataContext is PanoramaEditorViewModel vm
+            && vm.DeleteSelectedMarkerCommand.CanExecute(null))
         {
-            Scene.Markers.Remove(SelectedMarker);
-            SelectedMarker = null;
-            MarkerSelected?.Invoke(null);
-            InvalidateVisual();
+            // Go through the view-model so the deletion takes the same path (and undo
+            // step) as every other delete button.  Handled: the window-level Delete
+            // shortcut must not fire a second time for the same key press.
+            vm.DeleteSelectedMarkerCommand.Execute(null);
+            e.Handled = true;
         }
     }
 
@@ -411,6 +513,10 @@ public class PanoramaCanvas : Control
         Focus();
         var pt = e.GetPosition(this);
         var props = e.GetCurrentPoint(this).Properties;
+
+        // Whatever this press starts is a new undo step, never a continuation of the
+        // previous edit.
+        (DataContext as PanoramaEditorViewModel)?.SealUndoStep();
 
         // Middle mouse or Space+left → pan
         if (props.IsMiddleButtonPressed || (props.IsLeftButtonPressed && _spaceHeld))
@@ -492,9 +598,10 @@ public class PanoramaCanvas : Control
 
             if (_dragMoved)
             {
+                // Coords notifies: the PropertyGrid follows the drag and the change
+                // tracker folds all frames of it into one "Move Marker" undo step.
                 var (yaw, pitch) = CanvasToCoords(pt);
                 _dragging.Coords = new YawPitch(yaw, pitch);
-                MarkerMoved?.Invoke(_dragging, yaw, pitch);
                 InvalidateVisual();
             }
         }
@@ -506,6 +613,11 @@ public class PanoramaCanvas : Control
         e.Pointer.Capture(null);
 
         if (_isPanning) { _isPanning = false; return; }
+
+        // A finished drag is a complete undo step; the next edit starts a new one.
+        if (_draggingInitial || _dragging != null)
+            (DataContext as PanoramaEditorViewModel)?.SealUndoStep();
+
         if (_draggingInitial) { _draggingInitial = false; return; }
 
         if (_dragging != null)
@@ -561,12 +673,6 @@ public class PanoramaCanvas : Control
             }
             InvalidateVisual();
         }
-    }
-
-    private void OnSelectedMarkerPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MarkerBase.Coords))
-            InvalidateVisual();
     }
 
     protected override void OnDoubleTapped(TappedEventArgs e)

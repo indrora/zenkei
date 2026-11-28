@@ -58,10 +58,21 @@ public sealed class ScenesFolderNode : SceneTreeNode
     public override string Label => $"Scenes ({Children.Count})";
     public override ObservableCollection<SceneTreeNode> Children { get; } = [];
 
-    public void AddScene(SceneItemNode node)
+    public void AddScene(SceneItemNode node) => InsertScene(Children.Count, node);
+
+    /// Inserts a scene node at <paramref name="index"/> (clamped), e.g. when undo restores a scene.
+    public void InsertScene(int index, SceneItemNode node)
     {
-        Children.Add(node);
+        Children.Insert(Math.Clamp(index, 0, Children.Count), node);
         OnPropertyChanged(nameof(Label));
+    }
+
+    /// Moves a scene node to <paramref name="newIndex"/>; no-op if either position is invalid.
+    public void MoveScene(SceneItemNode node, int newIndex)
+    {
+        var index = Children.IndexOf(node);
+        if (index < 0 || newIndex < 0 || newIndex >= Children.Count || index == newIndex) return;
+        Children.Move(index, newIndex);
     }
 
     public void RemoveScene(SceneItemNode node)
@@ -133,6 +144,19 @@ public sealed class SceneItemNode : SceneTreeNode
         RemoveCommand      = new RelayCommand(() => list.RemoveSceneFor(scene));
     }
 
+    /// <summary>
+    /// Unsubscribes from the model.  Call when the node leaves the tree for good (its
+    /// scene was removed); a fresh node is built if the scene comes back via undo.
+    /// </summary>
+    public void Detach()
+    {
+        _defaults.PropertyChanged       -= OnDefaultsChanged;
+        Scene.PropertyChanged           -= OnScenePropertyChanged;
+        Scene.Markers.CollectionChanged -= OnMarkersChanged;
+        foreach (var mn in Children.OfType<MarkerItemNode>())
+            mn.Detach();
+    }
+
     /// Called by SceneListViewModel after a rename to keep the label current.
     public void RefreshLabel()
     {
@@ -159,23 +183,35 @@ public sealed class SceneItemNode : SceneTreeNode
         switch (e.Action)
         {
             case NotifyCollectionChangedAction.Add when e.NewItems != null:
+            {
+                // Honour the insert position so a marker restored by undo returns to its
+                // old place in the list (children are markers only, so indices line up).
+                var index = e.NewStartingIndex >= 0 ? e.NewStartingIndex : Children.Count;
                 foreach (MarkerBase m in e.NewItems)
-                    Children.Add(new MarkerItemNode(m, Scene, _list));
+                    Children.Insert(Math.Min(index++, Children.Count), new MarkerItemNode(m, Scene, _list));
                 break;
+            }
 
             case NotifyCollectionChangedAction.Remove when e.OldItems != null:
                 foreach (MarkerBase m in e.OldItems)
                 {
                     var node = Children.OfType<MarkerItemNode>()
                         .FirstOrDefault(n => n.Marker == m);
-                    if (node != null) Children.Remove(node);
+                    if (node != null)
+                    {
+                        Children.Remove(node);
+                        node.Detach();
+                    }
                 }
                 break;
 
             default:
                 // Replace (marker type switch), Reset, Move — full rebuild.
                 foreach (var mn in Children.OfType<MarkerItemNode>().ToList())
+                {
                     Children.Remove(mn);
+                    mn.Detach();
+                }
                 foreach (var m in Scene.Markers)
                     Children.Add(new MarkerItemNode(m, Scene, _list));
                 break;
@@ -279,6 +315,19 @@ public sealed class MarkerItemNode : SceneTreeNode
         Marker = marker;
         _scene = scene;
         DeleteCommand = new RelayCommand(() => list.DeleteMarker(marker, scene));
+        // The label is derived from the marker's text / target / URL: follow edits
+        // (including undo/redo) so the tree never shows a stale description.
+        marker.PropertyChanged += OnMarkerPropertyChanged;
+    }
+
+    /// Unsubscribes from the marker; call when the node is removed from the tree.
+    public void Detach() => Marker.PropertyChanged -= OnMarkerPropertyChanged;
+
+    private void OnMarkerPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // Position changes fire on every drag frame and do not affect the label.
+        if (e.PropertyName is nameof(MarkerBase.Coords) or nameof(MarkerBase.Position)) return;
+        OnPropertyChanged(nameof(Label));
     }
 
     private static string Trunc(string s, int max) =>

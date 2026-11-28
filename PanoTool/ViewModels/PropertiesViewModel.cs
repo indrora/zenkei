@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
@@ -18,17 +18,20 @@ namespace Zenkei.ViewModels;
 ///   MarkerItemNode /
 ///   canvas click      → SetMarker(marker, scene)     → Subject = marker subclass
 ///   canvas deselect   → SetMarker(null, scene)       → Subject = scene
+///
+/// Edits made through the grid write straight to the model; the document's change
+/// tracker records them for undo and maintains the modified flag.
 /// </summary>
 public partial class PropertiesViewModel : Tool
 {
     private readonly MainWindowViewModel _main;
     private Scene?       _scene;
     private MarkerBase?  _marker;
-    private TourSubject? _tourSubject;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanDeleteMarker))]
     [NotifyPropertyChangedFor(nameof(IsSceneSelected))]
+    [NotifyCanExecuteChangedFor(nameof(DeleteSelectedMarkerCommand))]
     private object? _subject;
 
     public PropertiesViewModel(MainWindowViewModel main)
@@ -47,97 +50,62 @@ public partial class PropertiesViewModel : Tool
     /// </summary>
     public IEnumerable<string>? DocumentSceneNames => _main.Document?.Scenes.Keys;
 
+    // Moving to another object ends the current undo step: edits to different
+    // subjects must never merge, however quickly they follow each other.
+    partial void OnSubjectChanged(object? value) => _main.UndoStack.Seal();
+
     // ── Public subject API ────────────────────────────────────────────────────
 
     /// <summary>Shows tour-level metadata (title, author, defaults) for the root node.</summary>
     public void SetTourSubject(TourSubject subject)
     {
-        DropAll();
-        _tourSubject = subject;
-        subject.PropertyChanged += OnTourSubjectChanged;
+        _marker = null;
+        _scene  = null;
         Subject = subject;
     }
 
     public void SetScene(Scene? scene)
     {
-        DropAll();
-        if (scene != null)
-            scene.PropertyChanged += OnScenePropertyChanged;
+        _marker = null;
         _scene  = scene;
         Subject = scene;
     }
 
     public void SetMarker(MarkerBase? marker, Scene? scene)
     {
-        DropAll();
-        _scene = scene;
-
-        if (marker == null) { Subject = scene; return; }
-
         _marker = marker;
-        marker.PropertyChanged += OnMarkerChanged;
-        Subject = marker;
+        _scene  = scene;
+        Subject = (object?)marker ?? scene;
     }
+
+    /// <summary>The marker currently shown, or null when the subject is not a marker.</summary>
+    public MarkerBase? SelectedMarker => _marker;
 
     public bool CanDeleteMarker  => _marker != null;
     public bool IsSceneSelected  => Subject is Scene;
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDeleteMarker))]
     private void DeleteSelectedMarker()
     {
-        if (_marker == null || _scene == null) return;
-        _scene.Markers.Remove(_marker);
-        SetScene(_scene);
-        _main.MarkDirty();
+        var marker = _marker;
+        var scene  = _scene;
+        if (marker == null || scene == null) return;
+
+        scene.Markers.Remove(marker);
+        // The scene's editor normally resets the subject when its selection is
+        // removed; do it here as well in case no editor is tracking this marker.
+        if (ReferenceEquals(_marker, marker))
+            SetScene(scene);
     }
 
     /// <summary>
-    /// Called on every frame of a canvas initial-view drag.
+    /// Called on every frame of a canvas initial-view drag in <paramref name="scene"/>.
     /// Scene.Initial.set already notifies InitialPosition, so the PropertyGrid
-    /// refreshes automatically — we only need to ensure the scene is showing.
+    /// refreshes automatically — we only need to ensure that scene is showing.
     /// </summary>
-    public void SyncInitialView(double yaw, double pitch)
+    public void SyncInitialView(Scene scene)
     {
-        if (Subject != _scene && _scene != null)
-            SetScene(_scene);
+        if (scene != null && !ReferenceEquals(Subject, scene))
+            SetScene(scene);
     }
-
-    /// <summary>
-    /// Called during canvas marker drag.  Coords are already updated by the
-    /// canvas; this fires PropertyChanged(Position) so the grid refreshes.
-    /// </summary>
-    public void UpdateMarkerCoords(double yaw, double pitch)
-        => _marker?.NotifyCoordsChanged();
-
-    // ── Private helpers ───────────────────────────────────────────────────────
-
-    private void DropAll()
-    {
-        if (_marker != null)
-        {
-            _marker.PropertyChanged -= OnMarkerChanged;
-            _marker = null;
-        }
-
-        if (_scene != null)
-        {
-            _scene.PropertyChanged -= OnScenePropertyChanged;
-            // Do NOT null _scene here — callers re-assign immediately after DropAll.
-        }
-
-        if (_tourSubject != null)
-        {
-            _tourSubject.PropertyChanged -= OnTourSubjectChanged;
-            _tourSubject = null;
-        }
-    }
-
-    private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
-        => _main.MarkDirty();
-
-    private void OnMarkerChanged(object? sender, PropertyChangedEventArgs e)
-        => _main.MarkDirty();
-
-    private void OnTourSubjectChanged(object? sender, PropertyChangedEventArgs e)
-        => _main.MarkDirty();
 }

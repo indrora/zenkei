@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Zenkei.Controls;
+using Zenkei.Editing;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.Serialization;
@@ -39,9 +40,24 @@ public partial class MainWindowViewModel : ViewModelBase
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private TourDocument _document = new();
 
+    /// True when the document differs from what is on disk.  Derived state — set only
+    /// by <see cref="RefreshDirty"/> from the undo stack's save point plus
+    /// <see cref="_dirtyOutsideUndo"/>.
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(WindowTitle))]
     private bool _isDirty;
+
+    // ── Undo / redo ───────────────────────────────────────────────────────────
+
+    /// <summary>Edit history of the open document; cleared whenever a document is loaded.</summary>
+    public UndoStack UndoStack { get; } = new();
+
+    // Observes the document model and records its changes on UndoStack.
+    private readonly DocumentChangeTracker _tracker;
+
+    // Set by MarkDirty(): a change that did not go through the undo stack, so undoing
+    // back to the save point must not report the document as unmodified.
+    private bool _dirtyOutsideUndo;
 
     [ObservableProperty] private string _memoryUsageText   = "";
     [ObservableProperty] private string _processMemoryText = "";
@@ -72,8 +88,11 @@ public partial class MainWindowViewModel : ViewModelBase
         ? $"{Path.GetFileName(Document.CurrentPath)}{(IsDirty ? "*" : "")} — Zenkei"
         : $"Untitled{(IsDirty ? "*" : "")} — Zenkei";
 
-    // Maps sceneId → open editor (so we reuse tabs instead of duplicating)
-    private readonly Dictionary<string, PanoramaEditorViewModel> _editors = new();
+    // Maps scene → its editor (so we reuse tabs instead of duplicating).  Keyed by the
+    // Scene object rather than its ID: IDs change on rename and can be reused after a
+    // scene is removed, the object identity cannot.
+    private readonly Dictionary<Scene, PanoramaEditorViewModel> _editors =
+        new(ReferenceEqualityComparer.Instance);
 
     private DispatcherTimer? _memTimer;
 
@@ -100,9 +119,15 @@ public partial class MainWindowViewModel : ViewModelBase
         SceneList  = new SceneListViewModel(this);
         Properties = new PropertiesViewModel(this);
 
+        _tracker = new DocumentChangeTracker(UndoStack, MarkDirty);
+        UndoStack.Changed += (_, _) => OnUndoStackChanged();
+        UndoStack.Applied += (action, _) => RevealChange(action);
+        UndoStack.Failed  += OnUndoFailed;
+
         // Start with a fresh in-memory ZIP project so images can be added immediately
         // without choosing a save location first.
         Document = new TourDocument { Store = ZipProjectStore.CreateEmpty() };
+        _tracker.Attach(Document);
 
         DockFactory = new DockFactory(SceneList, Properties, new OutputViewModel());
         Layout = DockFactory.CreateLayout();
@@ -198,10 +223,6 @@ public partial class MainWindowViewModel : ViewModelBase
             if (opts == null) return; // user cancelled the dialog
         }
 
-        CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
-        BitmapCache.Clear();
-        DockFactory?.CloseAllDocuments(); // discard stale tabs before building the new layout
-        var old   = Document;
         var store = ZipProjectStore.CreateEmpty();
         var doc   = new TourDocument { Store = store };
 
@@ -212,11 +233,7 @@ public partial class MainWindowViewModel : ViewModelBase
             doc.Default.HFov       = opts.HFov;
         }
 
-        _editors.Clear();
-        Document = doc;
-        IsDirty  = false;
-        SceneList.LoadFromDocument(Document);
-        old.Store?.Dispose();
+        ReplaceDocument(doc, dirty: false);
 
         // Import scene images that were queued in the dialog.
         if (opts?.Scenes is { Count: > 0 } scenes)
@@ -252,21 +269,13 @@ public partial class MainWindowViewModel : ViewModelBase
                 legacyMigrated = true;
             }
 
-            CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
-            BitmapCache.Clear();
-            DockFactory?.CloseAllDocuments(); // discard stale tabs before building the new layout
-            var old = Document;
-            _editors.Clear();
-            Document = doc;
-            SceneList.LoadFromDocument(doc);
-            IsDirty = legacyMigrated; // dirty so user knows to save as .zkp
+            // A migrated legacy project is dirty so the user knows to save it as .zkp.
+            ReplaceDocument(doc, dirty: legacyMigrated);
 
             if (legacyMigrated)
                 AppLog.Info($"Imported legacy .yml: {Path.GetFileName(path)} — save as .zkp to preserve.");
             else
                 AppLog.Info($"Opened: {Path.GetFileName(path)}");
-
-            old.Store?.Dispose();
 
             if (SettingsService.Current.PreCacheOnOpen)
                 _ = PreCacheAsync(doc);
@@ -306,12 +315,11 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task ProjectSettings()
     {
         if (ProjectSettingsDialogDelegate == null) return;
-        var applied = await ProjectSettingsDialogDelegate(Document, Document.Scenes.Keys);
-        if (applied)
-        {
-            MarkDirty();
-            OnPropertyChanged(nameof(WindowTitle));
-        }
+
+        // The dialog writes straight to the document on OK.  Group whatever it changes
+        // into one undo step; if nothing changed (or it was cancelled) no step is added.
+        using (UndoStack.BeginGroup("Edit Project Settings"))
+            await ProjectSettingsDialogDelegate(Document, Document.Scenes.Keys);
     }
 
     [RelayCommand]
@@ -363,8 +371,12 @@ public partial class MainWindowViewModel : ViewModelBase
         try
         {
             // Ensure there's always a default scene so the viewer knows where to start.
+            // A save-time fix-up, not a user edit: keep it out of the undo history.
             if (string.IsNullOrEmpty(Document.Default.FirstScene) && Document.Scenes.Count > 0)
-                Document.Default.FirstScene = Document.Scenes.Keys.First();
+            {
+                using (UndoStack.SuppressRecording())
+                    Document.Default.FirstScene = Document.Scenes.Keys.First();
+            }
 
             if (Document.Store != null)
             {
@@ -376,7 +388,10 @@ public partial class MainWindowViewModel : ViewModelBase
                 Document.FilePath = path;
                 TourYamlSerializer.Save(Document, path);
             }
-            IsDirty = false;
+            // The current history position is now what is on disk.
+            _dirtyOutsideUndo = false;
+            UndoStack.MarkSaved();
+            RefreshDirty();
             // CurrentPath may have just been set for the first time; force a title refresh.
             OnPropertyChanged(nameof(WindowTitle));
             AppLog.Info($"Saved: {Path.GetFileName(path)}");
@@ -407,20 +422,17 @@ public partial class MainWindowViewModel : ViewModelBase
                 legacyMigrated = true;
             }
 
-            CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
-            BitmapCache.Clear();
-            DockFactory?.CloseAllDocuments(); // discard stale tabs before building the new layout
-            var old = Document;
-            _editors.Clear();
-            Document = doc;
-            SceneList.LoadFromDocument(doc);
-            IsDirty = legacyMigrated;
-            old.Store?.Dispose();
+            ReplaceDocument(doc, dirty: legacyMigrated);
 
             if (SettingsService.Current.PreCacheOnOpen)
                 _ = PreCacheAsync(doc);
         }
-        catch { /* silently ignore bad files on startup */ }
+        catch (Exception ex)
+        {
+            // Don't block startup with a dialog for a bad command-line file, but do
+            // leave a trace in the Output panel.
+            AppLog.Error($"Could not open '{path}': {ex.Message}");
+        }
     }
 
     // ── Pre-caching ───────────────────────────────────────────────────────────
@@ -484,13 +496,133 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public PanoramaEditorViewModel GetOrCreateEditor(Scene scene)
     {
-        if (_editors.TryGetValue(scene.Id, out var existing)) return existing;
+        if (_editors.TryGetValue(scene, out var existing)) return existing;
         var editor = new PanoramaEditorViewModel(scene, this);
-        _editors[scene.Id] = editor;
+        _editors[scene] = editor;
         return editor;
     }
 
-    public void MarkDirty() => IsDirty = true;
+    /// <summary>Closes the editor tab for a scene that is leaving the document and discards its editor.</summary>
+    internal void CloseEditor(Scene scene)
+    {
+        if (!_editors.Remove(scene, out var editor)) return;
+        DockFactory?.CloseDocument(editor);
+        editor.Detach();
+    }
+
+    private void DiscardEditors()
+    {
+        foreach (var editor in _editors.Values)
+            editor.Detach();
+        _editors.Clear();
+    }
+
+    /// <summary>Starts undo tracking for a scene that has just joined the document.</summary>
+    internal void TrackScene(Scene scene) => _tracker.TrackScene(scene);
+
+    /// <summary>
+    /// Makes <paramref name="doc"/> the open document: tears down everything tied to
+    /// the previous one (tabs, editors, caches, undo history) and rebuilds the UI state.
+    /// </summary>
+    private void ReplaceDocument(TourDocument doc, bool dirty)
+    {
+        CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
+        BitmapCache.Clear();
+        DockFactory?.CloseAllDocuments(); // discard stale tabs before building the new layout
+        DiscardEditors();
+
+        var old = Document;
+        Document = doc;
+
+        // History never spans documents.
+        _tracker.Attach(doc);
+        UndoStack.Clear();
+        _dirtyOutsideUndo = dirty;
+        RefreshDirty();
+
+        SceneList.LoadFromDocument(doc);
+
+        if (!ReferenceEquals(old, doc))
+            old.Store?.Dispose();
+    }
+
+    // ── Modified state ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Flags the document as modified by a change the undo stack did not record.
+    /// Edits that are recorded must not call this — the stack's save point tracks them.
+    /// </summary>
+    public void MarkDirty()
+    {
+        _dirtyOutsideUndo = true;
+        RefreshDirty();
+    }
+
+    private void RefreshDirty() => IsDirty = _dirtyOutsideUndo || !UndoStack.IsAtSavePoint;
+
+    // ── Undo / redo ───────────────────────────────────────────────────────────
+
+    /// Menu captions that name the step, e.g. "Undo Move Marker".
+    public string UndoMenuHeader => UndoStack.UndoDescription is { } d ? $"_Undo {d}" : "_Undo";
+    public string RedoMenuHeader => UndoStack.RedoDescription is { } d ? $"_Redo {d}" : "_Redo";
+
+    private bool CanUndo => UndoStack.CanUndo;
+    private bool CanRedo => UndoStack.CanRedo;
+
+    [RelayCommand(CanExecute = nameof(CanUndo))]
+    private void Undo() => UndoStack.Undo();
+
+    [RelayCommand(CanExecute = nameof(CanRedo))]
+    private void Redo() => UndoStack.Redo();
+
+    private void OnUndoStackChanged()
+    {
+        RefreshDirty();
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(UndoMenuHeader));
+        OnPropertyChanged(nameof(RedoMenuHeader));
+    }
+
+    /// <summary>
+    /// After an undo/redo, brings the scene (and marker) it touched into view, so a
+    /// change is never applied somewhere the user cannot see.
+    /// </summary>
+    private void RevealChange(IUndoableAction action)
+    {
+        var scene = action.Scene;
+        if (scene == null || !SceneList.Scenes.Contains(scene)) return;
+
+        if (!ReferenceEquals(SceneList.SelectedScene, scene))
+            SceneList.SelectedScene = scene;   // opens / activates its tab
+        else
+            OpenScene(scene);                  // already selected: make sure its tab is in front
+
+        var editor = GetOrCreateEditor(scene);
+        var marker = action.Marker;
+        if (marker != null && scene.Markers.Contains(marker))
+        {
+            if (ReferenceEquals(editor.SelectedMarker, marker))
+                Properties.SetMarker(marker, scene);
+            else
+                editor.SelectedMarker = marker;
+        }
+        else if (marker == null)
+        {
+            // A scene-level change: show the scene itself rather than whatever marker
+            // happened to be selected in it.
+            editor.SelectedMarker = null;
+            Properties.SetScene(scene);
+        }
+    }
+
+    private void OnUndoFailed(Exception ex)
+    {
+        // The stack has already dropped its history; make sure the user can still save.
+        MarkDirty();
+        _ = ShowError("Undo failed",
+            $"The change could not be reverted and the undo history was cleared.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
+    }
 
     // ── Dirty-check ───────────────────────────────────────────────────────────
 
@@ -515,44 +647,67 @@ public partial class MainWindowViewModel : ViewModelBase
         if (Document.Scenes.ContainsKey(newId))                   return $"A scene with ID '{newId}' already exists.";
 
         var oldId = scene.Id;
-        Document.Scenes.Remove(oldId);
-        scene.Id = newId;
-        Document.Scenes[newId] = scene;
 
-        // Update all scene-link markers that pointed to the old ID.
-        foreach (var s in Document.Scenes.Values)
-            foreach (var m in s.Markers.OfType<SceneMarker>())
-                if (m.TargetScene == oldId)
-                    m.TargetScene = newId;
+        // Decide up front what else follows the rename, so undo reverts exactly these
+        // references and nothing that merely happens to share the name later.
+        var retargeted = Document.Scenes.Values
+            .SelectMany(s => s.Markers.OfType<SceneMarker>())
+            .Where(m => m.TargetScene == oldId)
+            .ToList();
+        var wasFirstScene = Document.Default.FirstScene == oldId;
+
+        UndoStack.Execute(new DelegateAction("Rename Scene",
+            redo: () => ApplySceneRename(scene, newId, retargeted, wasFirstScene),
+            undo: () => ApplySceneRename(scene, oldId, retargeted, wasFirstScene),
+            scene));
+        return null;
+    }
+
+    /// <summary>
+    /// Changes a scene's ID to <paramref name="toId"/> and carries everything keyed by
+    /// it along: the scene dictionary, links from other scenes, the first-scene setting,
+    /// the image entry in the store and the editor tab.  Symmetric, so undo is the same
+    /// call with the previous ID.
+    /// </summary>
+    private void ApplySceneRename(Scene scene, string toId,
+        IReadOnlyList<SceneMarker> retargeted, bool updateFirstScene)
+    {
+        scene.Id = toId;
+        SceneList.SyncSceneDictionary(); // re-keys the dictionary and keeps scene order
+
+        foreach (var marker in retargeted)
+            marker.TargetScene = toId;
+
+        if (updateFirstScene)
+            Document.Default.FirstScene = toId;
 
         // Rename the image entry so it stays in sync with the scene ID.
-        if (Document.Store != null && !string.IsNullOrEmpty(scene.Image))
+        var store = Document.Store;
+        if (store != null && !string.IsNullOrEmpty(scene.Image))
         {
-            var ext    = Path.GetExtension(scene.Image);
-            var newKey = $"scenes/{newId}{ext}";
             var oldKey = scene.Image;
-            var data   = Document.Store.GetImageStream(oldKey);
-            if (data != null)
+            var newKey = ZipProjectStore.ImageKeyFor(toId, Path.GetExtension(oldKey));
+            var bytes  = store.GetImageBytes(oldKey);
+            if (bytes != null && !string.Equals(oldKey, newKey, StringComparison.OrdinalIgnoreCase))
             {
-                using (data) Document.Store.PutImage(newId, ext, data);
-                Document.Store.DeleteImage(oldKey);
-                BitmapCache.Invalidate(Document.Store.CacheKeyFor(oldKey));
+                store.PutImageBytes(newKey, bytes);
+                store.DeleteImage(oldKey);
+                BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
                 scene.Image = newKey;
             }
         }
 
-        if (_editors.TryGetValue(oldId, out var editor))
+        if (_editors.TryGetValue(scene, out var editor))
         {
-            _editors.Remove(oldId);
-            editor.SceneId = newId;
-            editor.Title   = newId;
-            editor.Id      = $"PanoEditor_{newId}";
-            _editors[newId] = editor;
+            editor.SceneId = toId;
+            editor.Title   = toId;
+            editor.Id      = $"PanoEditor_{toId}";
+            editor.RefreshTitle();
         }
 
         SceneList.RefreshSceneNodeLabel(scene);
-        MarkDirty();
-        return null;
+        // Scene.Image changed above, which blanks the tree thumbnail; reload it.
+        SceneList.RefreshThumbnailFor(scene);
     }
 
     // ── Legacy .yml migration ─────────────────────────────────────────────────

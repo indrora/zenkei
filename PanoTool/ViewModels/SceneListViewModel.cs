@@ -1,9 +1,9 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Mvvm.Controls;
 using Zenkei.Controls;
+using Zenkei.Editing;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.Services;
@@ -14,16 +14,23 @@ namespace Zenkei.ViewModels;
 /// <summary>
 /// Left dock tool — shows the VS-style scene explorer tree with add / remove.
 /// Selection changes are observable so PropertiesViewModel can follow them.
+///
+/// This class owns the scene list: every structural edit (add, remove, reorder,
+/// replace image) is expressed with the primitives in the "Scene primitives" region
+/// and run through <see cref="MainWindowViewModel.UndoStack"/>, so each is one undo step.
 /// </summary>
 public partial class SceneListViewModel : Tool
 {
+    private static readonly string[] ImagePatterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"];
+
     private readonly MainWindowViewModel _main;
-    private Scene? _subscribedScene;
     private ScenesFolderNode? _scenesFolder;
     private TourSubject? _tourSubject;
     // Guard against SelectedScene ↔ SelectedTreeNode sync loops.
     private bool _syncingTreeScene;
 
+    /// Scenes in document order.  <see cref="TourDocument.Scenes"/> is rebuilt from this
+    /// list after every structural change (see <see cref="SyncSceneDictionary"/>).
     public ObservableCollection<Scene> Scenes { get; } = [];
 
     /// Single-element list containing the TourRootNode; bound to TreeView.ItemsSource.
@@ -34,6 +41,9 @@ public partial class SceneListViewModel : Tool
     [NotifyCanExecuteChangedFor(nameof(RemoveSceneCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveSceneUpCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveSceneDownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameSceneCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ChangeSceneImageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SetAsFirstSceneCommand))]
     private Scene? _selectedScene;
 
     [ObservableProperty]
@@ -58,12 +68,14 @@ public partial class SceneListViewModel : Tool
 
     partial void OnSelectedSceneChanged(Scene? value)
     {
-        if (_subscribedScene != null)
-            _subscribedScene.PropertyChanged -= OnScenePropertyChanged;
-        _subscribedScene = value;
+        if (value == null)
+        {
+            // Last scene removed (or document replaced): don't leave Properties showing
+            // an object that is no longer part of the tour.
+            _main.Properties.SetScene(null);
+            return;
+        }
 
-        if (value == null) return;
-        value.PropertyChanged += OnScenePropertyChanged;
         _main.OpenScene(value);
 
         // Push scene to the unified Properties panel.
@@ -129,51 +141,52 @@ public partial class SceneListViewModel : Tool
         finally { _syncingTreeScene = false; }
     }
 
-    private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        _main.MarkDirty();
-        if (e.PropertyName == nameof(Scene.Title) && SelectedScene != null)
-            _main.GetOrCreateEditor(SelectedScene).RefreshTitle();
-    }
-
     // ── Commands ──────────────────────────────────────────────────────────────
 
     [RelayCommand]
     private async Task AddImageAsync()
     {
-        var files = await _main.PickFilesAsync(
-            "Select panorama image(s)",
-            ["*.jpg", "*.jpeg", "*.png", "*.webp"]);
+        var files = (await _main.PickFilesAsync("Select panorama image(s)", ImagePatterns)).ToList();
+        if (files.Count == 0) return;
+        if (_main.Document.Store == null) return; // defensive: NewDocument and Open* always set a store
 
-        var store = _main.Document.Store;
-        if (store == null) return; // defensive: NewDocument and Open* always set a store
+        var errors = new List<string>();
 
-        foreach (var path in files)
+        // Several files picked at once are one undo step.
+        using (files.Count > 1 ? _main.UndoStack.BeginGroup($"Add {files.Count} Scenes") : null)
         {
-            var rawId = Path.GetFileNameWithoutExtension(path);
-            var id    = new string(rawId.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
-            if (string.IsNullOrEmpty(id)) id = "Scene";
-            id = UniqueId(id, _main.Document.Scenes.Keys);
+            foreach (var path in files)
+            {
+                var rawId = Path.GetFileNameWithoutExtension(path);
+                var id    = new string(rawId.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray());
+                if (string.IsNullOrEmpty(id)) id = "Scene";
+                // Scenes added earlier in this loop are already in the document, so
+                // their IDs take part in the uniqueness check.
+                id = UniqueId(id, _main.Document.Scenes.Keys);
 
-            var origExt = Path.GetExtension(path).ToLowerInvariant();
-            if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
+                if (!TryReadImage(path, out var bytes, out var ext, out var error))
+                {
+                    errors.Add($"{Path.GetFileName(path)}: {error}");
+                    continue;
+                }
 
-            string imageKey;
-            var (imgStream, finalExt) = PrepareImageForStore(path, origExt);
-            using (imgStream) imageKey = store.PutImage(id, finalExt, imgStream);
+                var scene = new Scene
+                {
+                    Id    = id,
+                    Image = ZipProjectStore.ImageKeyFor(id, ext),
+                    Title = id,
+                };
+                var index = Scenes.Count;
 
-            var scene = new Scene { Id = id, Image = imageKey, Title = id };
-            scene.RuntimeStore = store;
-            scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
-            _main.Document.Scenes[id] = scene;
-            Scenes.Add(scene);
-            var node = new SceneItemNode(scene, this, _main.Document.Default);
-            _scenesFolder?.AddScene(node);
-            _main.MarkDirty();
-            // Seed thumbnail immediately so the tree row doesn't stay blank.
-            RefreshThumbnailFor(scene);
-            SelectedScene = scene;
+                _main.UndoStack.Execute(new DelegateAction("Add Scene",
+                    redo: () => { InsertScene(scene, index, bytes); SelectedScene = scene; },
+                    undo: () => DetachScene(scene),
+                    scene));
+            }
         }
+
+        if (errors.Count > 0)
+            await _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedScene))]
@@ -194,31 +207,33 @@ public partial class SceneListViewModel : Tool
 
     private void MoveSelectedScene(int direction)
     {
-        if (SelectedScene == null) return;
-        var idx = Scenes.IndexOf(SelectedScene);
-        var newIdx = idx + direction;
-        if (newIdx < 0 || newIdx >= Scenes.Count) return;
+        var scene = SelectedScene;
+        if (scene == null) return;
+        var from = Scenes.IndexOf(scene);
+        var to   = from + direction;
+        if (from < 0 || to < 0 || to >= Scenes.Count) return;
 
-        Scenes.Move(idx, newIdx);
+        _main.UndoStack.Execute(new DelegateAction("Move Scene",
+            redo: () => MoveScene(scene, to),
+            undo: () => MoveScene(scene, from),
+            scene));
+    }
 
-        if (_scenesFolder != null)
-        {
-            var node = _scenesFolder.Find(SelectedScene);
-            if (node != null)
-            {
-                var children = _scenesFolder.Children;
-                var nodeIdx = children.IndexOf(node);
-                var newNodeIdx = nodeIdx + direction;
-                if (newNodeIdx >= 0 && newNodeIdx < children.Count)
-                    children.Move(nodeIdx, newNodeIdx);
-            }
-        }
+    [RelayCommand(CanExecute = nameof(HasSelectedScene))]
+    private Task RenameSceneAsync() =>
+        SelectedScene != null ? RenameSceneAsync(SelectedScene) : Task.CompletedTask;
 
-        _main.Document.Scenes = Scenes.ToDictionary(s => s.Id, s => s);
-        _main.MarkDirty();
+    [RelayCommand(CanExecute = nameof(HasSelectedScene))]
+    private Task ChangeSceneImageAsync() =>
+        SelectedScene != null ? ChangeSceneImageAsync(SelectedScene) : Task.CompletedTask;
 
-        MoveSceneUpCommand.NotifyCanExecuteChanged();
-        MoveSceneDownCommand.NotifyCanExecuteChanged();
+    /// <summary>Makes the selected scene the one the exported tour opens on.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelectedScene))]
+    private void SetAsFirstScene()
+    {
+        // TourDefaults.FirstScene is [Undoable]; the tracker records this assignment.
+        if (SelectedScene != null)
+            _main.Document.Default.FirstScene = SelectedScene.Id;
     }
 
     // ── Node action methods (called by tree node commands) ────────────────────
@@ -236,37 +251,36 @@ public partial class SceneListViewModel : Tool
     /// <summary>Opens a file picker and replaces the scene's image.</summary>
     internal async Task ChangeSceneImageAsync(Scene scene)
     {
-        var files = await _main.PickFilesAsync(
-            "Select panorama image",
-            ["*.jpg", "*.jpeg", "*.png", "*.webp"]);
+        var files = await _main.PickFilesAsync("Select panorama image", ImagePatterns);
         var path = files.FirstOrDefault();
         if (string.IsNullOrEmpty(path)) return;
 
         var store = _main.Document.Store;
         if (store == null) return;
 
-        var oldKey = scene.Image;
-        if (!string.IsNullOrEmpty(oldKey))
-            BitmapCache.Invalidate(store.CacheKeyFor(oldKey));
+        if (!TryReadImage(path, out var newBytes, out var ext, out var error))
+        {
+            await _main.ShowErrorAsync("Could not replace image", $"{Path.GetFileName(path)}: {error}");
+            return;
+        }
 
-        var origExt = Path.GetExtension(path).ToLowerInvariant();
-        if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
+        // Keep the old image alive in the undo step so the replacement can be reverted.
+        var oldKey   = scene.Image;
+        var oldBytes = string.IsNullOrEmpty(oldKey) ? null : store.GetImageBytes(oldKey);
+        var newKey   = ZipProjectStore.ImageKeyFor(scene.Id, ext);
 
-        string newKey;
-        var (imgStream, finalExt) = PrepareImageForStore(path, origExt);
-        using (imgStream) newKey = store.PutImage(scene.Id, finalExt, imgStream);
-
-        scene.Image = newKey;
-        _main.MarkDirty();
-        RefreshThumbnailFor(scene);
+        _main.UndoStack.Execute(new DelegateAction("Replace Scene Image",
+            redo: () => SetSceneImage(scene, newKey, newBytes, replacesKey: oldKey),
+            undo: () => SetSceneImage(scene, oldKey, oldBytes, replacesKey: newKey),
+            scene));
     }
 
-    /// <summary>Removes a marker from its scene and resets Properties to the scene.</summary>
+    /// <summary>Removes a marker from its scene (recorded for undo by the change tracker).</summary>
     internal void DeleteMarker(MarkerBase marker, Scene scene)
     {
+        // The scene's editor clears its selection when the marker leaves the list,
+        // which also moves Properties back to the scene.
         scene.Markers.Remove(marker);
-        _main.Properties.SetScene(scene);
-        _main.MarkDirty();
     }
 
     /// <summary>Called from SceneItemNode.RemoveCommand — removes a specific scene.</summary>
@@ -274,33 +288,158 @@ public partial class SceneListViewModel : Tool
 
     private void DoRemoveScene(Scene scene)
     {
-        if (_subscribedScene == scene)
+        var index = Scenes.IndexOf(scene);
+        if (index < 0) return;
+
+        // Hold the image bytes in the undo step: DetachScene drops them from the store.
+        var store = _main.Document.Store;
+        var bytes = store != null && !string.IsNullOrEmpty(scene.Image)
+            ? store.GetImageBytes(scene.Image)
+            : null;
+
+        _main.UndoStack.Execute(new DelegateAction("Remove Scene",
+            redo: () => DetachScene(scene),
+            undo: () => { InsertScene(scene, index, bytes); SelectedScene = scene; },
+            scene));
+    }
+
+    // ── Scene primitives (shared by the commands above and their undo steps) ──
+
+    /// <summary>
+    /// Adds <paramref name="scene"/> to the document at <paramref name="index"/>: store,
+    /// scene list, tree and change tracking.  <paramref name="imageBytes"/> is written to
+    /// the store under <c>scene.Image</c> when given.
+    /// </summary>
+    private void InsertScene(Scene scene, int index, byte[]? imageBytes)
+    {
+        if (Scenes.Contains(scene)) return; // defensive: never list a scene twice
+
+        var doc   = _main.Document;
+        var store = doc.Store;
+        if (store != null && imageBytes != null && !string.IsNullOrEmpty(scene.Image))
         {
-            scene.PropertyChanged -= OnScenePropertyChanged;
-            _subscribedScene = null;
+            store.PutImageBytes(scene.Image, imageBytes);
+            BitmapCache.Invalidate(store.CacheKeyFor(scene.Image));
         }
 
-        var treeNode = _scenesFolder?.Find(scene);
-        var id = scene.Id;
+        // Runtime-only state used by the PropertyGrid image cell.
+        scene.RuntimeStore        = store;
+        scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
 
-        _main.Document.Scenes.Remove(id);
-        Scenes.Remove(scene);
-        if (treeNode != null) _scenesFolder?.RemoveScene(treeNode);
+        index = Math.Clamp(index, 0, Scenes.Count);
+        Scenes.Insert(index, scene);
+        SyncSceneDictionary();
+        _scenesFolder?.InsertScene(index, new SceneItemNode(scene, this, doc.Default));
+        _main.TrackScene(scene);
 
-        _main.DockFactory?.CloseDocument(id);
-        _main.MarkDirty();
-        SelectedScene = Scenes.FirstOrDefault();
+        // Seed the thumbnail immediately so the tree row doesn't stay blank.
+        RefreshThumbnailFor(scene);
+        NotifyMoveCommands();
+    }
+
+    /// <summary>
+    /// Removes <paramref name="scene"/> from the document: scene list, tree, editor tab
+    /// and its image in the store.  The inverse of <see cref="InsertScene"/>.
+    /// </summary>
+    private void DetachScene(Scene scene)
+    {
+        var index = Scenes.IndexOf(scene);
+        if (index < 0) return;
+
+        var store = _main.Document.Store;
+        if (store != null && !string.IsNullOrEmpty(scene.Image))
+        {
+            store.DeleteImage(scene.Image);
+            BitmapCache.Invalidate(store.CacheKeyFor(scene.Image));
+        }
+
+        var node = _scenesFolder?.Find(scene);
+        Scenes.RemoveAt(index);
+        SyncSceneDictionary();
+        if (node != null)
+        {
+            _scenesFolder?.RemoveScene(node);
+            node.Detach();
+        }
+
+        _main.CloseEditor(scene);
+
+        // Keep the user's selection unless it was the scene that just went away;
+        // then fall to the neighbour that took its place.
+        if (SelectedScene == scene || SelectedScene == null)
+            SelectedScene = Scenes.Count > 0 ? Scenes[Math.Min(index, Scenes.Count - 1)] : null;
+        NotifyMoveCommands();
+    }
+
+    private void MoveScene(Scene scene, int newIndex)
+    {
+        var index = Scenes.IndexOf(scene);
+        if (index < 0 || newIndex < 0 || newIndex >= Scenes.Count || index == newIndex) return;
+
+        Scenes.Move(index, newIndex);
+        SyncSceneDictionary();
+
+        var node = _scenesFolder?.Find(scene);
+        if (node != null) _scenesFolder?.MoveScene(node, newIndex);
+        NotifyMoveCommands();
+    }
+
+    /// <summary>
+    /// Points <paramref name="scene"/> at image <paramref name="key"/>, writing
+    /// <paramref name="bytes"/> there when given and dropping the entry it replaces.
+    /// </summary>
+    private void SetSceneImage(Scene scene, string key, byte[]? bytes, string? replacesKey)
+    {
+        var store = _main.Document.Store;
+        if (store == null) return;
+
+        if (!string.IsNullOrEmpty(replacesKey)
+            && !string.Equals(replacesKey, key, StringComparison.OrdinalIgnoreCase))
+        {
+            store.DeleteImage(replacesKey);
+            BitmapCache.Invalidate(store.CacheKeyFor(replacesKey));
+        }
+
+        if (!string.IsNullOrEmpty(key))
+        {
+            if (bytes != null) store.PutImageBytes(key, bytes);
+            // The key is often unchanged (same scene ID + extension) while the bytes
+            // differ, so the decoded bitmap must be dropped explicitly.
+            BitmapCache.Invalidate(store.CacheKeyFor(key));
+        }
+
+        // Scene.Image always notifies, so the canvas reloads even for an identical key.
+        scene.Image = key ?? "";
+        RefreshThumbnailFor(scene);
+    }
+
+    /// <summary>
+    /// Rebuilds <see cref="TourDocument.Scenes"/> from <see cref="Scenes"/> so the saved
+    /// order always matches the tree.  (A Dictionary only keeps insertion order until
+    /// the first removal, so it cannot be edited in place.)
+    /// </summary>
+    internal void SyncSceneDictionary()
+    {
+        var map = new Dictionary<string, Scene>(Scenes.Count);
+        foreach (var scene in Scenes)
+            map[scene.Id] = scene; // indexer: a duplicate ID must not throw mid-edit
+        _main.Document.Scenes = map;
+    }
+
+    private void NotifyMoveCommands()
+    {
+        MoveSceneUpCommand.NotifyCanExecuteChanged();
+        MoveSceneDownCommand.NotifyCanExecuteChanged();
     }
 
     // ── Population ────────────────────────────────────────────────────────────
 
     public void LoadFromDocument(TourDocument doc)
     {
-        if (_subscribedScene != null)
-        {
-            _subscribedScene.PropertyChanged -= OnScenePropertyChanged;
-            _subscribedScene = null;
-        }
+        // Nodes of the previous document must stop listening to its model objects.
+        if (_scenesFolder != null)
+            foreach (var old in _scenesFolder.Children.OfType<SceneItemNode>())
+                old.Detach();
 
         _tourSubject = null;
         ProjectStore = doc.Store;
@@ -328,9 +467,16 @@ public partial class SceneListViewModel : Tool
 
         // Open the scene designated as default; fall back to first.
         var defaultId = doc.Default.FirstScene;
-        SelectedScene = (!string.IsNullOrEmpty(defaultId) && doc.Scenes.TryGetValue(defaultId, out var defScene))
+        var initial = (!string.IsNullOrEmpty(defaultId) && doc.Scenes.TryGetValue(defaultId, out var defScene))
             ? defScene
             : Scenes.FirstOrDefault();
+
+        // Force the change handler even when the value is "the same" (null → null on an
+        // empty project) so Properties never keeps a subject from the previous document.
+        if (ReferenceEquals(SelectedScene, initial))
+            OnSelectedSceneChanged(initial);
+        else
+            SelectedScene = initial;
     }
 
     // ── Thumbnail helpers ─────────────────────────────────────────────────────
@@ -386,35 +532,82 @@ public partial class SceneListViewModel : Tool
     /// Imports a pre-selected list of images using caller-supplied scene IDs.
     /// Called by <see cref="MainWindowViewModel.NewDocument"/> after the dialog collects
     /// the initial scene list, so the new project arrives pre-populated.
+    /// These scenes are the project's starting content, not edits: they are not undoable.
     /// </summary>
     internal void AddImagesFromPaths(IEnumerable<SceneImageSpec> specs)
     {
-        var store = _main.Document.Store;
-        if (store == null) return;
+        if (_main.Document.Store == null) return;
 
         Scene? firstAdded = null;
-        foreach (var spec in specs)
+        var errors = new List<string>();
+
+        using (_main.UndoStack.SuppressRecording())
         {
-            var origExt = Path.GetExtension(spec.FilePath).ToLowerInvariant();
-            if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
+            foreach (var spec in specs)
+            {
+                if (!TryReadImage(spec.FilePath, out var bytes, out var ext, out var error))
+                {
+                    errors.Add($"{Path.GetFileName(spec.FilePath)}: {error}");
+                    continue;
+                }
 
-            string imageKey;
-            var (imgStream, finalExt) = PrepareImageForStore(spec.FilePath, origExt);
-            using (imgStream) imageKey = store.PutImage(spec.Id, finalExt, imgStream);
-
-            var scene = new Scene { Id = spec.Id, Image = imageKey, Title = spec.Id };
-            scene.RuntimeStore        = store;
-            scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
-            _main.Document.Scenes[spec.Id] = scene;
-            Scenes.Add(scene);
-            _scenesFolder?.AddScene(new SceneItemNode(scene, this, _main.Document.Default));
-            _main.MarkDirty();
-            RefreshThumbnailFor(scene);
-            firstAdded ??= scene;
+                var scene = new Scene
+                {
+                    Id    = spec.Id,
+                    Image = ZipProjectStore.ImageKeyFor(spec.Id, ext),
+                    Title = spec.Id,
+                };
+                InsertScene(scene, Scenes.Count, bytes);
+                firstAdded ??= scene;
+            }
         }
 
         if (firstAdded != null)
+        {
+            _main.MarkDirty(); // a new project with content has something worth saving
             SelectedScene = firstAdded;
+        }
+
+        if (errors.Count > 0)
+            _ = _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
+    }
+
+    /// <summary>
+    /// Reads an image file fully into memory, ready for the project store.  Never
+    /// throws: a missing or unreadable file is reported through <paramref name="error"/>.
+    /// </summary>
+    private static bool TryReadImage(string sourcePath, out byte[] bytes, out string ext, out string error)
+    {
+        bytes = [];
+        ext   = "";
+        error = "";
+        try
+        {
+            var origExt = Path.GetExtension(sourcePath).ToLowerInvariant();
+            if (string.IsNullOrEmpty(origExt)) origExt = ".jpg";
+
+            var (stream, finalExt) = PrepareImageForStore(sourcePath, origExt);
+            using (stream)
+            using (var buffer = new MemoryStream())
+            {
+                stream.CopyTo(buffer);
+                bytes = buffer.ToArray();
+            }
+
+            if (bytes.Length == 0)
+            {
+                error = "the file is empty.";
+                return false;
+            }
+
+            ext = finalExt;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+            return false;
+        }
     }
 
     /// <summary>

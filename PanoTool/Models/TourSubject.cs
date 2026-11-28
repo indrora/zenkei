@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
-using System.Runtime.CompilerServices;
 using Zenkei.PropertyGrid;
 
 namespace Zenkei.Models;
@@ -9,6 +8,10 @@ namespace Zenkei.Models;
 /// PropertyGrid subject shown when the tour root node is selected.
 /// Delegates to both <see cref="TourInfo"/> and <see cref="TourDefaults"/>
 /// so all tour-level properties appear in one flat list.
+///
+/// It holds no state of its own: change notifications are forwarded from the two
+/// underlying objects, so the grid also refreshes when they are changed elsewhere
+/// (Project Settings dialog, undo/redo).
 /// </summary>
 public sealed class TourSubject : INotifyPropertyChanged
 {
@@ -16,10 +19,31 @@ public sealed class TourSubject : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private void Notify([CallerMemberName] string? name = null)
+    private void Notify(string name)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-    public TourSubject(TourDocument doc) => _doc = doc;
+    public TourSubject(TourDocument doc)
+    {
+        _doc = doc ?? throw new ArgumentNullException(nameof(doc));
+
+        // Same lifetime as the document, so these subscriptions never need removing.
+        doc.Information.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(TourInfo.Title):  Notify(nameof(Title));  break;
+                case nameof(TourInfo.Author): Notify(nameof(Author)); break;
+            }
+        };
+        doc.Default.PropertyChanged += (_, e) =>
+        {
+            switch (e.PropertyName)
+            {
+                case nameof(TourDefaults.HFov):       Notify(nameof(DefaultHFov));  break;
+                case nameof(TourDefaults.FirstScene): Notify(nameof(InitialScene)); break;
+            }
+        };
+    }
 
     // ── Tour info ──────────────────────────────────────────────────────────────
 
@@ -27,14 +51,14 @@ public sealed class TourSubject : INotifyPropertyChanged
     public string Title
     {
         get => _doc.Information.Title;
-        set { _doc.Information.Title = value; Notify(); }
+        set => _doc.Information.Title = value;
     }
 
     [Category("Tour"), Description("Tour author name")]
     public string Author
     {
         get => _doc.Information.Author;
-        set { _doc.Information.Author = value; Notify(); }
+        set => _doc.Information.Author = value;
     }
 
     // ── Tour defaults ──────────────────────────────────────────────────────────
@@ -45,7 +69,7 @@ public sealed class TourSubject : INotifyPropertyChanged
     public double DefaultHFov
     {
         get => _doc.Default.HFov;
-        set { _doc.Default.HFov = value; Notify(); }
+        set => _doc.Default.HFov = value;
     }
 
     [SceneId]
@@ -53,6 +77,6 @@ public sealed class TourSubject : INotifyPropertyChanged
     public string InitialScene
     {
         get => _doc.Default.FirstScene ?? "";
-        set { _doc.Default.FirstScene = string.IsNullOrWhiteSpace(value) ? null : value; Notify(); }
+        set => _doc.Default.FirstScene = string.IsNullOrWhiteSpace(value) ? null : value;
     }
 }

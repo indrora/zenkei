@@ -23,7 +23,6 @@ public partial class PanoramaEditorView : UserControl
         var canvas = this.FindControl<PanoramaCanvas>("Canvas")!;
         canvas.MarkerSelected        += OnMarkerSelected;
         canvas.AddMarkerRequested    += OnAddMarkerRequested;
-        canvas.MarkerMoved           += OnCanvasMarkerMoved;
         canvas.InitialViewChanged    += OnCanvasInitialViewChanged;
 
         this.FindControl<Button>("ZoomInBtn")! .Click += (_, _) => canvas.ZoomBy(1.10f);
@@ -55,12 +54,6 @@ public partial class PanoramaEditorView : UserControl
             vm.SelectedMarker = marker;
     }
 
-    private void OnCanvasMarkerMoved(MarkerBase marker, double yaw, double pitch)
-    {
-        if (DataContext is PanoramaEditorViewModel vm)
-            vm.OnMarkerMoved(yaw, pitch);
-    }
-
     private void OnCanvasInitialViewChanged(double yaw, double pitch)
     {
         if (DataContext is PanoramaEditorViewModel vm)
@@ -79,19 +72,8 @@ public partial class PanoramaEditorView : UserControl
         if (DataContext is not PanoramaEditorViewModel vm) return;
         if (sender is not MenuItem mi) return;
 
-        var type = mi.Tag as string ?? "info";
-        MarkerBase newMarker = type switch
-        {
-            "link"  => new LinkMarker(),
-            "scene" => new SceneMarker(),
-            _       => new InfoMarker()
-        };
-        newMarker.Coords = new Zenkei.Models.YawPitch(_pendingYaw, _pendingPitch);
-
-        vm.Scene.Markers.Add(newMarker);
-        vm.SelectedMarker = newMarker;
-
-        var canvas = this.FindControl<PanoramaCanvas>("Canvas");
-        canvas?.InvalidateVisual();
+        // The view-model creates and selects the marker; the canvas redraws itself
+        // because it listens to the scene's marker list.
+        vm.AddMarker(mi.Tag as string ?? "info", _pendingYaw, _pendingPitch);
     }
 }

@@ -123,13 +123,11 @@ public class DockFactory : Factory
     {
         if (_documentDock is null) return;
 
-        var existing = _documentDock.VisibleDockables?
-            .OfType<PanoramaEditorViewModel>()
-            .FirstOrDefault(d => d.SceneId == doc.SceneId);
-
-        if (existing != null)
+        // Editors are unique per scene (MainWindowViewModel keeps one per Scene object),
+        // so the tab to reuse is this very instance.
+        if (_documentDock.VisibleDockables?.Contains(doc) == true)
         {
-            _documentDock.ActiveDockable = existing;
+            _documentDock.ActiveDockable = doc;
         }
         else
         {
@@ -139,15 +137,11 @@ public class DockFactory : Factory
         }
     }
 
-    /// <summary>Removes the editor tab for a scene that has been deleted.</summary>
-    public void CloseDocument(string sceneId)
+    /// <summary>Removes the editor tab for a scene that has been deleted (no-op if it is not open).</summary>
+    public void CloseDocument(PanoramaEditorViewModel editor)
     {
-        if (_documentDock?.VisibleDockables is null) return;
-        var existing = _documentDock.VisibleDockables
-            .OfType<PanoramaEditorViewModel>()
-            .FirstOrDefault(d => d.SceneId == sceneId);
-        if (existing != null)
-            RemoveDockable(existing, false);
+        if (_documentDock?.VisibleDockables?.Contains(editor) == true)
+            RemoveDockable(editor, false);
     }
 
     /// <summary>

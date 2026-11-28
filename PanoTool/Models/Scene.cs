@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using Zenkei.Editing;
 using Zenkei.Models.Markers;
 using Zenkei.PropertyGrid; // [Degrees], [Multiline], [SceneImage]
 using Zenkei.Storage;
@@ -16,6 +17,8 @@ public class Scene : INotifyPropertyChanged
 
     // Scene key in TourDocument.Scenes — not stored in YAML body.
     // Shown read-only in Properties; rename via right-click.
+    // Id and Image carry no [Undoable]: they only change inside the rename / replace-image
+    // operations, which the view-models record as whole undo steps.
     private string _id = "";
     [Category("Scene"), ReadOnly(true), Description("Scene ID — right-click to rename")]
     public string Id
@@ -37,11 +40,13 @@ public class Scene : INotifyPropertyChanged
     public Func<Task>? RequestImageReplace { get; set; }
 
     private string _title = "";
+    [Undoable("Edit Scene Title")]
     [Category("Scene"), Description("Display name for this scene")]
     public string Title { get => _title; set { _title = value; OnPropertyChanged(); } }
 
     private string? _description;
     [Multiline]
+    [Undoable("Edit Scene Description")]
     [Category("Scene"), Description("Optional description text")]
     public string? Description { get => _description; set { _description = value; OnPropertyChanged(); } }
 
@@ -59,6 +64,7 @@ public class Scene : INotifyPropertyChanged
     // Default is straight ahead at equatorial center (yaw=0°, pitch=90°).
     private YawPitch _initial = new YawPitch(0.0, Math.PI / 2);
     [Browsable(false)]
+    [Undoable("Move Initial View")]
     public YawPitch Initial
     {
         get => _initial;
@@ -74,6 +80,7 @@ public class Scene : INotifyPropertyChanged
     /// Initial viewpoint in degrees — shown in the Properties panel and rendered by
     /// YawPitchCellFactory. Backed by <see cref="Initial"/> which stores radians.
     /// </summary>
+    [UndoIgnored] // degrees view over Initial, which is what gets recorded
     [Category("View"), Description("Initial camera direction (degrees)")]
     public YawPitch InitialPosition
     {
@@ -89,9 +96,12 @@ public class Scene : INotifyPropertyChanged
 
     private double? _hFov;
     [Degrees]
+    [Undoable("Change Field of View")]
     [Category("View"), Description("Horizontal field of view in degrees (overrides tour default)")]
     public double? HFov { get => _hFov; set { _hFov = value; OnPropertyChanged(); } }
 
+    // Get-only: the tree, the canvas and the undo tracker subscribe to this instance,
+    // so it must never be swapped for another collection.
     [Browsable(false)]
-    public ObservableCollection<MarkerBase> Markers { get; set; } = [];
+    public ObservableCollection<MarkerBase> Markers { get; } = [];
 }

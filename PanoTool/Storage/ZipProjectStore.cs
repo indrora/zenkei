@@ -73,6 +73,13 @@ public sealed class ZipProjectStore : IDisposable
     // ── Images ────────────────────────────────────────────────────────────────
 
     /// <summary>
+    /// The entry key an image for <paramref name="sceneId"/> is stored under, e.g.
+    /// <c>scenes/lobby.jpg</c>.  <paramref name="ext"/> includes the leading dot.
+    /// </summary>
+    public static string ImageKeyFor(string sceneId, string ext)
+        => $"scenes/{sceneId}{(ext ?? "").ToLowerInvariant()}";
+
+    /// <summary>
     /// Copies an image from <paramref name="source"/> into the store under
     /// <c>scenes/&lt;sceneId&gt;&lt;ext&gt;</c>.  Removes any prior entry for this scene
     /// regardless of extension.  Returns the entry key, e.g. <c>scenes/lobby.jpg</c>.
@@ -85,7 +92,7 @@ public sealed class ZipProjectStore : IDisposable
             .ToList())
             _entries.Remove(old);
 
-        var key = $"scenes/{sceneId}{ext.ToLowerInvariant()}";
+        var key = ImageKeyFor(sceneId, ext);
         using var buf = new MemoryStream();
         source.CopyTo(buf);
         _entries[key] = buf.ToArray();
@@ -104,6 +111,26 @@ public sealed class ZipProjectStore : IDisposable
     }
 
     public void DeleteImage(string key) => _entries.Remove(key);
+
+    /// <summary>
+    /// Returns the stored bytes for <paramref name="key"/> (the live array, not a copy —
+    /// treat it as read-only), or null if absent.  Lets undo steps keep a removed or
+    /// replaced image alive without duplicating it.
+    /// </summary>
+    public byte[]? GetImageBytes(string key)
+        => _entries.TryGetValue(key, out var bytes) ? bytes : null;
+
+    /// <summary>
+    /// Stores <paramref name="bytes"/> under exactly <paramref name="key"/>
+    /// (e.g. <c>scenes/lobby.jpg</c>), replacing any existing entry.  Unlike
+    /// <see cref="PutImage"/> this does not touch other extensions of the same scene.
+    /// </summary>
+    public void PutImageBytes(string key, byte[] bytes)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentNullException.ThrowIfNull(bytes);
+        _entries[key] = bytes;
+    }
 
     /// <summary>
     /// Returns the byte length of the stored image entry, or null if not found.
