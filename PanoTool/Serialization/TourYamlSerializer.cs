@@ -262,7 +262,8 @@ public static class TourYamlSerializer
             _       => new InfoMarker { Text = GetString(node, "text") ?? "" }
         };
 
-        marker.Marker = GetString(node, "marker");
+        marker.Marker   = GetString(node, "marker");
+        marker.Bookmark = GetBool(node, "bookmark");
 
         if (TryGetSequence(node, "coords", out var coordsSeq) && coordsSeq.Children.Count >= 2)
         {
@@ -283,6 +284,8 @@ public static class TourYamlSerializer
             node.Add("coords", FlowSeq(NumNode(m.Coords.Value.Yaw), NumNode(m.Coords.Value.Pitch)));
         if (!string.IsNullOrEmpty(m.Marker))
             node.Add("marker", m.Marker);
+        if (m.Bookmark)
+            node.Add("bookmark", "true");
         switch (m)
         {
             case LinkMarker  lm:

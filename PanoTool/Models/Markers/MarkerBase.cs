@@ -58,4 +58,12 @@ public abstract class MarkerBase : INotifyPropertyChanged
     [DisplayName("Icon")]
     [Category("Appearance"), Description("Icon shown for this marker; Default follows the marker type")]
     public string? Marker { get => _marker; set { _marker = value; OnPropertyChanged(); } }
+
+    // A bookmarked marker is listed under its scene in the exported tour's Scenes
+    // panel, so visitors can jump straight to it.
+    private bool _bookmark;
+    [Undoable("Change Bookmark", Coalesce = false)]
+    [DisplayName("Bookmark")]
+    [Category("Appearance"), Description("List this marker under its scene in the tour's Scenes panel, so visitors can jump straight to it")]
+    public bool Bookmark { get => _bookmark; set { _bookmark = value; OnPropertyChanged(); } }
 }

@@ -156,7 +156,7 @@
 
           <!-- ── Marker (leaf) ── -->
           <DataTemplate x:DataType="vm:MarkerItemNode">
-            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center"
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="6" VerticalAlignment="Center"
                   Background="Transparent" ToolTip.Tip="{Binding Detail}">
               <Grid.ContextMenu>
                 <ContextMenu>
@@ -171,6 +171,10 @@
               <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"
                          TextTrimming="CharacterEllipsis"
                          Classes.placeholder="{Binding IsPlaceholder}"/>
+              <!-- Listed in the tour's Scenes panel -->
+              <ic:SymbolIcon Grid.Column="2" Symbol="Bookmark" IconVariant="Filled" FontSize="12"
+                             Opacity="0.7" VerticalAlignment="Center" Margin="0,0,6,0"
+                             IsVisible="{Binding IsBookmark}"/>
             </Grid>
           </DataTemplate>
 

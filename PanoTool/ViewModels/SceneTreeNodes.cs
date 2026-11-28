@@ -208,6 +208,9 @@ public sealed class MarkerItemNode : SceneTreeNode
     /// The marker's icon override; null/empty lets the badge use the type's default.
     public string? IconName => Marker.Marker;
 
+    /// True when the marker is listed in the tour's Scenes panel.
+    public bool IsBookmark => Marker.Bookmark;
+
     public override string Label => Marker switch
     {
         InfoMarker  im => OrPlaceholder(Trunc(FirstLine(im.Text), 48), "(no text)"),
@@ -272,6 +275,7 @@ public sealed class MarkerItemNode : SceneTreeNode
         OnPropertyChanged(nameof(Label));
         OnPropertyChanged(nameof(IsPlaceholder));
         OnPropertyChanged(nameof(Detail));
+        OnPropertyChanged(nameof(IsBookmark));
     }
 
     private static string OrPlaceholder(string? value, string placeholder) =>
