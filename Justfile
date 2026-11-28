@@ -57,6 +57,13 @@ export file outdir *flags:
 icon:
     dotnet run --project tools/icongen -- art/fullIcon PanoTool/Assets/zenkei.ico
 
+# Rebuild Assets/IconSets from the latest Iconify bundles (needs npm and python).
+# Review the diff afterwards: a set may have renamed an icon the marker library uses
+# (the test suite checks every one of them).
+iconsets:
+    npm install --prefix tools/iconsets/.cache --ignore-scripts --no-audit --no-fund @iconify-json/fluent @iconify-json/mdi @iconify-json/tabler @iconify-json/iconoir
+    python tools/iconsets/build_icon_sets.py tools/iconsets/.cache/node_modules/@iconify-json PanoTool/Assets/IconSets
+
 # Show NuGet packages that have newer versions available.
 outdated:
     dotnet list {{ project }} package --outdated
