@@ -1,158 +1,116 @@
-// Generates Assets/zenkei.ico — a multi-resolution Windows icon for the Zenkei app.
-// Usage: dotnet run -- <output-path>
-// Produces a PNG-in-ICO with sizes 256, 48, 32, 16 px.
+// Packs the designed app artwork (art/fullIcon/fullIcon<N>.png) into a multi-resolution
+// Windows .ico used for both the executable icon and the main window icon.
+//
+// Usage: dotnet run --project tools/icongen -- [art-dir] [output.ico]
+//        (defaults: art/fullIcon  PanoTool/Assets/zenkei.ico — run from the repo root,
+//         or just use `just icon`)
+//
+// Hand-tuned PNGs exported from the artwork are embedded as-is when a file for that
+// size exists.  Sizes Windows asks for that the artwork does not ship (24, 48) are
+// downscaled from the largest available master so the shell never has to resample.
 
 using SkiaSharp;
 
-var outPath = args.Length > 0 ? args[0] : "zenkei.ico";
+var artDir  = args.Length > 0 ? args[0] : Path.Combine("art", "fullIcon");
+var outPath = args.Length > 1 ? args[1] : Path.Combine("PanoTool", "Assets", "zenkei.ico");
 
-var sizes = new[] { 256, 48, 32, 16 };
-var pngs = sizes.Select(sz => RenderIcon(sz)).ToArray();
+// Sizes the Windows shell requests at 100–200% DPI (16/24/32/48) plus large-icon views.
+int[] sizes = [16, 24, 32, 48, 64, 128, 256];
 
-WriteIco(outPath, pngs, sizes);
-Console.WriteLine($"Wrote {outPath}");
-
-// ── Icon rendering ────────────────────────────────────────────────────────────
-
-static byte[] RenderIcon(int size)
+if (!Directory.Exists(artDir))
 {
-    using var bmp = new SKBitmap(size, size, SKColorType.Bgra8888, SKAlphaType.Premul);
-    using var canvas = new SKCanvas(bmp);
-    canvas.Clear(SKColors.Transparent);
+    Console.Error.WriteLine($"Artwork directory not found: {Path.GetFullPath(artDir)}");
+    return 1;
+}
 
-    float s = size;
-    float cx = s / 2f;
-    float cy = s / 2f;
-    float r = s / 2f - 1f;
+// Discover the PNGs that exist: fullIcon16.png, fullIcon32.png, …
+var available = new SortedDictionary<int, string>();
+foreach (var file in Directory.EnumerateFiles(artDir, "fullIcon*.png"))
+{
+    var digits = Path.GetFileNameWithoutExtension(file)["fullIcon".Length..];
+    if (int.TryParse(digits, out var px) && px > 0)
+        available[px] = file;
+}
 
-    // Background: deep indigo circle
-    using var bgPaint = new SKPaint
-    {
-        IsAntialias = true,
-        Color = new SKColor(18, 14, 52),   // #120E34 — dark indigo
-    };
-    canvas.DrawCircle(cx, cy, r, bgPaint);
+if (available.Count == 0)
+{
+    Console.Error.WriteLine($"No fullIcon<N>.png files found in {Path.GetFullPath(artDir)}");
+    return 1;
+}
 
-    // Panoramic horizon band — thin amber stripe across the middle
-    float bandH = Math.Max(1f, s * 0.07f);
-    using var bandPaint = new SKPaint
+// Largest PNG is the master every missing size is derived from.
+var masterPath = available.Last().Value;
+using var master = SKBitmap.Decode(masterPath);
+if (master == null)
+{
+    Console.Error.WriteLine($"Could not decode master artwork: {masterPath}");
+    return 1;
+}
+
+var frames = new List<(int Size, byte[] Png)>();
+foreach (var size in sizes)
+{
+    if (available.TryGetValue(size, out var native))
     {
-        IsAntialias = true,
-        Color = new SKColor(230, 160, 50, 200),  // amber, semi-transparent
-        Style = SKPaintStyle.Fill,
-    };
-    using var bandPath = new SKPath();
-    var bandRect = new SKRect(0, cy - bandH / 2f, s, cy + bandH / 2f);
-    // Clip band to the circle
-    using (var clip = new SKPath())
-    {
-        clip.AddCircle(cx, cy, r);
-        canvas.Save();
-        canvas.ClipPath(clip, SKClipOperation.Intersect, antialias: true);
-        canvas.DrawRect(bandRect, bandPaint);
-        canvas.Restore();
+        frames.Add((size, File.ReadAllBytes(native)));
+        Console.WriteLine($"  {size,3}px  {Path.GetFileName(native)}");
     }
-
-    // 全 kanji — only legible at ≥ 32px
-    if (size >= 32)
+    else
     {
-        float fontSize = s * 0.52f;
-        // Try to find a font that can render CJK; fall back gracefully
-        using var typeface = FindCjkTypeface();
-        using var font = new SKFont(typeface, fontSize);
-        font.Subpixel = true;
-
-        // Measure to center
-        float textWidth = font.MeasureText("全");
-        float textX = cx - textWidth / 2f;
-        // Optical vertical center (slightly above mid because of descent)
-        float textY = cy + fontSize * 0.35f;
-
-        // Subtle drop shadow
-        using var shadowPaint = new SKPaint
-        {
-            IsAntialias = true,
-            Color = SKColors.Black.WithAlpha(160),
-        };
-        canvas.DrawText("全", textX + s * 0.015f, textY + s * 0.015f, font, shadowPaint);
-
-        // Main glyph — warm white
-        using var glyphPaint = new SKPaint
-        {
-            IsAntialias = true,
-            Color = new SKColor(240, 230, 200),
-        };
-        canvas.DrawText("全", textX, textY, font, glyphPaint);
+        frames.Add((size, Downscale(master, size)));
+        Console.WriteLine($"  {size,3}px  scaled from {Path.GetFileName(masterPath)}");
     }
+}
 
-    // Thin border ring
-    using var ringPaint = new SKPaint
-    {
-        IsAntialias = true,
-        Color = new SKColor(120, 100, 200, 180),
-        Style = SKPaintStyle.Stroke,
-        StrokeWidth = Math.Max(1f, s * 0.018f),
-    };
-    canvas.DrawCircle(cx, cy, r - ringPaint.StrokeWidth / 2f, ringPaint);
+var outDir = Path.GetDirectoryName(Path.GetFullPath(outPath));
+if (!string.IsNullOrEmpty(outDir)) Directory.CreateDirectory(outDir);
 
-    // Encode as PNG
-    using var img = SKImage.FromBitmap(bmp);
-    using var data = img.Encode(SKEncodedImageFormat.Png, 100);
+WriteIco(outPath, frames);
+Console.WriteLine($"Wrote {outPath} ({frames.Count} sizes)");
+return 0;
+
+// ── Scaling ───────────────────────────────────────────────────────────────────
+
+// Trilinear (mipmapped) sampling: plain bicubic aliases badly on a 512 → 24 reduction.
+static byte[] Downscale(SKBitmap source, int size)
+{
+    var info = new SKImageInfo(size, size, SKColorType.Rgba8888, SKAlphaType.Premul);
+    using var scaled = source.Resize(info, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear))
+        ?? throw new InvalidOperationException($"Could not scale artwork to {size}px.");
+    using var image = SKImage.FromBitmap(scaled);
+    using var data  = image.Encode(SKEncodedImageFormat.Png, 100);
     return data.ToArray();
 }
 
-// Prefer a CJK-capable font, fall back to default
-static SKTypeface FindCjkTypeface()
-{
-    // Common CJK fonts on Windows
-    string[] candidates = ["Yu Gothic UI", "MS Gothic", "Meiryo", "Segoe UI Historic", "Arial Unicode MS"];
-    foreach (var name in candidates)
-    {
-        var tf = SKTypeface.FromFamilyName(name);
-        if (tf != null && tf.FamilyName != SKTypeface.Default.FamilyName)
-            return tf;
-    }
-    return SKTypeface.Default;
-}
-
 // ── ICO writer ────────────────────────────────────────────────────────────────
-// Modern ICO format: PNG images embedded directly (Vista+ compatible)
+// Modern ICO layout: PNG images embedded directly (supported since Windows Vista).
 
-static void WriteIco(string path, byte[][] pngs, int[] sizes)
+static void WriteIco(string path, IReadOnlyList<(int Size, byte[] Png)> frames)
 {
     using var ms = new MemoryStream();
     using var bw = new BinaryWriter(ms);
 
-    int count = pngs.Length;
-    int headerSize = 6 + count * 16;
-
-    // Compute offsets
-    var offsets = new int[count];
-    offsets[0] = headerSize;
-    for (int i = 1; i < count; i++)
-        offsets[i] = offsets[i - 1] + pngs[i - 1].Length;
-
     // ICONDIR header
-    bw.Write((short)0);   // reserved
-    bw.Write((short)1);   // type: icon
-    bw.Write((short)count);
+    bw.Write((short)0);            // reserved
+    bw.Write((short)1);            // type: icon
+    bw.Write((short)frames.Count);
 
-    // ICONDIRENTRY per image
-    for (int i = 0; i < count; i++)
+    // ICONDIRENTRY per image; data follows the directory back-to-back.
+    var offset = 6 + frames.Count * 16;
+    foreach (var (size, png) in frames)
     {
-        // width/height: 0 means 256
-        bw.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
-        bw.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
-        bw.Write((byte)0);   // color count (0 = not a palette image)
-        bw.Write((byte)0);   // reserved
-        bw.Write((short)1);  // color planes
-        bw.Write((short)32); // bits per pixel
-        bw.Write((int)pngs[i].Length);
-        bw.Write((int)offsets[i]);
+        bw.Write((byte)(size >= 256 ? 0 : size)); // width  (0 means 256)
+        bw.Write((byte)(size >= 256 ? 0 : size)); // height (0 means 256)
+        bw.Write((byte)0);    // palette colour count (0 = truecolour)
+        bw.Write((byte)0);    // reserved
+        bw.Write((short)1);   // colour planes
+        bw.Write((short)32);  // bits per pixel
+        bw.Write(png.Length);
+        bw.Write(offset);
+        offset += png.Length;
     }
 
-    // PNG data
-    foreach (var png in pngs)
+    foreach (var (_, png) in frames)
         bw.Write(png);
 
     bw.Flush();

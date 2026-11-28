@@ -11,7 +11,7 @@
   d:DesignHeight="800"
   x:Class="Zenkei.Views.MainWindow"
   x:DataType="vm:MainWindowViewModel"
-  Icon="/Assets/avalonia-logo.ico"
+  Icon="/Assets/zenkei.ico"
   Title="{Binding WindowTitle}"
   Width="1200"
   Height="800"
