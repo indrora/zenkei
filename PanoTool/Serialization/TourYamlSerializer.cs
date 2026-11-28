@@ -203,7 +203,12 @@ public static class TourYamlSerializer
 
         MarkerBase marker = type switch
         {
-            "link"  => new LinkMarker  { Url = GetString(node, "url") ?? "" },
+            "link"  => new LinkMarker
+            {
+                Url   = GetString(node, "url") ?? "",
+                Text  = GetString(node, "text"),
+                Embed = GetBool(node, "embed"),
+            },
             "scene" => new SceneMarker
             {
                 TargetScene = GetString(node, "scene") ?? "",
@@ -235,7 +240,12 @@ public static class TourYamlSerializer
             node.Add("marker", m.Marker);
         switch (m)
         {
-            case LinkMarker  lm: node.Add("url",   lm.Url);          break;
+            case LinkMarker  lm:
+                node.Add("url", lm.Url);
+                if (!string.IsNullOrEmpty(lm.Text)) node.Add("text", lm.Text);
+                // Written only when set, so files without embedded links are unchanged.
+                if (lm.Embed) node.Add("embed", "true");
+                break;
             case InfoMarker  im: node.Add("text",  im.Text ?? "");   break;
             case SceneMarker sm:
                 node.Add("scene", sm.TargetScene);
@@ -277,6 +287,15 @@ public static class TourYamlSerializer
         value = 0;
         var s = GetString(node, key);
         return s != null && double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out value);
+    }
+
+    /// True only for an explicit YAML true ("true"/"yes"/"on", any case); absent = false.
+    private static bool GetBool(YamlMappingNode node, string key)
+    {
+        var s = GetString(node, key)?.Trim();
+        return s != null && (s.Equals("true", StringComparison.OrdinalIgnoreCase)
+                          || s.Equals("yes",  StringComparison.OrdinalIgnoreCase)
+                          || s.Equals("on",   StringComparison.OrdinalIgnoreCase));
     }
 
     private static double ParseDouble(string s) =>

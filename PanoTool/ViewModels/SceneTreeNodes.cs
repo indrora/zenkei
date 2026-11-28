@@ -212,7 +212,10 @@ public sealed class MarkerItemNode : SceneTreeNode
     {
         InfoMarker  im => OrPlaceholder(Trunc(FirstLine(im.Text), 48), "(no text)"),
         SceneMarker sm => OrPlaceholder(sm.TargetScene,                "(no target scene)"),
-        LinkMarker  lm => OrPlaceholder(HostOf(lm.Url),                "(no address)"),
+        // A label, when given, says more than the host name.
+        LinkMarker  lm => OrPlaceholder(
+            string.IsNullOrWhiteSpace(lm.Text) ? HostOf(lm.Url) : Trunc(FirstLine(lm.Text), 48),
+            "(no address)"),
         _              => "Marker"
     };
 
@@ -221,7 +224,7 @@ public sealed class MarkerItemNode : SceneTreeNode
     {
         InfoMarker  im => string.IsNullOrWhiteSpace(im.Text),
         SceneMarker sm => string.IsNullOrWhiteSpace(sm.TargetScene),
-        LinkMarker  lm => string.IsNullOrWhiteSpace(lm.Url),
+        LinkMarker  lm => string.IsNullOrWhiteSpace(lm.Url) && string.IsNullOrWhiteSpace(lm.Text),
         _              => false
     };
 
@@ -232,7 +235,9 @@ public sealed class MarkerItemNode : SceneTreeNode
         SceneMarker sm => string.IsNullOrWhiteSpace(sm.Text)
             ? $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}"
             : $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}\n{sm.Text}",
-        LinkMarker  lm => OrPlaceholder(lm.Url, "Web link"),
+        LinkMarker  lm => (string.IsNullOrWhiteSpace(lm.Text) ? "" : lm.Text + "\n")
+                          + OrPlaceholder(lm.Url, "Web link")
+                          + (lm.Embed ? "\nOpens in an embedded window" : ""),
         _              => "Marker"
     };
 
