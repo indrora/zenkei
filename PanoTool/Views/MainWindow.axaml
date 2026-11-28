@@ -362,8 +362,13 @@
                 <TextBlock Text="Memory" FontWeight="SemiBold" FontSize="12"
                            Margin="0,0,0,3"/>
                 <TextBlock Text="{Binding ProcessMemoryText}" FontSize="11"/>
+                <TextBlock Text="{Binding ManagedMemoryText}" FontSize="11"/>
                 <TextBlock Text="{Binding CacheMemoryText}"   FontSize="11"/>
                 <TextBlock Text="{Binding StoreMemoryText}"   FontSize="11"/>
+                <TextBlock Text="{Binding HistoryMemoryText}" FontSize="11"/>
+                <TextBlock Text="Removed or replaced images stay in memory while an undo step can still bring them back."
+                           FontSize="10" Opacity="0.6" TextWrapping="Wrap" MaxWidth="260"
+                           Margin="0,4,0,0"/>
               </StackPanel>
             </Flyout>
           </Button.Flyout>

@@ -18,6 +18,16 @@ public partial class SettingsViewModel : ObservableObject
     // NumericUpDown.Value is decimal? — keep as decimal here, convert to int on commit.
     [ObservableProperty] private decimal _bitmapCacheMaxHeight;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreCacheThresholdEnabled))]
+    private bool _preCacheOnOpen;
+
+    // Megapixels; 0 = pre-cache every image.
+    [ObservableProperty] private decimal _preCacheMinMegapixels;
+
+    /// <summary>True when the threshold spinner should be interactive.</summary>
+    public bool PreCacheThresholdEnabled => PreCacheOnOpen;
+
     // ── Scene info display ────────────────────────────────────────────────────
     [ObservableProperty] private ImageInfoStyle _imageInfoStyle;
 
@@ -43,6 +53,8 @@ public partial class SettingsViewModel : ObservableObject
         _themeVariant       = s.ThemeVariant;
         _lookAndFeel        = s.LookAndFeel;
         _bitmapCacheMaxHeight = s.BitmapCacheMaxHeight;
+        _preCacheOnOpen     = s.PreCacheOnOpen;
+        _preCacheMinMegapixels = (decimal)Math.Clamp(s.PreCacheMinMegapixels, 0, 1000);
         _imageInfoStyle     = s.ImageInfoStyle;
         _transcodeToJpeg    = s.TranscodeToJpeg;
         _jpegQuality        = s.JpegQuality;
@@ -55,6 +67,8 @@ public partial class SettingsViewModel : ObservableObject
         s.ThemeVariant        = ThemeVariant;
         s.LookAndFeel         = LookAndFeel;
         s.BitmapCacheMaxHeight = (int)BitmapCacheMaxHeight;
+        s.PreCacheOnOpen      = PreCacheOnOpen;
+        s.PreCacheMinMegapixels = (double)Math.Clamp(PreCacheMinMegapixels, 0, 1000);
         s.ImageInfoStyle      = ImageInfoStyle;
         s.TranscodeToJpeg     = TranscodeToJpeg;
         s.JpegQuality         = (int)Math.Clamp(JpegQuality, 1, 100);

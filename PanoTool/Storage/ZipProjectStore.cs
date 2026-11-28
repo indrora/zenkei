@@ -173,21 +173,36 @@ public sealed class ZipProjectStore : IDisposable
         FilePath = path;
     }
 
-    /// <summary>
-    /// Returns the number of image entries and the total raw byte count of all
-    /// entries currently held in memory (images + manifest).
-    /// </summary>
-    public (int ImageCount, long TotalBytes) GetStats()
+    /// <summary>What the archive currently holds in memory, by kind of entry.</summary>
+    /// <param name="OtherBytes">Everything that is not a scene image: manifest, attachments, icons.</param>
+    public readonly record struct StoreStats(
+        int ImageCount, long ImageBytes, int OtherCount, long OtherBytes)
     {
-        int images = 0;
-        long bytes = 0;
+        public long TotalBytes => ImageBytes + OtherBytes;
+    }
+
+    /// <summary>
+    /// Counts and raw sizes of the entries currently held in memory, split into
+    /// scene images and everything else.
+    /// </summary>
+    public StoreStats GetStats()
+    {
+        int images = 0, others = 0;
+        long imageBytes = 0, otherBytes = 0;
         foreach (var (key, data) in _entries)
         {
             if (key.StartsWith("scenes/", StringComparison.OrdinalIgnoreCase))
+            {
                 images++;
-            bytes += data.Length;
+                imageBytes += data.Length;
+            }
+            else
+            {
+                others++;
+                otherBytes += data.Length;
+            }
         }
-        return (images, bytes);
+        return new StoreStats(images, imageBytes, others, otherBytes);
     }
 
     // ── Lifetime ──────────────────────────────────────────────────────────────

@@ -38,6 +38,11 @@ public class AppSettings
     public int  BitmapCacheMaxHeight         { get; set; } = 2048;
     /// <summary>Decode and cache all scene images in the background after opening a project.</summary>
     public bool PreCacheOnOpen               { get; set; } = true;
+    /// <summary>
+    /// Only pre-cache images with at least this many megapixels; 0 pre-caches all.
+    /// Small images decode fast enough on first view that warming them is wasted work.
+    /// </summary>
+    public double PreCacheMinMegapixels      { get; set; } = 0;
 
     // ── Image info display ────────────────────────────────────────────────────
     /// <summary>Which metadata fields to show in the Properties image info row.</summary>

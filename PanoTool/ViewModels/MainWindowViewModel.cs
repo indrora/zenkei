@@ -64,6 +64,8 @@ public partial class MainWindowViewModel : ViewModelBase
     [ObservableProperty] private string _processMemoryText = "";
     [ObservableProperty] private string _cacheMemoryText   = "";
     [ObservableProperty] private string _storeMemoryText   = "";
+    [ObservableProperty] private string _managedMemoryText = "";
+    [ObservableProperty] private string _historyMemoryText = "";
 
     // ── Progress reporting ────────────────────────────────────────────────────
 
@@ -176,31 +178,47 @@ public partial class MainWindowViewModel : ViewModelBase
         UpdateMemoryUsage();
     }
 
-    private void UpdateMemoryUsage()
+    /// <summary>
+    /// Refreshes the memory read-outs.  The status bar shows the total and the two parts
+    /// the user controls (decoded bitmaps, project data); the flyout adds the rest.
+    /// </summary>
+    internal void UpdateMemoryUsage()
     {
-        var rss   = System.Diagnostics.Process.GetCurrentProcess().WorkingSet64;
-        var rssMb = rss / (1024 * 1024);
-        MemoryUsageText = $"{rssMb} MB";
+        const double Mb = 1024.0 * 1024.0;
 
-        ProcessMemoryText = $"Process working set: {rssMb} MB";
+        long rss;
+        using (var process = System.Diagnostics.Process.GetCurrentProcess())
+            rss = process.WorkingSet64;
 
         var (live, dead, cacheBytes) = BitmapCache.GetStats();
-        var cacheMb = cacheBytes / (1024.0 * 1024.0);
-        CacheMemoryText = dead == 0
-            ? $"Decoded bitmaps: {live} · {cacheMb:F1} MB"
-            : $"Decoded bitmaps: {live} live · {dead} evicted · {cacheMb:F1} MB";
+        var stats = Document.Store?.GetStats();
 
-        var store = Document.Store;
-        if (store != null)
+        // Status bar: total, then what it is mostly made of.
+        MemoryUsageText = stats is { } s
+            ? $"{rss / Mb:F0} MB  ·  bitmaps {cacheBytes / Mb:F0} MB  ·  project {s.TotalBytes / Mb:F0} MB"
+            : $"{rss / Mb:F0} MB  ·  bitmaps {cacheBytes / Mb:F0} MB";
+
+        ProcessMemoryText = $"Process working set: {rss / Mb:F0} MB";
+        ManagedMemoryText = $".NET managed heap: {GC.GetTotalMemory(forceFullCollection: false) / Mb:F0} MB";
+
+        CacheMemoryText = dead == 0
+            ? $"Decoded bitmaps: {live} · {cacheBytes / Mb:F1} MB"
+            : $"Decoded bitmaps: {live} live · {dead} evicted · {cacheBytes / Mb:F1} MB";
+
+        if (stats is { } st)
         {
-            var (images, storeBytes) = store.GetStats();
-            var storeMb = storeBytes / (1024.0 * 1024.0);
-            StoreMemoryText = $"Project archive: {images} image{(images == 1 ? "" : "s")} · {storeMb:F1} MB";
+            StoreMemoryText =
+                $"Project images: {st.ImageCount} · {st.ImageBytes / Mb:F1} MB" + Environment.NewLine +
+                $"Other project data: {st.OtherCount} file{(st.OtherCount == 1 ? "" : "s")} · {st.OtherBytes / Mb:F1} MB";
         }
         else
         {
             StoreMemoryText = "Project archive: —";
         }
+
+        // Undo steps keep removed or replaced images alive until the history is cleared.
+        HistoryMemoryText = $"Undo history: {UndoStack.UndoCount} step{(UndoStack.UndoCount == 1 ? "" : "s")}"
+                            + (UndoStack.RedoCount > 0 ? $" · {UndoStack.RedoCount} to redo" : "");
     }
 
     // ── Commands on the current scene's editor (menus, toolbar, shortcuts) ────
@@ -722,6 +740,35 @@ public partial class MainWindowViewModel : ViewModelBase
     /// canvas render per scene is instant.  Runs at DispatcherPriority.Background
     /// to stay out of the way of normal UI interaction.
     /// </summary>
+    /// <summary>
+    /// Scenes whose image has at least <paramref name="minMegapixels"/> megapixels
+    /// (all scenes with an image when the threshold is 0 or less).  Dimensions come
+    /// from the image header, so this does not decode anything.  An image whose size
+    /// cannot be read is included: better to warm one too many than to stall on it later.
+    /// </summary>
+    internal static List<Scene> ScenesWorthPreCaching(TourDocument doc, double minMegapixels)
+    {
+        var withImage = doc.Scenes.Values.Where(s => !string.IsNullOrEmpty(s.Image)).ToList();
+        var store = doc.Store;
+        if (minMegapixels <= 0 || store == null) return withImage;
+
+        return withImage.Where(scene =>
+        {
+            try
+            {
+                using var stream = store.GetImageStream(scene.Image);
+                if (stream == null) return false; // no data: nothing to pre-cache
+                var size = ImageInfo.ReadDimensions(stream);
+                if (size == null) return true;
+                return size.Value.width * (double)size.Value.height / 1_000_000.0 >= minMegapixels;
+            }
+            catch
+            {
+                return true;
+            }
+        }).ToList();
+    }
+
     private async Task PreCacheAsync(TourDocument doc)
     {
         var cts = new CancellationTokenSource();
@@ -733,10 +780,13 @@ public partial class MainWindowViewModel : ViewModelBase
         var store = doc.Store;
         if (store == null) return;
 
-        var scenes = doc.Scenes.Values
-            .Where(s => !string.IsNullOrEmpty(s.Image))
-            .ToList();
-        if (scenes.Count == 0) return;
+        var scenes = ScenesWorthPreCaching(doc, SettingsService.Current.PreCacheMinMegapixels);
+        if (scenes.Count == 0)
+        {
+            // Nothing big enough to warm up; thumbnails still need loading.
+            SceneList.RefreshThumbnails();
+            return;
+        }
 
         IsPreCaching = true;
         BeginProgress($"Pre-caching 0/{scenes.Count} scenes…");
