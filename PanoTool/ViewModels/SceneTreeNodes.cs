@@ -41,6 +41,16 @@ public sealed class SceneItemNode : SceneTreeNode
 
     public bool HasTitle => Title.Length > 0;
 
+    /// Full row text for the tooltip: the row itself trims a long title.
+    public string ToolTip
+    {
+        get
+        {
+            var text = HasTitle ? $"{Scene.Id} — {Title}" : Scene.Id;
+            return IsDefaultScene ? text + "\nThe tour opens on this scene." : text;
+        }
+    }
+
     /// Scene thumbnail decoded from BitmapCache; null until RefreshThumbnails() is called.
     private Bitmap? _thumbnail;
     public Bitmap? Thumbnail
@@ -109,6 +119,7 @@ public sealed class SceneItemNode : SceneTreeNode
         OnPropertyChanged(nameof(Title));
         OnPropertyChanged(nameof(HasTitle));
         OnPropertyChanged(nameof(IsDefaultScene));
+        OnPropertyChanged(nameof(ToolTip));
         SetAsFirstCommand.NotifyCanExecuteChanged();
     }
 
@@ -116,6 +127,7 @@ public sealed class SceneItemNode : SceneTreeNode
     {
         if (e.PropertyName != nameof(TourDefaults.FirstScene)) return;
         OnPropertyChanged(nameof(IsDefaultScene));
+        OnPropertyChanged(nameof(ToolTip));
         SetAsFirstCommand.NotifyCanExecuteChanged();
     }
 

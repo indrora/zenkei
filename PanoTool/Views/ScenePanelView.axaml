@@ -91,10 +91,13 @@
         </Button>
       </StackPanel>
 
-      <!-- Scenes, each expandable to its markers. -->
+      <!-- Scenes, each expandable to its markers.  No horizontal scrolling: rows are
+           laid out in the panel's width and trim long titles with an ellipsis (the
+           full text is in the row's tooltip). -->
       <TreeView ItemsSource="{Binding TreeNodes}"
                 SelectedItem="{Binding SelectedTreeNode, Mode=TwoWay}"
-                IsVisible="{Binding HasScenes}">
+                IsVisible="{Binding HasScenes}"
+                ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <TreeView.ContextMenu>
           <ContextMenu>
             <MenuItem Header="Add Scenes…" Command="{Binding AddImageCommand}"
@@ -106,9 +109,10 @@
 
           <!-- ── Scene ── -->
           <TreeDataTemplate x:DataType="vm:SceneItemNode" ItemsSource="{Binding Children}">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                        Background="Transparent">
-              <StackPanel.ContextMenu>
+            <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="6"
+                  VerticalAlignment="Center" Background="Transparent"
+                  ToolTip.Tip="{Binding ToolTip}">
+              <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="Rename ID…"         Command="{Binding RenameCommand}"
                             Icon="{icx:SymbolIcon Symbol=Rename}"/>
@@ -125,47 +129,49 @@
                   <MenuItem Header="Remove Scene"       Command="{Binding RemoveCommand}"
                             Icon="{icx:SymbolIcon Symbol=Delete}"/>
                 </ContextMenu>
-              </StackPanel.ContextMenu>
+              </Grid.ContextMenu>
 
               <!-- Thumbnail strip; a dark placeholder while the image decodes -->
-              <Border Width="36" Height="18" ClipToBounds="True"
+              <Border Grid.Column="0" Width="36" Height="18" ClipToBounds="True"
                       CornerRadius="2" Background="#1A2A3A" VerticalAlignment="Center">
                 <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
               </Border>
 
               <!-- ID: what links and tabs refer to -->
-              <TextBlock Text="{Binding Label}"
+              <TextBlock Grid.Column="1" Text="{Binding Label}"
                          FontFamily="Cascadia Code,Consolas,Courier New,monospace"
                          FontSize="12" VerticalAlignment="Center"/>
 
-              <!-- Title, only when it says more than the ID -->
-              <TextBlock Text="{Binding Title}" IsVisible="{Binding HasTitle}"
-                         FontSize="11" Opacity="0.6" VerticalAlignment="Center"/>
+              <!-- Title, only when it says more than the ID; gives way first when narrow -->
+              <TextBlock Grid.Column="2" Text="{Binding Title}" IsVisible="{Binding HasTitle}"
+                         FontSize="11" Opacity="0.6" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis"/>
 
               <!-- First-scene marker -->
-              <ic:SymbolIcon Symbol="Home" IconVariant="Filled" FontSize="13"
-                             Foreground="#E0A800" VerticalAlignment="Center"
-                             IsVisible="{Binding IsDefaultScene}"
-                             ToolTip.Tip="The tour opens on this scene"/>
-            </StackPanel>
+              <ic:SymbolIcon Grid.Column="3" Symbol="Home" IconVariant="Filled" FontSize="13"
+                             Foreground="#E0A800" VerticalAlignment="Center" Margin="0,0,6,0"
+                             IsVisible="{Binding IsDefaultScene}"/>
+            </Grid>
           </TreeDataTemplate>
 
           <!-- ── Marker (leaf) ── -->
           <DataTemplate x:DataType="vm:MarkerItemNode">
-            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                        Background="Transparent" ToolTip.Tip="{Binding Detail}">
-              <StackPanel.ContextMenu>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center"
+                  Background="Transparent" ToolTip.Tip="{Binding Detail}">
+              <Grid.ContextMenu>
                 <ContextMenu>
                   <MenuItem Header="Delete Marker" Command="{Binding DeleteCommand}"
                             Icon="{icx:SymbolIcon Symbol=Delete}"/>
                 </ContextMenu>
-              </StackPanel.ContextMenu>
-              <controls:MarkerIconView MarkerType="{Binding MarkerType}"
+              </Grid.ContextMenu>
+              <controls:MarkerIconView Grid.Column="0"
+                                       MarkerType="{Binding MarkerType}"
                                        IconName="{Binding IconName}"
                                        Width="16" Height="16" VerticalAlignment="Center"/>
-              <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"
+              <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"
+                         TextTrimming="CharacterEllipsis"
                          Classes.placeholder="{Binding IsPlaceholder}"/>
-            </StackPanel>
+            </Grid>
           </DataTemplate>
 
         </TreeView.DataTemplates>
