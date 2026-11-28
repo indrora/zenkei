@@ -11,14 +11,28 @@ namespace Zenkei.PropertyGrid;
 
 /// <summary>
 /// Renders a string property decorated with <see cref="MarkerIconAttribute"/> as a
-/// drop-down of the built-in marker icons, each shown as the badge it will produce.
-/// The first entry, "Default", stores null so the marker follows its type's icon.
+/// drop-down of marker icons, each shown as the badge it will produce, plus an
+/// "Import…" button for bringing an image of the user's own into the project.
+///
+/// The list is: "Default" (stores null, so the marker follows its type's icon), the
+/// project's custom icons, then the built-in library.
 /// Registered by <see cref="ZenkeiPropertyGrid"/>.
 /// </summary>
 public class MarkerIconCellFactory : AbstractCellEditFactory
 {
     /// <summary>One row of the picker.  <see cref="Name"/> is the value stored on the marker.</summary>
     private sealed record Choice(string? Name, string Label, string MarkerType);
+
+    private readonly Func<IEnumerable<string>?> _customIconNames;
+    private readonly Func<MarkerBase, Task?>    _importIcon;
+
+    /// <param name="customIconNames">Names of the custom icons in the open project.</param>
+    /// <param name="importIcon">Lets the user pick an image, adds it to the project and assigns it to the marker.</param>
+    public MarkerIconCellFactory(Func<IEnumerable<string>?> customIconNames, Func<MarkerBase, Task?> importIcon)
+    {
+        _customIconNames = customIconNames ?? throw new ArgumentNullException(nameof(customIconNames));
+        _importIcon      = importIcon      ?? throw new ArgumentNullException(nameof(importIcon));
+    }
 
     public override int ImportPriority => 1500;
 
@@ -66,29 +80,51 @@ public class MarkerIconCellFactory : AbstractCellEditFactory
             SetAndRaise(context, combo, choice.Name, current);
         };
 
-        return combo;
+        var import = new Button
+        {
+            Content           = "Import…",
+            Padding           = new Avalonia.Thickness(8, 2),
+            Margin            = new Avalonia.Thickness(6, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        ToolTip.SetTip(import, "Use an image of your own as this marker's icon");
+        import.Click += (_, _) =>
+        {
+            if (context.Target is MarkerBase marker)
+                _ = _importIcon(marker);
+        };
+
+        var panel = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(import, Avalonia.Controls.Dock.Right);
+        panel.Children.Add(import);
+        panel.Children.Add(combo);
+        return panel;
     }
 
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.CellEdit is not ComboBox combo) return false;
+        if (context.CellEdit is not DockPanel panel) return false;
         if (!Handles(context)) return false;
+        if (panel.Children.OfType<ComboBox>().FirstOrDefault() is not { } combo) return false;
 
         ValidateProperty(combo, context.Property, context.Target);
 
         var markerType = (context.Target as MarkerBase)?.Type ?? "info";
         var current    = context.Property.GetValue(context.Target) as string;
 
-        var choices = new List<Choice>(MarkerIconLibrary.All.Count + 2)
+        var custom = (_customIconNames() ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+
+        var choices = new List<Choice>(MarkerIconLibrary.All.Count + custom.Count + 2)
         {
             new(null, $"Default ({MarkerIconLibrary.DefaultFor(markerType).DisplayName})", markerType),
         };
+        choices.AddRange(custom.Select(name => new Choice(name, $"{name} (custom)", markerType)));
         choices.AddRange(MarkerIconLibrary.All.Select(i => new Choice(i.Name, i.DisplayName, markerType)));
 
-        // A name the library does not know (custom icon from a legacy project, or a
-        // typo in hand-edited YAML): list it so opening the grid never discards it.
-        if (!string.IsNullOrWhiteSpace(current) && !MarkerIconLibrary.TryGet(current, out _))
-            choices.Add(new Choice(current, $"{current} (custom)", markerType));
+        // A name nothing knows (a typo in hand-edited YAML, or an icon that was removed):
+        // list it so opening the grid never silently discards it.
+        if (!string.IsNullOrWhiteSpace(current) && !choices.Any(c => SameName(c.Name, current)))
+            choices.Add(new Choice(current, $"{current} (missing)", markerType));
 
         combo.ItemsSource  = choices;
         combo.SelectedItem = choices.FirstOrDefault(c => SameName(c.Name, current)) ?? choices[0];

@@ -72,6 +72,9 @@ public static class TourYamlSerializer
         defaults.Add("hfov", NumNode(doc.Default.HFov));
         if (!string.IsNullOrEmpty(doc.Default.FirstScene))
             defaults.Add("firstScene", doc.Default.FirstScene);
+        // Only written for a non-default theme, so existing files are unchanged.
+        if (doc.Default.MarkerTheme != Zenkei.Icons.MarkerIconTheme.Fluent)
+            defaults.Add("markerTheme", doc.Default.MarkerTheme.ToString().ToLowerInvariant());
         root.Add("default", defaults);
 
         var scenesMap = new YamlMappingNode();
@@ -153,6 +156,7 @@ public static class TourYamlSerializer
             var firstScene = GetString(defNode, "firstScene");
             if (!string.IsNullOrEmpty(firstScene))
                 doc.Default.FirstScene = firstScene;
+            doc.Default.MarkerTheme = Zenkei.Icons.MarkerIconLibrary.ParseTheme(GetString(defNode, "markerTheme"));
         }
 
         if (TryGetMapping(root, "markers", out var iconsNode))

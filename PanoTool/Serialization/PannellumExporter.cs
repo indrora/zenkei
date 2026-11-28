@@ -188,12 +188,18 @@ public static class PannellumExporter
         var customIconFiles = new Dictionary<string, string>(); // iconName → icons/ file
         foreach (var (name, path) in doc.Icons)
         {
-            var srcIcon = Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path);
-            if (!File.Exists(srcIcon)) { log?.Invoke($"Warning: icon not found '{name}': {srcIcon}"); continue; }
+            // Imported icons live in the archive; legacy projects point at a file.
+            var iconBytes = doc.Store?.GetImageBytes(path);
+            if (iconBytes == null)
+            {
+                var srcIcon = Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path);
+                if (!File.Exists(srcIcon)) { log?.Invoke($"Warning: icon not found '{name}': {srcIcon}"); continue; }
+                iconBytes = File.ReadAllBytes(srcIcon);
+            }
             // Name the copy after the icon, not the source file, so the CSS below can
             // find it whatever the original was called.
-            var destName = CssSafe(name) + Path.GetExtension(srcIcon).ToLowerInvariant();
-            File.Copy(srcIcon, Path.Combine(outputDir, "icons", destName), overwrite: true);
+            var destName = CssSafe(name) + Path.GetExtension(path).ToLowerInvariant();
+            File.WriteAllBytes(Path.Combine(outputDir, "icons", destName), iconBytes);
             customIconFiles[name] = destName;
             log?.Invoke($"Copied icon: {destName}");
         }

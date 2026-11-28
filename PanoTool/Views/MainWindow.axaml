@@ -16,7 +16,7 @@
   Title="{Binding WindowTitle}"
   Width="1200"
   Height="800"
-  MinWidth="800"
+  MinWidth="900"
   MinHeight="500">
 
   <Window.Styles>

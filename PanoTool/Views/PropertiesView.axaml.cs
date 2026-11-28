@@ -23,6 +23,8 @@ public partial class PropertiesView : UserControl
             grid.SceneNamesFactory   = () => vm.DocumentSceneNames;
             grid.AttachmentDescriber = vm.DescribeAttachment;
             grid.AttachmentPicker    = vm.PickAttachmentAsync;
+            grid.CustomIconNames     = () => vm.CustomIconNames;
+            grid.IconImporter        = vm.ImportMarkerIconAsync;
         }
     }
 }

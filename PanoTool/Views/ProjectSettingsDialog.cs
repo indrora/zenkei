@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Zenkei.Icons;
 using Zenkei.Models;
 
 namespace Zenkei.Views;
@@ -18,12 +19,14 @@ public sealed class ProjectSettingsDialog : Window
     private readonly string         _origTitle, _origAuthor;
     private readonly double         _origHFov;
     private readonly string?        _origFirstScene;
+    private readonly MarkerIconTheme _origTheme;
     private bool                    _applied;
 
     private readonly TextBox        _title;
     private readonly TextBox        _author;
     private readonly NumericUpDown  _hfov;
     private readonly ComboBox       _firstScene;
+    private readonly ComboBox       _theme;
 
     public ProjectSettingsDialog(TourDocument doc, IEnumerable<string> sceneIds)
     {
@@ -32,6 +35,7 @@ public sealed class ProjectSettingsDialog : Window
         _origAuthor     = doc.Information.Author ?? "";
         _origHFov       = doc.Default.HFov;
         _origFirstScene = doc.Default.FirstScene;
+        _origTheme      = doc.Default.MarkerTheme;
 
         Title                 = "Project Settings";
         Width                 = 380;
@@ -61,6 +65,14 @@ public sealed class ProjectSettingsDialog : Window
             Margin              = new Thickness(12, 0, 12, 10)
         };
 
+        _theme = new ComboBox
+        {
+            ItemsSource         = Enum.GetValues<MarkerIconTheme>(),
+            SelectedItem        = _origTheme,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Margin              = new Thickness(12, 0, 12, 10)
+        };
+
         var ok = new Button
         {
             Content   = "OK",
@@ -75,6 +87,8 @@ public sealed class ProjectSettingsDialog : Window
             doc.Default.HFov       = (double)(_hfov.Value ?? 120);
             var sel = _firstScene.SelectedItem as string;
             doc.Default.FirstScene = string.IsNullOrEmpty(sel) ? null : sel;
+            if (_theme.SelectedItem is MarkerIconTheme theme)
+                doc.Default.MarkerTheme = theme;
             _applied = true;
             Close();
         };
@@ -95,6 +109,8 @@ public sealed class ProjectSettingsDialog : Window
                 _hfov,
                 new TextBlock { Text = "Default / first scene",     Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
                 _firstScene,
+                new TextBlock { Text = "Marker icon style",          Margin = new Thickness(12, 0, 12, 3), FontSize = 11, Opacity = 0.7 },
+                _theme,
                 new StackPanel
                 {
                     Orientation         = Orientation.Horizontal,
@@ -120,6 +136,7 @@ public sealed class ProjectSettingsDialog : Window
             _doc.Information.Author = _origAuthor;
             _doc.Default.HFov       = _origHFov;
             _doc.Default.FirstScene = _origFirstScene;
+            _doc.Default.MarkerTheme = _origTheme;
         }
         return _applied;
     }

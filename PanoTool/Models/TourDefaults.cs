@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Zenkei.Editing;
+using Zenkei.Icons;
 
 namespace Zenkei.Models;
 
@@ -16,6 +17,15 @@ public class TourDefaults : INotifyPropertyChanged
     {
         get => _hFov;
         set { _hFov = value; Notify(); }
+    }
+
+    private MarkerIconTheme _markerTheme = MarkerIconTheme.Fluent;
+    /// <summary>Icon set the built-in marker icons are drawn with, in the editor and the exported tour.</summary>
+    [Undoable("Change Marker Theme", Coalesce = false)]
+    public MarkerIconTheme MarkerTheme
+    {
+        get => _markerTheme;
+        set { _markerTheme = value; Notify(); }
     }
 
     private string? _firstScene;

@@ -54,6 +54,7 @@
     <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.1.5" />
     <PackageReference Include="Dock.Model.Mvvm" Version="12.1.5" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
+    <PackageReference Include="Material.Icons" Version="3.0.2" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>

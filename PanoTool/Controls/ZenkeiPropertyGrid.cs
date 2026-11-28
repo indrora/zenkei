@@ -23,6 +23,12 @@ public class ZenkeiPropertyGrid : PGControl
     /// <summary>Describes an attachment marker's file ("name · size"); set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.AttachmentMarker, string?>? AttachmentDescriber { get; set; }
 
+    /// <summary>Names of the project's custom marker icons; set by PropertiesView.</summary>
+    public Func<IEnumerable<string>?>? CustomIconNames { get; set; }
+
+    /// <summary>Imports an image as a custom icon and assigns it to the marker; set by PropertiesView.</summary>
+    public Func<Zenkei.Models.Markers.MarkerBase, Task>? IconImporter { get; set; }
+
     /// <summary>Lets the user choose a file for an attachment marker; set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.AttachmentMarker, Task>? AttachmentPicker { get; set; }
 
@@ -45,7 +51,9 @@ public class ZenkeiPropertyGrid : PGControl
             m => AttachmentDescriber?.Invoke(m),
             m => AttachmentPicker?.Invoke(m)));
         // MarkerIconCellFactory renders MarkerBase.Marker as a drop-down of icon badges.
-        Factories.AddFactory(new MarkerIconCellFactory());
+        Factories.AddFactory(new MarkerIconCellFactory(
+            () => CustomIconNames?.Invoke(),
+            m => IconImporter?.Invoke(m)));
 
 
         this.DefaultOptionsButton.Content = new FluentIcons.Avalonia.SymbolIcon{ Symbol = FluentIcons.Common.Symbol.Filter };

@@ -139,6 +139,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // without choosing a save location first.
         Document = new TourDocument { Store = ZipProjectStore.CreateEmpty() };
         _tracker.Attach(Document);
+        AttachMarkerAppearance(Document);
 
         DockFactory = new DockFactory(SceneList, Properties, new OutputViewModel());
         Layout = DockFactory.CreateLayout();
@@ -692,9 +693,12 @@ public partial class MainWindowViewModel : ViewModelBase
                     .Select(m => m.File)
                     .Where(f => !string.IsNullOrEmpty(f))
                     .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                // Same for custom icons whose import was undone.
+                var icons = Document.Icons.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
                 Document.Store.SaveToFile(path, key =>
-                    !key.StartsWith(ZipProjectStore.AttachmentPrefix, StringComparison.OrdinalIgnoreCase)
-                    || attached.Contains(key));
+                    key.StartsWith(ZipProjectStore.AttachmentPrefix, StringComparison.OrdinalIgnoreCase) ? attached.Contains(key)
+                    : key.StartsWith(CustomIconPrefix, StringComparison.OrdinalIgnoreCase)               ? icons.Contains(key)
+                    : true);
             }
             else
             {
@@ -887,6 +891,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // History never spans documents; nor does the export folder.
         _lastExportDirectory = null;
         _tracker.Attach(doc);
+        AttachMarkerAppearance(doc);
         UndoStack.Clear();
         _dirtyOutsideUndo = dirty;
         RefreshDirty();
@@ -895,6 +900,133 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (!ReferenceEquals(old, doc))
             old.Store?.Dispose();
+    }
+
+    // ── Marker appearance: icon theme and custom icons ────────────────────────
+    // Badges are drawn in many places (canvas, tree, picker, toolbar).  They all go
+    // through MarkerIconRenderer, which this section keeps in step with the document.
+
+    private const string CustomIconPrefix = "icons/";
+
+    // Decoded custom icons by archive key.  A null entry remembers a file that would
+    // not decode, so it is not retried on every repaint.
+    private readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> _customIconCache =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    // Defaults object whose MarkerTheme the renderer currently follows.
+    private TourDefaults? _themeSource;
+
+    private void AttachMarkerAppearance(TourDocument doc)
+    {
+        if (_themeSource != null) _themeSource.PropertyChanged -= OnThemeSourceChanged;
+        _themeSource = doc.Default;
+        _themeSource.PropertyChanged += OnThemeSourceChanged;
+
+        _customIconCache.Clear();
+        MarkerIconRenderer.CustomIconProvider = GetCustomIcon;
+        MarkerIconRenderer.Theme = doc.Default.MarkerTheme;
+        // The theme setter only notifies on change; the custom icons changed regardless.
+        MarkerIconRenderer.NotifyAppearanceChanged();
+    }
+
+    private void OnThemeSourceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TourDefaults.MarkerTheme) && ReferenceEquals(sender, Document.Default))
+            MarkerIconRenderer.Theme = Document.Default.MarkerTheme;
+    }
+
+    /// <summary>The image of the project's custom icon called <paramref name="name"/>, or null.</summary>
+    private Avalonia.Media.IImage? GetCustomIcon(string name)
+    {
+        if (!Document.Icons.TryGetValue(name, out var key) || string.IsNullOrEmpty(key)) return null;
+        if (_customIconCache.TryGetValue(key, out var cached)) return cached;
+
+        Avalonia.Media.Imaging.Bitmap? bitmap = null;
+        try
+        {
+            if (Document.Store?.GetImageBytes(key) is { } bytes)
+            {
+                using var stream = new MemoryStream(bytes);
+                bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+            }
+        }
+        catch
+        {
+            bitmap = null; // unreadable: the marker falls back to a built-in icon
+        }
+        _customIconCache[key] = bitmap;
+        return bitmap;
+    }
+
+    /// <summary>
+    /// Lets the user pick an image, stores it in the project as a custom marker icon
+    /// and assigns it to <paramref name="marker"/>.  One undo step.
+    /// </summary>
+    internal async Task ImportMarkerIconAsync(MarkerBase marker)
+    {
+        var store = Document.Store;
+        if (marker == null || store == null) return;
+
+        var path = (await PickFilesAsync("Choose an icon image",
+            ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"])).FirstOrDefault();
+        if (string.IsNullOrEmpty(path)) return;
+
+        byte[] bytes;
+        try
+        {
+            bytes = await File.ReadAllBytesAsync(path);
+            // Decode once up front: better an error now than a blank badge later.
+            using var stream = new MemoryStream(bytes);
+            using var probe  = new Avalonia.Media.Imaging.Bitmap(stream);
+        }
+        catch (Exception ex)
+        {
+            await ShowError("Could not import icon",
+                $"{Path.GetFileName(path)} is not an image this program can read.{Environment.NewLine}{ex.Message}");
+            return;
+        }
+
+        var doc  = Document;
+        var name = UniqueIconName(Path.GetFileNameWithoutExtension(path), doc.Icons.Keys);
+        var key  = $"{CustomIconPrefix}{name}{Path.GetExtension(path).ToLowerInvariant()}";
+
+        using (UndoStack.BeginGroup("Import Marker Icon"))
+        {
+            UndoStack.Execute(new DelegateAction("Import Marker Icon",
+                redo: () =>
+                {
+                    store.PutImageBytes(key, bytes);
+                    doc.Icons[name] = key;
+                    _customIconCache.Remove(key);
+                    MarkerIconRenderer.NotifyAppearanceChanged();
+                },
+                undo: () =>
+                {
+                    // The bytes stay in memory so redo can use them; save leaves them out.
+                    doc.Icons.Remove(name);
+                    MarkerIconRenderer.NotifyAppearanceChanged();
+                }));
+            marker.Marker = name;
+        }
+    }
+
+    /// <summary>
+    /// A lower-case, hyphenated icon name based on <paramref name="baseName"/> that is
+    /// neither a built-in icon nor already used by a custom one.
+    /// </summary>
+    internal static string UniqueIconName(string? baseName, IEnumerable<string> existing)
+    {
+        var chars = (baseName ?? "").Trim().ToLowerInvariant()
+            .Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
+        var name = string.Join('-', new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        if (name.Length == 0) name = "icon";
+
+        var taken = new HashSet<string>(existing ?? [], StringComparer.OrdinalIgnoreCase);
+        bool Free(string candidate) => !taken.Contains(candidate) && !MarkerIconLibrary.TryGet(candidate, out _);
+
+        if (Free(name)) return name;
+        for (var i = 2; ; i++)
+            if (Free($"{name}-{i}")) return $"{name}-{i}";
     }
 
     // ── Modified state ────────────────────────────────────────────────────────

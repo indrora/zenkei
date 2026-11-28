@@ -145,6 +145,7 @@ public class PanoramaCanvas : Control
         _attached = true;
         HookScene(Scene);
         HookVm(DataContext as PanoramaEditorViewModel);
+        MarkerIconRenderer.AppearanceChanged += InvalidateVisual; // icon theme / custom icons
         LoadSceneImage();
     }
 
@@ -154,6 +155,7 @@ public class PanoramaCanvas : Control
         _attached = false;
         HookScene(null);
         HookVm(null);
+        MarkerIconRenderer.AppearanceChanged -= InvalidateVisual;
     }
 
     // ── Model subscriptions ───────────────────────────────────────────────────
@@ -389,7 +391,7 @@ public class PanoramaCanvas : Control
         // Same badge the tree, the icon picker and the exported tour show: colour by
         // marker type, glyph from the marker's icon (or the type's default).
         MarkerIconRenderer.Draw(context, new Point(cx, cy), MarkerRadius,
-            m.Type, MarkerIconLibrary.Resolve(m), selected);
+            m.Type, m.Marker, selected);
     }
 
     /// <summary>

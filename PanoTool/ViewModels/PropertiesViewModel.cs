@@ -54,6 +54,14 @@ public partial class PropertiesViewModel : Tool
     // subjects must never merge, however quickly they follow each other.
     partial void OnSubjectChanged(object? value) => _main.UndoStack.Seal();
 
+    // ── Custom marker icons (used by the grid's icon picker) ──────────────────
+
+    /// <summary>Names of the custom icons imported into the open project.</summary>
+    public IEnumerable<string> CustomIconNames => _main.Document.Icons.Keys.ToList();
+
+    /// <summary>Lets the user pick an image, adds it to the project as an icon and gives it to <paramref name="marker"/>.</summary>
+    public Task ImportMarkerIconAsync(MarkerBase marker) => _main.ImportMarkerIconAsync(marker);
+
     // ── Attachments (used by the grid's attachment cell) ──────────────────────
 
     /// <summary>"brochure.pdf · 1.2 MB" for the marker's file, or null when nothing is attached.</summary>

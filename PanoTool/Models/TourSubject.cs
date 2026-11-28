@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using Zenkei.Icons;
 using Zenkei.PropertyGrid;
 
 namespace Zenkei.Models;
@@ -41,6 +42,7 @@ public sealed class TourSubject : INotifyPropertyChanged
             {
                 case nameof(TourDefaults.HFov):       Notify(nameof(DefaultHFov));  break;
                 case nameof(TourDefaults.FirstScene): Notify(nameof(InitialScene)); break;
+                case nameof(TourDefaults.MarkerTheme): Notify(nameof(MarkerTheme)); break;
             }
         };
     }
@@ -70,6 +72,14 @@ public sealed class TourSubject : INotifyPropertyChanged
     {
         get => _doc.Default.HFov;
         set => _doc.Default.HFov = value;
+    }
+
+    [DisplayName("Marker Icons")]
+    [Category("Defaults"), Description("Icon style for the built-in marker icons, in the editor and the exported tour")]
+    public MarkerIconTheme MarkerTheme
+    {
+        get => _doc.Default.MarkerTheme;
+        set => _doc.Default.MarkerTheme = value;
     }
 
     [SceneId]

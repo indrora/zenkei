@@ -226,6 +226,13 @@ public class AttachmentTests
         var file = NewFile("notes.txt", "some notes");
         vm.FilePickerDelegate = (_, _) => Task.FromResult<IEnumerable<string>>([file]);
         choose.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        // The button starts the pick without awaiting it (the file is read off the UI
+        // thread), so give it a moment to finish.
+        for (var i = 0; i < 300 && marker.FileName == null; i++)
+        {
+            await Task.Delay(10);
+            Dispatcher.UIThread.RunJobs();
+        }
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("notes.txt", marker.FileName);
