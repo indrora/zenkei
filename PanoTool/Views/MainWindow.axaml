@@ -106,7 +106,7 @@
   <DockPanel>
 
     <!-- ── Menu bar ──────────────────────────────────────────────────────── -->
-    <Menu DockPanel.Dock="Top">
+    <Menu x:Name="MainMenu" DockPanel.Dock="Top">
       <MenuItem Header="_File">
         <MenuItem Header="_New Project…"
           Command="{Binding NewDocumentCommand}"

@@ -1,6 +1,10 @@
 using System.Collections.Specialized;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.VisualTree;
 using Zenkei.ViewModels;
 
 namespace Zenkei.Views;
@@ -18,6 +22,26 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+
+        // handledEventsToo: whatever else looks at the press, the bar still gets its say.
+        this.FindControl<Menu>("MainMenu")?.AddHandler(
+            PointerPressedEvent, OnMenuBarPointerPressed, RoutingStrategies.Bubble, handledEventsToo: true);
+    }
+
+    /// <summary>
+    /// Closes an open menu when the empty part of the menu bar is clicked.  Avalonia
+    /// leaves it open there (the bar is excluded from the click-away handling and only
+    /// reacts to presses on items), unlike every other place outside the menu.
+    /// </summary>
+    private void OnMenuBarPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (sender is not Menu menu || !menu.IsOpen) return;
+
+        // A press on an item (open, switch or close that menu) is the menu's own business.
+        if (e.Source is Visual source && source.FindAncestorOfType<MenuItem>(includeSelf: true) != null)
+            return;
+
+        menu.Close();
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)

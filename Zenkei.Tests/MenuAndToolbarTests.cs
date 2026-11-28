@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -113,6 +114,46 @@ public class MenuAndToolbarTests
         // No gesture is bound twice.
         var clashes = bindings.GroupBy(b => (b.Gesture.Key, b.Gesture.KeyModifiers)).Where(g => g.Count() > 1);
         Assert.Empty(clashes);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task MenuBar_ClickingItsEmptyPart_ClosesTheOpenMenu()
+    {
+        // Avalonia leaves an open menu open when the bar itself is clicked beside the
+        // last item (it closes for a click anywhere else); the window makes up for that.
+        var (window, _) = await ShowEditorAsync();
+        var menu = window.GetVisualDescendants().OfType<Menu>().First();
+        var file = menu.GetLogicalChildren().OfType<MenuItem>().First();
+        var last = menu.GetLogicalChildren().OfType<MenuItem>().Last();
+
+        void Click(Avalonia.Point at)
+        {
+            window.MouseDown(at, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+            window.MouseUp(at, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+        var onFile   = file.TranslatePoint(new Avalonia.Point(10, 10), window)!.Value;
+        var emptyBar = menu.TranslatePoint(new Avalonia.Point(menu.Bounds.Width - 30, menu.Bounds.Height / 2), window)!.Value;
+        Assert.True(emptyBar.X > last.Bounds.Right + 50, "the test needs free space on the bar");
+
+        Click(onFile);
+        Assert.True(file.IsSubMenuOpen);
+
+        Click(emptyBar);
+        Assert.False(file.IsSubMenuOpen);
+        Assert.False(menu.IsOpen);
+
+        // The items themselves still work as before: open, then close on a second click.
+        Click(onFile);
+        Assert.True(file.IsSubMenuOpen);
+        Click(onFile);
+        Assert.False(file.IsSubMenuOpen);
+
+        // And with nothing open, a click on the bar does nothing at all.
+        Click(emptyBar);
+        Assert.False(menu.IsOpen);
         window.Close();
     }
 
