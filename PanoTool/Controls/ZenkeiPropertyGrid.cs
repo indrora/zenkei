@@ -20,6 +20,9 @@ public class ZenkeiPropertyGrid : PGControl
     /// </summary>
     public Func<IEnumerable<string>?>? SceneNamesFactory { get; set; }
 
+    /// <summary>Picture of a scene by ID, for the scene-link preview; set by PropertiesView.</summary>
+    public Func<string, Avalonia.Media.IImage?>? SceneThumbnailProvider { get; set; }
+
     /// <summary>Describes an attachment marker's file ("name · size"); set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.AttachmentMarker, string?>? AttachmentDescriber { get; set; }
 
@@ -43,7 +46,9 @@ public class ZenkeiPropertyGrid : PGControl
         Factories.AddFactory(new MultilineTextCellFactory());
         // SceneIdCellFactory calls SceneNamesFactory each time the dropdown opens so it
         // always reflects the current document even after a new/open replaces it.
-        Factories.AddFactory(new SceneIdCellFactory(() => SceneNamesFactory?.Invoke()));
+        Factories.AddFactory(new SceneIdCellFactory(
+            () => SceneNamesFactory?.Invoke(),
+            id => SceneThumbnailProvider?.Invoke(id)));
         // SceneImageCellFactory renders Scene.Image as info text + Replace button (highest priority).
         Factories.AddFactory(new SceneImageCellFactory());
         // AttachmentFileCellFactory renders AttachmentMarker.File as file info + "Choose File…".

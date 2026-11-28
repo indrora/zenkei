@@ -54,6 +54,22 @@ public partial class PropertiesViewModel : Tool
     // subjects must never merge, however quickly they follow each other.
     partial void OnSubjectChanged(object? value) => _main.UndoStack.Seal();
 
+    // ── Scene previews (used by the grid's scene picker) ──────────────────────
+
+    /// <summary>
+    /// The editor's picture of the scene called <paramref name="sceneId"/> — the same cached
+    /// bitmap the Explorer thumbnail uses — or null if there is no such scene or image.
+    /// </summary>
+    public Avalonia.Media.IImage? SceneThumbnail(string sceneId)
+    {
+        var doc = _main.Document;
+        if (string.IsNullOrEmpty(sceneId) || !doc.Scenes.TryGetValue(sceneId, out var scene)) return null;
+        var store = doc.Store;
+        if (store == null || string.IsNullOrEmpty(scene.Image)) return null;
+        return Zenkei.Controls.BitmapCache.Get(
+            store.CacheKeyFor(scene.Image), () => store.GetImageStream(scene.Image));
+    }
+
     // ── Custom marker icons (used by the grid's icon picker) ──────────────────
 
     /// <summary>Names of the custom icons imported into the open project.</summary>

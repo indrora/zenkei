@@ -21,6 +21,7 @@ public partial class PropertiesView : UserControl
             // list rather than the snapshot that existed when the view was first created.
         {
             grid.SceneNamesFactory   = () => vm.DocumentSceneNames;
+            grid.SceneThumbnailProvider = vm.SceneThumbnail;
             grid.AttachmentDescriber = vm.DescribeAttachment;
             grid.AttachmentPicker    = vm.PickAttachmentAsync;
             grid.CustomIconNames     = () => vm.CustomIconNames;
