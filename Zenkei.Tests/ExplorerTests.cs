@@ -1,8 +1,12 @@
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.ViewModels;
+using Zenkei.Views;
 
 namespace Zenkei.Tests;
 
@@ -76,21 +80,40 @@ public class ExplorerTests
     }
 
     [AvaloniaFact]
-    public async Task SelectingTheTour_ShowsItInProperties_UntilSomethingElseIsSelected()
+    public async Task Header_HasASettingsButtonForProjectSettings_AndItsTitleIsPlainText()
     {
         var vm = await NewEditorAsync("pano_sunset.jpg");
-        Assert.False(vm.SceneList.IsTourSelected);
+        var window = new MainWindow { DataContext = vm, Width = 1280, Height = 800 };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        // After Show: the window installs the real dialog when it gets its view-model.
+        var opened = 0;
+        vm.ProjectSettingsDialogDelegate = (_, _) => { opened++; return Task.FromResult(false); };
 
-        vm.SceneList.SelectTourCommand.Execute(null);
+        var explorer = window.GetVisualDescendants().OfType<SceneListView>().Single();
+        var header   = explorer.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == vm.SceneList.TourTitle);
 
-        Assert.IsType<TourSubject>(vm.Properties.Subject);
-        Assert.True(vm.SceneList.IsTourSelected);
-        Assert.Null(vm.SceneList.SelectedTreeNode);
+        // The title is not inside a button: clicking it does nothing, and in particular
+        // does not put the tour into the Properties panel.
+        Assert.DoesNotContain(header.GetVisualAncestors(), a => a is Button);
+        var subject = vm.Properties.Subject;
 
-        vm.SceneList.SelectedTreeNode = RowOf(vm, "pano_sunset");
+        // The settings button sits in the header's tool row and opens the dialog.
+        var settings = explorer.GetVisualDescendants().OfType<Button>()
+            .Single(b => ReferenceEquals(b.Command, vm.SceneList.ProjectSettingsCommand));
+        Assert.Contains("headerTool", settings.Classes);
+        Assert.Contains("Project settings", ToolTip.GetTip(settings)?.ToString());
 
-        Assert.Same(vm.Document.Scenes["pano_sunset"], vm.Properties.Subject);
-        Assert.False(vm.SceneList.IsTourSelected);
+        settings.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(1, opened);
+        Assert.Same(subject, vm.Properties.Subject);
+
+        // It moved here from the toolbar, rather than being offered twice.
+        Assert.DoesNotContain(window.GetVisualDescendants().OfType<Button>(),
+            b => b.Classes.Contains("tool") && ReferenceEquals(b.Command, vm.ProjectSettingsCommand));
+        window.Close();
     }
 
     // ── Tree ──────────────────────────────────────────────────────────────────

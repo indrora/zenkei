@@ -276,10 +276,6 @@
       <DockPanel>
 
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button Classes="tool" Command="{Binding ProjectSettingsCommand}"
-            ToolTip.Tip="Project settings (Ctrl+Shift+P)">
-            <ic:SymbolIcon Symbol="Options"/>
-          </Button>
           <Button Classes="tool" Command="{Binding ExportCommand}"
             ToolTip.Tip="Export the tour as a web page (Ctrl+E)">
             <StackPanel Orientation="Horizontal">

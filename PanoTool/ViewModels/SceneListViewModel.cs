@@ -25,7 +25,6 @@ public partial class SceneListViewModel : Tool
     private static readonly string[] ImagePatterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"];
 
     private readonly MainWindowViewModel _main;
-    private TourSubject? _tourSubject;
     // Document whose title the header is currently following.
     private TourDocument? _headerDoc;
     // Guard against SelectedScene ↔ SelectedTreeNode sync loops.
@@ -71,14 +70,6 @@ public partial class SceneListViewModel : Tool
             OnPropertyChanged(nameof(SceneSummary));
             OnPropertyChanged(nameof(HasScenes));
         };
-
-        // The header is highlighted while the tour is what Properties shows, however
-        // that came about (header click, or something else replacing it).
-        _main.Properties.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(PropertiesViewModel.Subject))
-                OnPropertyChanged(nameof(IsTourSelected));
-        };
     }
 
     // ── Header: the tour ──────────────────────────────────────────────────────
@@ -97,17 +88,11 @@ public partial class SceneListViewModel : Tool
 
     public bool HasScenes => Scenes.Count > 0;
 
-    /// True while the Properties panel is showing the tour's own settings.
-    public bool IsTourSelected => _main.Properties.Subject is TourSubject;
-
-    /// <summary>Header click: show the tour's title, author and defaults in Properties.</summary>
-    [RelayCommand]
-    private void SelectTour()
-    {
-        _tourSubject ??= new TourSubject(_main.Document);
-        SelectedTreeNode = null; // the header, not a tree row, is now "selected"
-        _main.Properties.SetTourSubject(_tourSubject);
-    }
+    /// <summary>
+    /// Opens Project Settings (the header's settings button).  The tour's settings live
+    /// in that dialog only; the header text itself is not clickable.
+    /// </summary>
+    public System.Windows.Input.ICommand ProjectSettingsCommand => _main.ProjectSettingsCommand;
 
     private void OnTourInfoChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -507,7 +492,6 @@ public partial class SceneListViewModel : Tool
         doc.Information.PropertyChanged += OnTourInfoChanged;
         OnPropertyChanged(nameof(TourTitle));
 
-        _tourSubject = null;
         ProjectStore = doc.Store;
 
         Scenes.Clear();

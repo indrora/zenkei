@@ -489,23 +489,4 @@ public class EditorUndoTests
         Assert.Equal(120.0, vm.Document.Default.HFov);
         Assert.Null(vm.Document.Default.FirstScene);
     }
-
-    [AvaloniaFact]
-    public async Task TourProperties_EditedThroughThePropertiesSubject_AreUndoable_AndTheSubjectFollowsUndo()
-    {
-        var vm = await NewEditorWithScenesAsync();
-        var subject = new TourSubject(vm.Document);
-        var notified = new List<string?>();
-        subject.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
-
-        subject.Title = "Harbour Walk";
-        Assert.Equal("_Undo Edit Tour Title", vm.UndoMenuHeader);
-
-        notified.Clear();
-        vm.UndoCommand.Execute(null);
-
-        Assert.Equal("Untitled Tour", subject.Title);
-        // The grid shows TourSubject, so it must hear about a change made by undo.
-        Assert.Contains(nameof(TourSubject.Title), notified);
-    }
 }

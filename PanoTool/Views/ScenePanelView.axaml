@@ -33,17 +33,19 @@
 
     <!-- ── Header: the tour itself ──────────────────────────────────────────
          The dock tab already says "Explorer", so this row carries real information
-         instead: the tour title and scene count.  Clicking it shows the tour's
-         settings in Properties; the accent bar marks it while they are showing. -->
+         instead: the tour title and scene count.  The title is plain text; the
+         settings button next to it opens Project Settings. -->
     <Border DockPanel.Dock="Top"
             BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
             BorderThickness="0,0,0,1">
       <DockPanel>
-        <Border DockPanel.Dock="Left" Width="3"
-                Background="{DynamicResource SystemAccentColorBrush}"
-                IsVisible="{Binding IsTourSelected}"/>
-
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,4,0">
+          <Button Classes="headerTool" Command="{Binding ProjectSettingsCommand}"
+                  ToolTip.Tip="Project settings: title, author and the defaults for every scene (Ctrl+Shift+P)">
+            <ic:SymbolIcon Symbol="Options"/>
+          </Button>
+          <Border Width="1" Margin="3,6" Opacity="0.4"
+                  Background="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
           <Button Classes="headerTool" Command="{Binding AddImageCommand}"
                   ToolTip.Tip="Add scenes from panorama images…">
             <ic:SymbolIcon Symbol="ImageAdd"/>
@@ -62,17 +64,11 @@
           </Button>
         </StackPanel>
 
-        <Button Command="{Binding SelectTourCommand}"
-                Background="Transparent" BorderThickness="0"
-                Padding="8,5" HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Left"
-                ToolTip.Tip="Show the tour's title, author and defaults in Properties">
-          <StackPanel>
-            <TextBlock Text="{Binding TourTitle}" FontWeight="SemiBold"
-                       TextTrimming="CharacterEllipsis"/>
-            <TextBlock Text="{Binding SceneSummary}" FontSize="11" Opacity="0.6"/>
-          </StackPanel>
-        </Button>
+        <StackPanel Margin="8,5" VerticalAlignment="Center">
+          <TextBlock Text="{Binding TourTitle}" FontWeight="SemiBold"
+                     TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding SceneSummary}" FontSize="11" Opacity="0.6"/>
+        </StackPanel>
       </DockPanel>
     </Border>
 

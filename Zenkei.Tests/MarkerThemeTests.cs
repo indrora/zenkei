@@ -113,7 +113,7 @@ public class MarkerThemeTests : IDisposable
         {
             Assert.Equal(MarkerIconTheme.Fluent, MarkerIconRenderer.Theme);
 
-            new TourSubject(vm.Document).MarkerTheme = MarkerIconTheme.Material; // as Properties does
+            vm.Document.Default.MarkerTheme = MarkerIconTheme.Material; // as Project Settings does
             Assert.Equal(MarkerIconTheme.Material, MarkerIconRenderer.Theme);
             Assert.True(redraws > 0);
             Assert.Equal("_Undo Change Marker Theme", vm.UndoMenuHeader);
