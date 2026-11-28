@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media.Imaging;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using Zenkei.Services;
 using Zenkei.ViewModels;
 using Zenkei.Views;
@@ -25,25 +26,40 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             var vm = new MainWindowViewModel();
-            desktop.MainWindow = new MainWindow { DataContext = vm };
 
             var args = desktop.Args ?? [];
-            string? yamlPath = null;
+            string? projectPath = null;
             string? screenshotPath = null;
+            string? exportDir = null;
 
-            // Parse args: [yamlFile] [--screenshot outPath]
+            // Parse args: [projectFile] [--screenshot outPath] [--export outDir]
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--screenshot" && i + 1 < args.Length)
                     screenshotPath = args[++i];
+                else if (args[i] == "--export" && i + 1 < args.Length)
+                    exportDir = args[++i];
                 else if (File.Exists(args[i]))
-                    yamlPath = args[i];
+                    projectPath = args[i];
             }
 
-            if (yamlPath != null)
+            if (exportDir != null)
             {
-                Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                    vm.OpenDocumentFromPath(yamlPath));
+                // Batch mode: no window at all — open, export, exit with a status code
+                // (0 = exported, 1 = failed) so scripts and `just export` can rely on it.
+                var dir = exportDir;
+                Dispatcher.UIThread.Post(async () =>
+                    desktop.Shutdown(await RunExportAsync(vm, projectPath, dir)));
+
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
+
+            desktop.MainWindow = new MainWindow { DataContext = vm };
+
+            if (projectPath != null)
+            {
+                Dispatcher.UIThread.Post(() => vm.OpenDocumentFromPath(projectPath));
             }
 
             if (screenshotPath != null)
@@ -51,7 +67,7 @@ public partial class App : Application
                 // After layout settles, render the window to a PNG and exit
                 var win = desktop.MainWindow!;
                 var snapPath = screenshotPath;
-                Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+                Dispatcher.UIThread.Post(async () =>
                 {
                     // Give layout and image decode time to finish
                     await Task.Delay(2000);
@@ -60,10 +76,48 @@ public partial class App : Application
                     rtb.Render(win);
                     rtb.Save(snapPath);
                     desktop.Shutdown();
-                }, Avalonia.Threading.DispatcherPriority.Background);
+                }, DispatcherPriority.Background);
             }
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Implements <c>zenkei &lt;project&gt; --export &lt;dir&gt;</c>.  Never throws and never shows
+    /// a dialog; problems go to stderr and the returned process exit code.
+    /// </summary>
+    private static async Task<int> RunExportAsync(MainWindowViewModel vm, string? projectPath, string exportDir)
+    {
+        try
+        {
+            if (projectPath == null)
+            {
+                Console.Error.WriteLine("--export needs a project file: zenkei <project.zkp> --export <folder>");
+                return 1;
+            }
+
+            // No canvas will ever show these images, so skip warming the bitmap cache.
+            if (!vm.OpenDocumentFromPath(projectPath, preCache: false))
+            {
+                Console.Error.WriteLine($"Could not open project: {projectPath}");
+                return 1;
+            }
+
+            var error = await vm.ExportToAsync(exportDir);
+            if (error != null)
+            {
+                Console.Error.WriteLine($"Export failed: {error}");
+                return 1;
+            }
+
+            Console.WriteLine($"Exported to {Path.GetFullPath(exportDir)}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Export failed: {ex.Message}");
+            return 1;
+        }
     }
 }

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using Dock.Model.Controls;
 using Zenkei.Controls;
 using Zenkei.Editing;
+using Zenkei.Icons;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.Serialization;
@@ -333,6 +334,21 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!Directory.Exists(outDir))
             outDir = Path.GetDirectoryName(outDir) ?? outDir;
 
+        var error = await ExportToAsync(outDir);
+        if (error != null)
+            await ShowError("Export failed", error);
+    }
+
+    /// <summary>
+    /// Exports the open document as a Pannellum tour into <paramref name="outDir"/>.
+    /// Shows no dialogs, so it also serves the <c>--export</c> command-line switch:
+    /// returns null on success, otherwise the error message.
+    /// Must be called on the UI thread; the file work runs on a worker thread.
+    /// </summary>
+    public async Task<string?> ExportToAsync(string outDir)
+    {
+        if (string.IsNullOrWhiteSpace(outDir)) return "No export folder was given.";
+
         // Capture document ref before leaving the UI thread.
         var doc = Document;
         int total = doc.Scenes.Count(kv => !string.IsNullOrEmpty(kv.Value.Image));
@@ -342,23 +358,32 @@ public partial class MainWindowViewModel : ViewModelBase
         // Progress callback marshals back to the UI thread.
         var uiProgress = new Progress<(int current, int total2, string msg)>(p =>
         {
-            UpdateProgress(p.current, p.total2, $"Exporting {p.current}/{p.total2} scenes…");
+            if (p.total2 > 0)
+                UpdateProgress(p.current, p.total2, $"Exporting {p.current}/{p.total2} scenes…");
             AppLog.Info(p.msg);
         });
 
         try
         {
             AppLog.Info($"Exporting to: {outDir}");
+
+            // Marker icon glyphs are Avalonia objects, so they are rendered here on the
+            // UI thread; the exporter only writes the resulting PNG bytes.
+            var iconPngs = MarkerIconRenderer.RenderGlyphPngs(PannellumExporter.UsedBuiltInIconNames(doc));
+
             await Task.Run(() =>
                 PannellumExporter.Export(doc, outDir,
                     log: msg => ((IProgress<(int,int,string)>)uiProgress).Report((0, 0, msg)),
                     onProgress: (cur, tot) =>
-                        ((IProgress<(int,int,string)>)uiProgress).Report((cur, tot, $"Scene {cur}/{tot}"))));
+                        ((IProgress<(int,int,string)>)uiProgress).Report((cur, tot, $"Scene {cur}/{tot}")),
+                    markerIconPngs: iconPngs));
             AppLog.Info("Export complete.");
+            return null;
         }
         catch (Exception ex)
         {
-            await ShowError("Export failed", ex.Message);
+            AppLog.Error($"Export failed: {ex.Message}");
+            return ex.Message;
         }
         finally
         {
@@ -404,7 +429,13 @@ public partial class MainWindowViewModel : ViewModelBase
 
     // ── Startup file open (command-line arg) ─────────────────────────────────
 
-    public void OpenDocumentFromPath(string path)
+    /// <summary>
+    /// Opens a project without any dialogs (command-line argument, tests).
+    /// Returns false — after logging the reason — if the file could not be loaded;
+    /// the current document is left untouched in that case.
+    /// </summary>
+    /// <param name="preCache">False skips background image decoding (batch export).</param>
+    public bool OpenDocumentFromPath(string path, bool preCache = true)
     {
         try
         {
@@ -424,14 +455,16 @@ public partial class MainWindowViewModel : ViewModelBase
 
             ReplaceDocument(doc, dirty: legacyMigrated);
 
-            if (SettingsService.Current.PreCacheOnOpen)
+            if (preCache && SettingsService.Current.PreCacheOnOpen)
                 _ = PreCacheAsync(doc);
+            return true;
         }
         catch (Exception ex)
         {
             // Don't block startup with a dialog for a bad command-line file, but do
             // leave a trace in the Output panel.
             AppLog.Error($"Could not open '{path}': {ex.Message}");
+            return false;
         }
     }
 

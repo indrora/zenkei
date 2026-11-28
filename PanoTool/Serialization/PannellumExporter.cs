@@ -1,6 +1,8 @@
 using System.Globalization;
+using System.Net;
 using System.Text;
 using System.Text.Json;
+using Zenkei.Icons;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 
@@ -14,17 +16,37 @@ namespace Zenkei.Serialization;
 ///   &lt;outDir&gt;/pannellum.min.js  (copied from Assets/Viewer/)
 ///   &lt;outDir&gt;/pannellum.min.css
 ///   &lt;outDir&gt;/images/&lt;sceneId&gt;.jpg   (copied from source)
+///   &lt;outDir&gt;/icons/zk-&lt;name&gt;.png      (built-in marker icon glyphs in use)
 ///   &lt;outDir&gt;/icons/&lt;name&gt;.{png,svg}  (copied from user icon paths)
+///
+/// Hotspots are styled entirely by CSS classes written into index.html:
+///   zk-hotspot            the round badge
+///   zk-type-&lt;type&gt;        badge colour for info / scene / link (same as the editor)
+///   zk-icon-&lt;name&gt;        white glyph of a built-in icon, layered on the badge
+///   zk-custom-&lt;name&gt;      a user-supplied image that replaces the badge
+///
+/// Safe to run on a worker thread: it only reads the document and writes files.
 /// </summary>
 public static class PannellumExporter
 {
+    private const string BuiltInIconPrefix = "zk-";
+
     /// <param name="onProgress">
     /// Called after each scene image is written: (scenesCopied, totalScenes).
     /// Invoked on the calling thread — marshal to the UI thread if needed.
     /// </param>
+    /// <param name="markerIconPngs">
+    /// Glyph PNGs for the built-in marker icons, keyed by icon name — render them with
+    /// <see cref="MarkerIconRenderer.RenderGlyphPngs"/> for <see cref="UsedBuiltInIconNames"/>
+    /// on the UI thread before calling.  Icons without an entry export as a plain badge.
+    /// </param>
     public static void Export(TourDocument doc, string outputDir, string? tourBaseDir = null,
-        Action<string>? log = null, Action<int, int>? onProgress = null)
+        Action<string>? log = null, Action<int, int>? onProgress = null,
+        IReadOnlyDictionary<string, byte[]>? markerIconPngs = null)
     {
+        ArgumentNullException.ThrowIfNull(doc);
+        ArgumentException.ThrowIfNullOrEmpty(outputDir);
+
         Directory.CreateDirectory(outputDir);
         Directory.CreateDirectory(Path.Combine(outputDir, "images"));
         Directory.CreateDirectory(Path.Combine(outputDir, "icons"));
@@ -40,6 +62,8 @@ public static class PannellumExporter
             var src = Path.Combine(assetSrc, f);
             if (File.Exists(src))
                 File.Copy(src, Path.Combine(outputDir, f), overwrite: true);
+            else
+                log?.Invoke($"Warning: viewer asset missing, the tour will not load without it: {src}");
         }
 
         // Copy images — from ZIP store for .zkp projects, from filesystem for legacy .yml
@@ -84,34 +108,71 @@ public static class PannellumExporter
             onProgress?.Invoke(++copied, total);
         }
 
-        // Copy user icons
-        var iconCssClass = new Dictionary<string, string>(); // iconName → css class name
+        // Built-in marker icons: write the glyph PNG for each one a marker uses.
+        var builtInIconFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase); // name → icons/ file
+        foreach (var name in UsedBuiltInIconNames(doc))
+        {
+            if (markerIconPngs == null || !markerIconPngs.TryGetValue(name, out var png) || png.Length == 0)
+            {
+                log?.Invoke($"Warning: no image supplied for marker icon '{name}'; its markers export as plain badges.");
+                continue;
+            }
+            var fileName = $"{BuiltInIconPrefix}{name}.png";
+            File.WriteAllBytes(Path.Combine(outputDir, "icons", fileName), png);
+            builtInIconFiles[name] = fileName;
+        }
+        if (builtInIconFiles.Count > 0)
+            log?.Invoke($"Wrote {builtInIconFiles.Count} marker icon(s).");
+
+        // Copy user icons (legacy projects: name → image path in the tour file).
+        var customIconFiles = new Dictionary<string, string>(); // iconName → icons/ file
         foreach (var (name, path) in doc.Icons)
         {
             var srcIcon = Path.IsPathRooted(path) ? path : Path.Combine(baseDir, path);
             if (!File.Exists(srcIcon)) { log?.Invoke($"Warning: icon not found '{name}': {srcIcon}"); continue; }
-            var destName = Path.GetFileName(srcIcon);
+            // Name the copy after the icon, not the source file, so the CSS below can
+            // find it whatever the original was called.
+            var destName = CssSafe(name) + Path.GetExtension(srcIcon).ToLowerInvariant();
             File.Copy(srcIcon, Path.Combine(outputDir, "icons", destName), overwrite: true);
-            iconCssClass[name] = $"hs-icon-{name}";
+            customIconFiles[name] = destName;
             log?.Invoke($"Copied icon: {destName}");
         }
 
         // Build tour.json
-        var tourJson = BuildTourJson(doc, imageMap, iconCssClass);
+        var tourJson = BuildTourJson(doc, imageMap, customIconFiles);
         File.WriteAllText(Path.Combine(outputDir, "tour.json"), tourJson, Encoding.UTF8);
         log?.Invoke("Wrote tour.json");
 
         // Build index.html
-        var iconCss = BuildIconCss(doc.Icons, iconCssClass);
-        var html = BuildHtml(iconCss);
+        var css  = BuildHotspotCss(builtInIconFiles, customIconFiles);
+        var html = BuildHtml(doc.Information.Title, css);
         File.WriteAllText(Path.Combine(outputDir, "index.html"), html, Encoding.UTF8);
         log?.Invoke("Wrote index.html");
     }
 
+    /// <summary>
+    /// Names of the built-in icons the tour's markers resolve to (type defaults
+    /// included), i.e. the glyphs an export needs.  Markers that use a custom icon from
+    /// <see cref="TourDocument.Icons"/> are not counted.
+    /// </summary>
+    public static IReadOnlyCollection<string> UsedBuiltInIconNames(TourDocument doc)
+    {
+        ArgumentNullException.ThrowIfNull(doc);
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var scene in doc.Scenes.Values)
+            foreach (var marker in scene.Markers.ToList()) // snapshot: the UI may be editing
+                if (!UsesCustomIcon(marker, doc.Icons))
+                    names.Add(MarkerIconLibrary.Resolve(marker).Name);
+        return names;
+    }
+
+    private static bool UsesCustomIcon(MarkerBase marker, IReadOnlyDictionary<string, string> customIcons) =>
+        !string.IsNullOrEmpty(marker.Marker) && customIcons.ContainsKey(marker.Marker);
+
     private static string BuildTourJson(
         TourDocument doc,
         Dictionary<string, string> imageMap,
-        Dictionary<string, string> iconCssClass)
+        Dictionary<string, string> customIconFiles)
     {
         using var ms = new MemoryStream();
         using var jw = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true });
@@ -120,7 +181,11 @@ public static class PannellumExporter
 
         // default section
         jw.WriteStartObject("default");
-        var firstScene = doc.Scenes.Keys.FirstOrDefault() ?? "";
+        // Open on the scene chosen in the project, falling back to the first one when
+        // none is set or the setting points at a scene that no longer exists.
+        var firstScene = !string.IsNullOrEmpty(doc.Default.FirstScene) && doc.Scenes.ContainsKey(doc.Default.FirstScene)
+            ? doc.Default.FirstScene
+            : doc.Scenes.Keys.FirstOrDefault() ?? "";
         jw.WriteString("firstScene", firstScene);
         jw.WriteNumber("hfov", doc.Default.HFov);
         jw.WriteNumber("sceneFadeDuration", 1000);
@@ -143,8 +208,8 @@ public static class PannellumExporter
             if (scene.Markers.Count > 0)
             {
                 jw.WriteStartArray("hotSpots");
-                foreach (var m in scene.Markers)
-                    WriteHotspot(jw, m, doc, iconCssClass);
+                foreach (var m in scene.Markers.ToList())
+                    WriteHotspot(jw, m, customIconFiles);
                 jw.WriteEndArray();
             }
 
@@ -161,8 +226,7 @@ public static class PannellumExporter
     private static void WriteHotspot(
         Utf8JsonWriter jw,
         MarkerBase m,
-        TourDocument doc,
-        Dictionary<string, string> iconCssClass)
+        Dictionary<string, string> customIconFiles)
     {
         var coords = m.Coords ?? new YawPitch(0.0, Math.PI / 2);
         var (yaw, pitch) = RadToPannellum(coords.Yaw, coords.Pitch);
@@ -190,46 +254,60 @@ public static class PannellumExporter
                 break;
         }
 
-        // CSS class for custom icon
-        var iconName = m.Marker ?? m.Type;
-        if (iconCssClass.TryGetValue(iconName, out var cssClass))
-            jw.WriteString("cssClass", cssClass);
-        else
-            jw.WriteString("cssClass", $"hs-icon-{m.Type}");
+        // Pannellum appends cssClass to its positioning class, so several classes are fine.
+        var typeClass = $"zk-type-{CssSafe(m.Type)}";
+        var cssClass = !string.IsNullOrEmpty(m.Marker) && customIconFiles.ContainsKey(m.Marker)
+            ? $"zk-hotspot {typeClass} zk-custom-{CssSafe(m.Marker)}"
+            : $"zk-hotspot {typeClass} zk-icon-{CssSafe(MarkerIconLibrary.Resolve(m).Name)}";
+        jw.WriteString("cssClass", cssClass);
 
         jw.WriteEndObject();
     }
 
-    private static string BuildIconCss(
-        Dictionary<string, string> icons,
-        Dictionary<string, string> iconCssClass)
+    private static string BuildHotspotCss(
+        Dictionary<string, string> builtInIconFiles,
+        Dictionary<string, string> customIconFiles)
     {
         var sb = new StringBuilder();
-        // Built-in type pseudo-icons
-        foreach (var t in new[] { "link", "info", "scene" })
-            sb.AppendLine($".hs-icon-{t} {{ background: rgba(0,0,0,0.5); border-radius:50%; width:32px; height:32px; }}");
 
-        foreach (var (name, _) in icons)
+        // The badge.  Pannellum centres hotspots on their box, so any size works.
+        sb.AppendLine("    .zk-hotspot { width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%;");
+        sb.AppendLine("      border: 2px solid rgba(255,255,255,0.85); background-color: rgb(120,120,120);");
+        sb.AppendLine("      background-repeat: no-repeat; background-position: center; background-size: 20px 20px;");
+        sb.AppendLine("      box-shadow: 0 1px 4px rgba(0,0,0,0.5); cursor: pointer; }");
+        sb.AppendLine("    .zk-hotspot:hover { filter: brightness(1.2); }");
+
+        // Badge colours, matching the editor.
+        foreach (var type in new[] { "info", "scene", "link" })
         {
-            var cls = iconCssClass.GetValueOrDefault(name, $"hs-icon-{name}");
-            var ext = Path.GetExtension(icons[name]).ToLowerInvariant();
-            sb.AppendLine($".{cls} {{ background-image: url('icons/{name}{ext}'); background-size:cover; width:32px; height:32px; }}");
+            var (fill, _) = MarkerIconLibrary.ColorsFor(type);
+            sb.AppendLine($"    .zk-type-{type} {{ background-color: rgb({fill.R},{fill.G},{fill.B}); }}");
         }
+
+        foreach (var (name, file) in builtInIconFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            sb.AppendLine($"    .zk-icon-{CssSafe(name)} {{ background-image: url('icons/{file}'); }}");
+
+        // A custom image is the whole hotspot: no disc, no border.
+        foreach (var (name, file) in customIconFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+            sb.AppendLine($"    .zk-custom-{CssSafe(name)} {{ background-image: url('icons/{file}'); background-size: cover;" +
+                          " background-color: transparent; border: none; border-radius: 0; box-shadow: none; }");
+
         return sb.ToString();
     }
 
-    private static string BuildHtml(string iconCss)
+    private static string BuildHtml(string? tourTitle, string hotspotCss)
     {
+        var title = string.IsNullOrWhiteSpace(tourTitle) ? "Panoramic Tour" : tourTitle.Trim();
         return "<!DOCTYPE html>\n" +
                "<html lang=\"en\">\n<head>\n" +
                "  <meta charset=\"UTF-8\">\n" +
                "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" +
-               "  <title>Panoramic Tour</title>\n" +
+               $"  <title>{WebUtility.HtmlEncode(title)}</title>\n" +
                "  <link rel=\"stylesheet\" href=\"pannellum.min.css\">\n" +
                "  <style>\n" +
                "    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }\n" +
                "    #viewer { width: 100%; height: 100vh; }\n" +
-               iconCss + "\n" +
+               hotspotCss +
                "  </style>\n</head>\n<body>\n" +
                "  <div id=\"viewer\"></div>\n" +
                "  <script src=\"pannellum.min.js\"></script>\n" +
@@ -238,6 +316,20 @@ public static class PannellumExporter
                "      .then(r => r.json())\n" +
                "      .then(cfg => pannellum.viewer('viewer', cfg));\n" +
                "  </script>\n</body>\n</html>\n";
+    }
+
+    /// <summary>
+    /// Reduces a name to characters that are safe in a CSS class and a file name
+    /// (letters, digits, '-', '_').  Icon names from hand-written tour files can
+    /// contain anything.
+    /// </summary>
+    private static string CssSafe(string? name)
+    {
+        if (string.IsNullOrEmpty(name)) return "unnamed";
+        var sb = new StringBuilder(name.Length);
+        foreach (var c in name)
+            sb.Append(char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '_');
+        return sb.ToString();
     }
 
     // Converts our internal radians (yaw: -π..π, pitch: 0..π top-to-bottom)
