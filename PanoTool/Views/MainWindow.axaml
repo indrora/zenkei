@@ -1,7 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Zenkei.ViewModels"
-  xmlns:controls="using:Zenkei.Controls"
   xmlns:dock="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
   xmlns:icx="clr-namespace:FluentIcons.Avalonia.Markup;assembly=FluentIcons.Avalonia"
   xmlns:ic="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
@@ -219,32 +218,20 @@
       <MenuItem Header="_Marker">
         <MenuItem Header="Add _Info Marker"
           Command="{Binding AddInfoMarkerCommand}"
-          InputGesture="Ctrl+I">
-          <MenuItem.Icon>
-            <controls:MarkerIconView MarkerType="info" Width="16" Height="16"/>
-          </MenuItem.Icon>
-        </MenuItem>
+          Icon="{icx:SymbolIcon Symbol=Info}"
+          InputGesture="Ctrl+I"/>
         <MenuItem Header="Add _Scene Link"
           Command="{Binding AddSceneMarkerCommand}"
-          InputGesture="Ctrl+L">
-          <MenuItem.Icon>
-            <controls:MarkerIconView MarkerType="scene" Width="16" Height="16"/>
-          </MenuItem.Icon>
-        </MenuItem>
+          Icon="{icx:SymbolIcon Symbol=ArrowCircleUp}"
+          InputGesture="Ctrl+L"/>
         <MenuItem Header="Add _Web Link"
           Command="{Binding AddLinkMarkerCommand}"
-          InputGesture="Ctrl+K">
-          <MenuItem.Icon>
-            <controls:MarkerIconView MarkerType="link" Width="16" Height="16"/>
-          </MenuItem.Icon>
-        </MenuItem>
+          Icon="{icx:SymbolIcon Symbol=Link}"
+          InputGesture="Ctrl+K"/>
         <MenuItem Header="Add _Attachment"
           Command="{Binding AddAttachmentMarkerCommand}"
-          InputGesture="Ctrl+J">
-          <MenuItem.Icon>
-            <controls:MarkerIconView MarkerType="attachment" Width="16" Height="16"/>
-          </MenuItem.Icon>
-        </MenuItem>
+          Icon="{icx:SymbolIcon Symbol=Attach}"
+          InputGesture="Ctrl+J"/>
         <Separator/>
         <MenuItem Header="_Delete Marker"
           Command="{Binding DeleteMarkerCommand}"
@@ -331,32 +318,34 @@
 
           <Rectangle Classes="toolSeparator"/>
 
-          <!-- Marker buttons wear the badge the marker will have on the canvas. -->
+          <!-- Plain toolbar icons, like every other button here: the marker badges
+               (coloured, and following the tour's icon theme) belong to the markers
+               themselves, not to the commands that add them. -->
           <Button Classes="tool" Command="{Binding AddInfoMarkerCommand}"
             ToolTip.Tip="Add an info marker in the middle of the view (Ctrl+I)">
             <StackPanel Orientation="Horizontal">
-              <controls:MarkerIconView MarkerType="info" Width="20" Height="20"/>
+              <ic:SymbolIcon Symbol="Info"/>
               <TextBlock Text="Info"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddSceneMarkerCommand}"
             ToolTip.Tip="Add a link to another scene in the middle of the view (Ctrl+L)">
             <StackPanel Orientation="Horizontal">
-              <controls:MarkerIconView MarkerType="scene" Width="20" Height="20"/>
+              <ic:SymbolIcon Symbol="ArrowCircleUp"/>
               <TextBlock Text="Scene Link"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddLinkMarkerCommand}"
             ToolTip.Tip="Add a web link marker in the middle of the view (Ctrl+K)">
             <StackPanel Orientation="Horizontal">
-              <controls:MarkerIconView MarkerType="link" Width="20" Height="20"/>
+              <ic:SymbolIcon Symbol="Link"/>
               <TextBlock Text="Web Link"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddAttachmentMarkerCommand}"
             ToolTip.Tip="Add a marker that carries a file (photo, video, PDF…) in the middle of the view (Ctrl+J)">
             <StackPanel Orientation="Horizontal">
-              <controls:MarkerIconView MarkerType="attachment" Width="20" Height="20"/>
+              <ic:SymbolIcon Symbol="Attach"/>
               <TextBlock Text="Attachment"/>
             </StackPanel>
           </Button>

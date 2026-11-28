@@ -158,6 +158,37 @@ public class MenuAndToolbarTests
     }
 
     [AvaloniaFact]
+    public async Task AddMarkerCommands_UsePlainToolbarIcons_NotMarkerBadges()
+    {
+        // The coloured, theme-following badges belong to markers.  The commands that
+        // add them look like every other command: a plain Fluent icon.
+        var (window, vm) = await ShowEditorAsync();
+        System.Windows.Input.ICommand[] commands =
+            [vm.AddInfoMarkerCommand, vm.AddSceneMarkerCommand, vm.AddLinkMarkerCommand, vm.AddAttachmentMarkerCommand];
+
+        foreach (var command in commands)
+        {
+            var button = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.Classes.Contains("tool") && ReferenceEquals(b.Command, command));
+            Assert.Single(button.GetVisualDescendants().OfType<FluentIcons.Avalonia.SymbolIcon>());
+            Assert.Empty(button.GetVisualDescendants().OfType<Zenkei.Controls.MarkerIconView>());
+
+            var item = LeafMenuItems(window).Single(i => ReferenceEquals(i.Command, command));
+            Assert.IsType<FluentIcons.Avalonia.SymbolIcon>(item.Icon);
+        }
+
+        // The four are told apart by their icons, and the menu and toolbar agree.
+        var toolbar = commands.Select(c => window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("tool") && ReferenceEquals(b.Command, c))
+            .GetVisualDescendants().OfType<FluentIcons.Avalonia.SymbolIcon>().Single().Symbol).ToArray();
+        var menu = commands.Select(c =>
+            ((FluentIcons.Avalonia.SymbolIcon)LeafMenuItems(window).Single(i => ReferenceEquals(i.Command, c)).Icon!).Symbol).ToArray();
+        Assert.Equal(4, toolbar.Distinct().Count());
+        Assert.Equal(toolbar, menu);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public async Task Toolbar_ButtonsAllHaveACommandAndATooltip()
     {
         var (window, _) = await ShowEditorAsync();

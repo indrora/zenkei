@@ -87,19 +87,21 @@ public partial class PanoramaEditorView : UserControl
 
     private ContextMenu BuildContextMenu()
     {
-        static MenuItem Item(string header, string type) => new()
+        // The same plain icons as the Marker menu and the toolbar: these are commands,
+        // not markers, so they do not wear the marker badges.
+        static MenuItem Item(string header, string type, FluentIcons.Common.Symbol symbol) => new()
         {
             Header = header,
             Tag    = type,
-            Icon   = new MarkerIconView { MarkerType = type, Width = 16, Height = 16 },
+            Icon   = new FluentIcons.Avalonia.SymbolIcon { Symbol = symbol },
         };
 
         var items = new[]
         {
-            Item("Add Info Marker", "info"),
-            Item("Add Scene Link",  "scene"),
-            Item("Add Web Link",    "link"),
-            Item("Add Attachment",  "attachment"),
+            Item("Add Info Marker", "info",       FluentIcons.Common.Symbol.Info),
+            Item("Add Scene Link",  "scene",      FluentIcons.Common.Symbol.ArrowCircleUp),
+            Item("Add Web Link",    "link",       FluentIcons.Common.Symbol.Link),
+            Item("Add Attachment",  "attachment", FluentIcons.Common.Symbol.Attach),
         };
         foreach (var mi in items)
             mi.Click += OnContextMenuItemClick;
