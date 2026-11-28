@@ -173,7 +173,7 @@ public class ViewerDefaultsTests
         Dispatcher.UIThread.RunJobs();
 
         var tabs = dialog.GetVisualDescendants().OfType<TabControl>().Single();
-        Assert.Equal(["General", "Viewer defaults"], tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
+        Assert.Equal(["General", "Scene defaults", "Viewer"], tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
         tabs.SelectedIndex = 1;
         Dispatcher.UIThread.RunJobs();
 
@@ -259,7 +259,9 @@ public class ViewerDefaultsTests
 
         // Nothing overridden: no reset buttons, and boxes whose default is known say so.
         Assert.Empty(VisibleResets(window));
-        Assert.Single(InProperties<NumericUpDown>(window), n => n.PlaceholderText == "120"); // field of view
+        // Field of view (the tour's 120°) and widest view (the viewer's own 120°).
+        Assert.Equal(2, InProperties<NumericUpDown>(window).Count(n => n.PlaceholderText == "120"));
+        Assert.Single(InProperties<NumericUpDown>(window), n => n.PlaceholderText == "50"); // narrowest view
 
         // A tour default set later shows up in the scene's (still empty) box.
         vm.Document.Default.MinPitch = -40;
@@ -327,7 +329,8 @@ public class ViewerDefaultsTests
 
         Assert.Equal(120.0, vm.Properties.InheritedValue(scene, nameof(Scene.HFov)));
         Assert.Equal(100.0, vm.Properties.InheritedValue(scene, nameof(Scene.MaxYaw)));
-        Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.MinYaw)));      // the tour sets none
+        Assert.Equal(-180.0, vm.Properties.InheritedValue(scene, nameof(Scene.MinYaw)));    // the viewer's own
+        Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.AutoRotate)));          // off: no number to show
         Assert.Equal(false, vm.Properties.InheritedValue(scene, nameof(Scene.Compass)));
         Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.Title)));       // not an inherited setting
         Assert.Null(vm.Properties.InheritedValue(new InfoMarker(), nameof(Scene.HFov)));

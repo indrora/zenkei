@@ -328,7 +328,34 @@ public static class PannellumExporter
                 jw.WriteNumber(key, number);
         if (doc.Default.Compass)
             jw.WriteBoolean("compass", true);
-        jw.WriteNumber("sceneFadeDuration", 1000);
+        // Whole-viewer options.  The scene fade is always written: the editor's own
+        // default (one second) differs from the viewer's (none).
+        var viewer = doc.Viewer;
+        foreach (var (key, get, _, inverted) in TourViewerOptions.Flags)
+            if (get(viewer) is { } flag)
+                jw.WriteBoolean(key, inverted ? !flag : flag);
+        foreach (var (key, get, _) in TourViewerOptions.Numbers)
+        {
+            if (key == "sceneFadeDuration") continue; // written below, with its default
+            if (get(viewer) is { } number)
+                jw.WriteNumber(key, number);
+        }
+        jw.WriteNumber("sceneFadeDuration", viewer.SceneFadeDuration ?? ViewerBuiltIns.SceneFadeDuration);
+        switch (viewer.MouseZoom)
+        {
+            case MouseZoomMode.On:             jw.WriteBoolean("mouseZoom", true); break;
+            case MouseZoomMode.Off:            jw.WriteBoolean("mouseZoom", false); break;
+            case MouseZoomMode.FullScreenOnly: jw.WriteString("mouseZoom", "fullscreenonly"); break;
+        }
+        if (viewer.BackgroundRgb is { } rgb)
+        {
+            // The viewer takes red, green and blue from 0 to 1.
+            jw.WriteStartArray("backgroundColor");
+            jw.WriteNumberValue(Round(rgb.R));
+            jw.WriteNumberValue(Round(rgb.G));
+            jw.WriteNumberValue(Round(rgb.B));
+            jw.WriteEndArray();
+        }
         if (options.AutoLoad)
             jw.WriteBoolean("autoLoad", true);
         jw.WriteEndObject();

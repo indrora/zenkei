@@ -57,14 +57,16 @@ public partial class PropertiesViewModel : Tool
 
     /// <summary>
     /// What an unset property of <paramref name="target"/> falls back to: for a scene,
-    /// the tour default of the same name (null if the tour does not set one either).
+    /// the tour default of the same name, and if the tour does not set one either, the
+    /// viewer's built-in value (null when there is none to show).
     /// </summary>
     public object? InheritedValue(object target, string propertyName)
     {
         if (target is not Scene || string.IsNullOrEmpty(propertyName)) return null;
         // Scene overrides and tour defaults share their property names.
         var property = typeof(TourDefaults).GetProperty(propertyName);
-        return property is { CanRead: true } ? property.GetValue(_main.Document.Default) : null;
+        if (property is not { CanRead: true }) return null;
+        return property.GetValue(_main.Document.Default) ?? ViewerBuiltIns.Get(propertyName);
     }
 
     /// <summary>

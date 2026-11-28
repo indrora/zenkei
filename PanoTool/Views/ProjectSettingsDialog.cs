@@ -9,32 +9,40 @@ using Zenkei.Models;
 namespace Zenkei.Views;
 
 /// <summary>
-/// Modal dialog for the tour-wide settings, on two tabs:
+/// Modal dialog for the tour-wide settings, on three tabs:
 ///   • General — title, author, first scene, marker icon style;
-///   • Viewer defaults — the viewer settings every scene inherits (field of view,
-///     zoom and look limits, auto-rotate, compass, horizon), in the same property
-///     grid the Properties panel uses.
+///   • Scene defaults — the viewer settings every scene inherits and can override
+///     (field of view, zoom and look limits, auto-rotate, compass, horizon, coverage);
+///   • Viewer — how the viewer as a whole behaves (which controls it shows, mouse,
+///     keyboard and touch, transitions, background).
+/// The last two use the same property grid as the Properties panel; a setting left
+/// empty shows the viewer's built-in value as its placeholder.
 ///
 /// Everything is edited on a working copy; the document is only written when the
 /// user clicks OK, so Cancel has nothing to put back.
 /// </summary>
 public sealed class ProjectSettingsDialog : Window
 {
-    private readonly TourDefaults _working;
-    private bool                  _applied;
+    private readonly TourDefaults      _working;
+    private readonly TourViewerOptions _workingViewer;
+    private bool                       _applied;
 
     private readonly TextBox  _title;
     private readonly TextBox  _author;
     private readonly ComboBox _firstScene;
     private readonly ComboBox _theme;
 
-    /// <summary>The working copy the Viewer defaults tab edits (exposed for tests).</summary>
+    /// <summary>The working copy the Scene defaults tab edits (exposed for tests).</summary>
     internal TourDefaults WorkingDefaults => _working;
+
+    /// <summary>The working copy the Viewer tab edits (exposed for tests).</summary>
+    internal TourViewerOptions WorkingViewer => _workingViewer;
 
     public ProjectSettingsDialog(TourDocument doc, IEnumerable<string> sceneIds)
     {
         ArgumentNullException.ThrowIfNull(doc);
-        _working = doc.Default.Clone();
+        _working       = doc.Default.Clone();
+        _workingViewer = doc.Viewer.Clone();
 
         Title                 = "Project Settings";
         Width                 = 440;
@@ -78,27 +86,21 @@ public sealed class ProjectSettingsDialog : Window
             },
         };
 
-        // ── Viewer defaults ──────────────────────────────────────────────────
-        var note = new TextBlock
-        {
-            Text         = "These apply to every scene. A scene can override any of them in its own properties; an empty box leaves the viewer's built-in behaviour.",
-            FontSize     = 11,
-            Opacity      = 0.7,
-            TextWrapping = TextWrapping.Wrap,
-            Margin       = new Thickness(12, 10, 12, 6),
-        };
-        var grid = new ZenkeiPropertyGrid { DataContext = _working };
-        var viewer = new DockPanel();
-        DockPanel.SetDock(note, Avalonia.Controls.Dock.Top);
-        viewer.Children.Add(note);
-        viewer.Children.Add(grid);
+        // ── Scene defaults / Viewer ──────────────────────────────────────────
+        var sceneDefaults = GridTab(_working,
+            "These apply to every scene. A scene can override any of them in its own properties; "
+            + "an empty box leaves the viewer's built-in value, shown in grey.");
+        var viewer = GridTab(_workingViewer,
+            "These apply to the tour as a whole. An untouched setting keeps the viewer's built-in "
+            + "behaviour, shown in grey.");
 
         var tabs = new TabControl
         {
             Items =
             {
-                new TabItem { Header = "General",         Content = general },
-                new TabItem { Header = "Viewer defaults", Content = viewer },
+                new TabItem { Header = "General",        Content = general },
+                new TabItem { Header = "Scene defaults", Content = sceneDefaults },
+                new TabItem { Header = "Viewer",         Content = viewer },
             },
         };
 
@@ -116,6 +118,7 @@ public sealed class ProjectSettingsDialog : Window
 
             // Assigns only what differs, so an untouched dialog changes nothing.
             doc.Default.CopyFrom(_working);
+            doc.Viewer.CopyFrom(_workingViewer);
             _applied = true;
             Close();
         };
@@ -137,6 +140,30 @@ public sealed class ProjectSettingsDialog : Window
         root.Children.Add(buttons);
         root.Children.Add(tabs);
         Content = root;
+    }
+
+    /// <summary>A tab of settings: a short note above a property grid editing <paramref name="subject"/>.</summary>
+    private static DockPanel GridTab(object subject, string noteText)
+    {
+        var note = new TextBlock
+        {
+            Text         = noteText,
+            FontSize     = 11,
+            Opacity      = 0.7,
+            TextWrapping = TextWrapping.Wrap,
+            Margin       = new Thickness(12, 10, 12, 6),
+        };
+        var grid = new ZenkeiPropertyGrid
+        {
+            // At tour level, what an unset setting falls back to is the viewer itself.
+            InheritedValueProvider = (_, property) => ViewerBuiltIns.Get(property),
+            DataContext            = subject,
+        };
+        var tab = new DockPanel();
+        DockPanel.SetDock(note, Avalonia.Controls.Dock.Top);
+        tab.Children.Add(note);
+        tab.Children.Add(grid);
+        return tab;
     }
 
     private static TextBlock Caption(string text) => new()

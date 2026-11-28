@@ -61,6 +61,9 @@ public class ZenkeiPropertyGrid : PGControl
         // InheritableBoolCellFactory renders bool? (follow the default / on / off).
         Factories.AddFactory(new InheritableBoolCellFactory(
             (target, property) => InheritedValueProvider?.Invoke(target, property)));
+        // HexColorCellFactory renders [HexColor] strings as swatch + "#RRGGBB" box.
+        Factories.AddFactory(new HexColorCellFactory(
+            (target, property) => InheritedValueProvider?.Invoke(target, property)));
         Factories.AddFactory(new MultilineTextCellFactory());
         // SceneIdCellFactory calls SceneNamesFactory each time the dropdown opens so it
         // always reflects the current document even after a new/open replaces it.

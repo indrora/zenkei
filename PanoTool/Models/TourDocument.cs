@@ -7,6 +7,9 @@ public class TourDocument
     public TourInfo Information { get; set; } = new();
     public TourDefaults Default { get; set; } = new();
 
+    /// <summary>Whole-viewer behaviour (controls, mouse and keyboard); not overridden per scene.</summary>
+    public TourViewerOptions Viewer { get; set; } = new();
+
     // Keyed by scene ID.
     public Dictionary<string, Scene> Scenes { get; set; } = [];
 

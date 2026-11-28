@@ -75,11 +75,16 @@ public class DegreeCellFactory : AbstractCellEditFactory
             catch { /* keep defaults */ }
         }
 
+        // One step of the spinner: whole units, or finer for a setting whose whole
+        // range is small (friction 0–1, touch speed 0.1–10).
+        var span = max - min;
+        var step = span <= 1m ? 0.05m : span <= 10m ? 0.1m : 1m;
+
         var nud = new CellNumericUpDown
         {
             Minimum         = min,
             Maximum         = max,
-            Increment       = 1,
+            Increment       = step,
             FormatString    = "0.##",
             AllowSpin       = true,
             // Shown while a nullable value is unset; refined in Refresh.

@@ -73,6 +73,7 @@ public sealed class DocumentChangeTracker
 
         TrackObject(doc.Information, owner: null);
         TrackObject(doc.Default,     owner: null);
+        TrackObject(doc.Viewer,      owner: null);
         foreach (var scene in doc.Scenes.Values)
             TrackScene(scene);
     }

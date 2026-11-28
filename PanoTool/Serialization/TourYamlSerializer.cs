@@ -83,6 +83,29 @@ public static class TourYamlSerializer
             defaults.Add("compass", "true");
         root.Add("default", defaults);
 
+        // Whole-viewer options, under the viewer's own names; the section is only
+        // written when something is set, so existing files are unchanged.
+        if (!doc.Viewer.IsEmpty)
+        {
+            var viewer = new YamlMappingNode();
+            foreach (var (key, get, _, inverted) in TourViewerOptions.Flags)
+                if (get(doc.Viewer) is { } flag)
+                    viewer.Add(key, (inverted ? !flag : flag) ? "true" : "false");
+            foreach (var (key, get, _) in TourViewerOptions.Numbers)
+                if (get(doc.Viewer) is { } number)
+                    viewer.Add(key, NumNode(number));
+            if (doc.Viewer.MouseZoom != MouseZoomMode.Default)
+                viewer.Add("mouseZoom", doc.Viewer.MouseZoom switch
+                {
+                    MouseZoomMode.On  => "true",
+                    MouseZoomMode.Off => "false",
+                    _                 => "fullscreenonly",
+                });
+            if (doc.Viewer.BackgroundColor is { } background)
+                viewer.Add("backgroundColor", background);
+            root.Add("viewer", viewer);
+        }
+
         var scenesMap = new YamlMappingNode();
         foreach (var (id, scene) in doc.Scenes)
         {
@@ -168,6 +191,21 @@ public static class TourYamlSerializer
                 if (TryGetDouble(defNode, key, out var number))
                     set(doc.Default, number);
             doc.Default.Compass = GetBool(defNode, "compass");
+        }
+
+        if (TryGetMapping(root, "viewer", out var viewerNode))
+        {
+            foreach (var (key, _, set, inverted) in TourViewerOptions.Flags)
+                if (GetString(viewerNode, key) != null)
+                    set(doc.Viewer, GetBool(viewerNode, key) != inverted);
+            foreach (var (key, _, set) in TourViewerOptions.Numbers)
+                if (TryGetDouble(viewerNode, key, out var number))
+                    set(doc.Viewer, number);
+            if (GetString(viewerNode, "mouseZoom")?.Trim() is { Length: > 0 } mouseZoom)
+                doc.Viewer.MouseZoom =
+                    mouseZoom.Equals("fullscreenonly", StringComparison.OrdinalIgnoreCase) ? MouseZoomMode.FullScreenOnly
+                    : GetBool(viewerNode, "mouseZoom") ? MouseZoomMode.On : MouseZoomMode.Off;
+            doc.Viewer.BackgroundColor = GetString(viewerNode, "backgroundColor"); // normalised by the setter
         }
 
         if (TryGetMapping(root, "markers", out var iconsNode))
