@@ -24,6 +24,9 @@ public static class MarkerIconRenderer
     // thin to read at badge size on top of a photo.
     private static readonly Dictionary<Symbol, SymbolImage> s_glyphs = [];
 
+    // Parsed MarkerIcon.PathData, per icon name.
+    private static readonly Dictionary<string, Geometry> s_paths = [];
+
     private static readonly Dictionary<string, (IBrush Fill, IPen Border)> s_palette = [];
 
     /// <summary>
@@ -45,12 +48,29 @@ public static class MarkerIconRenderer
         var (fill, border) = PaletteFor(markerType);
         context.DrawEllipse(fill, border, center, radius, radius);
 
-        // SymbolImage only draws correctly into a rect at the origin (it scales to the
-        // destination size but ignores its offset), so move the origin to the glyph box
-        // instead of passing an offset rect.
         var size = radius * 2 * GlyphScale;
         using (context.PushTransform(Matrix.CreateTranslation(center.X - size / 2, center.Y - size / 2)))
-            context.DrawImage(GlyphFor(icon.Symbol), new Rect(0, 0, size, size));
+            DrawGlyph(context, icon, size);
+    }
+
+    /// <summary>
+    /// Draws the icon's white glyph into the square (0, 0, size, size).  Callers
+    /// position it with a transform: SymbolImage scales to a destination rect but
+    /// ignores the rect's offset, so it can only be drawn at the origin.
+    /// </summary>
+    private static void DrawGlyph(DrawingContext context, MarkerIcon icon, double size)
+    {
+        if (icon.PathData is { Length: > 0 } data)
+        {
+            if (!s_paths.TryGetValue(icon.Name, out var geometry))
+                s_paths[icon.Name] = geometry = StreamGeometry.Parse(data);
+            // Path data is authored on a 24-unit grid, like the font's glyphs.
+            using (context.PushTransform(Matrix.CreateScale(size / 24, size / 24)))
+                context.DrawGeometry(Brushes.White, null, geometry);
+            return;
+        }
+
+        context.DrawImage(GlyphFor(icon.Symbol), new Rect(0, 0, size, size));
     }
 
     /// <summary>
@@ -64,7 +84,7 @@ public static class MarkerIconRenderer
 
         using var target = new RenderTargetBitmap(new PixelSize(pixelSize, pixelSize), new Vector(96, 96));
         using (var context = target.CreateDrawingContext())
-            context.DrawImage(GlyphFor(icon.Symbol), new Rect(0, 0, pixelSize, pixelSize));
+            DrawGlyph(context, icon, pixelSize);
 
         using var stream = new MemoryStream();
         target.Save(stream);

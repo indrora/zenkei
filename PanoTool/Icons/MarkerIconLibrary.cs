@@ -11,7 +11,15 @@ namespace Zenkei.Icons;
 /// <param name="Name">Stable identifier written to the project file (<c>marker: door</c>). Never rename.</param>
 /// <param name="DisplayName">Label shown in the icon picker.</param>
 /// <param name="Symbol">Fluent System Icons glyph that draws it.</param>
-public sealed record MarkerIcon(string Name, string DisplayName, Symbol Symbol);
+public sealed record MarkerIcon(string Name, string DisplayName, Symbol Symbol)
+{
+    /// <summary>
+    /// Optional SVG path data on a 24×24 grid, drawn (filled white) instead of the font
+    /// glyph.  For shapes the icon font only offers inside their own circle, which reads
+    /// as a blob once it is placed on a round badge.
+    /// </summary>
+    public string? PathData { get; init; }
+}
 
 /// <summary>
 /// The built-in set of marker icons, plus the per-marker-type defaults and colours.
@@ -23,11 +31,18 @@ public sealed record MarkerIcon(string Name, string DisplayName, Symbol Symbol);
 /// </summary>
 public static class MarkerIconLibrary
 {
+    // A plain lower-case "i": dot plus rounded stem.  Fluent's Info symbol is an "i"
+    // in a circle; nested in the badge's own disc it turned into a white dot at tree size.
+    private const string InfoGlyph =
+        "M12,3.6 A2,2 0 1 1 12,7.6 A2,2 0 1 1 12,3.6 Z " +
+        "M10.2,10.6 A1,1 0 0 1 11.2,9.6 H12.8 A1,1 0 0 1 13.8,10.6 " +
+        "V19.4 A1,1 0 0 1 12.8,20.4 H11.2 A1,1 0 0 1 10.2,19.4 Z";
+
     /// <summary>All built-in icons in picker order (grouped: information, navigation, links).</summary>
     public static IReadOnlyList<MarkerIcon> All { get; } =
     [
         // ── Information / points of interest ──
-        new("info",       "Info",        Symbol.Info),
+        new("info",       "Info",        Symbol.Info) { PathData = InfoGlyph },
         new("question",   "Question",    Symbol.Question),
         new("important",  "Important",   Symbol.Important),
         new("warning",    "Warning",     Symbol.Warning),

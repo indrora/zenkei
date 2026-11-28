@@ -106,15 +106,26 @@ public partial class MarkerIconTests
         // handy catalogue (kept when ZENKEI_TEST_ARTIFACTS is set), it checks that the
         // glyph lands inside its badge at positions far from the origin, as on the canvas.
         const int cell = 56, columns = 12, radius = 18;
+        const int smallCell = 28, smallRadius = 8;   // the size used in the Explorer tree
         string[] types = ["info", "scene", "link"];
         var icons = MarkerIconLibrary.All;
         var rows  = (icons.Count + columns - 1) / columns * types.Length;
+        var smallColumns = columns * cell / smallCell;
+        var smallRows    = (icons.Count + smallColumns - 1) / smallColumns;
 
         using var sheet = new Avalonia.Media.Imaging.RenderTargetBitmap(
-            new Avalonia.PixelSize(columns * cell, rows * cell), new Avalonia.Vector(96, 96));
+            new Avalonia.PixelSize(columns * cell, rows * cell + smallRows * smallCell), new Avalonia.Vector(96, 96));
         using (var context = sheet.CreateDrawingContext())
         {
-            context.FillRectangle(Avalonia.Media.Brushes.Black, new Avalonia.Rect(0, 0, columns * cell, rows * cell));
+            context.FillRectangle(Avalonia.Media.Brushes.Black,
+                new Avalonia.Rect(0, 0, columns * cell, rows * cell + smallRows * smallCell));
+            for (var i = 0; i < icons.Count; i++)
+            {
+                var center = new Avalonia.Point(
+                    i % smallColumns * smallCell + smallCell / 2.0,
+                    rows * cell + i / smallColumns * smallCell + smallCell / 2.0);
+                MarkerIconRenderer.Draw(context, center, smallRadius, types[i % types.Length], icons[i]);
+            }
             for (var t = 0; t < types.Length; t++)
                 for (var i = 0; i < icons.Count; i++)
                 {
