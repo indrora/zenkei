@@ -173,7 +173,8 @@ public partial class SceneListViewModel : Tool
         if (files.Count == 0) return;
         if (_main.Document.Store == null) return; // defensive: NewDocument and Open* always set a store
 
-        var errors = new List<string>();
+        var errors  = new List<string>();
+        var partial = new List<string>(); // images that are not full panoramas
 
         // Several files picked at once are one undo step.
         using (files.Count > 1 ? _main.UndoStack.BeginGroup($"Add {files.Count} Scenes") : null)
@@ -193,6 +194,9 @@ public partial class SceneListViewModel : Tool
                     continue;
                 }
 
+                if (PartialPanoramaNote(Path.GetFileName(path), bytes, _main.Document.Default) is { } note)
+                    partial.Add(note);
+
                 var scene = new Scene
                 {
                     Id    = id,
@@ -210,6 +214,61 @@ public partial class SceneListViewModel : Tool
 
         if (errors.Count > 0)
             await _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
+        await WarnAboutPartialPanoramasAsync(partial);
+    }
+
+    // ── Partial panoramas ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// One line for the import warning — "name — 4000 × 1000 (perhaps 360° × 90°)" —
+    /// when <paramref name="bytes"/> is an image that is not a full 2:1 panorama; null
+    /// when it is, when its size cannot be read, or when the tour's default coverage
+    /// already fits it (a tour made of such images needs no warning for each one).
+    /// </summary>
+    internal static string? PartialPanoramaNote(string fileName, byte[] bytes, TourDefaults? defaults)
+    {
+        if (bytes == null || bytes.Length == 0) return null;
+        try
+        {
+            using var stream = new MemoryStream(bytes, writable: false);
+            if (ImageInfo.ReadDimensions(stream) is not { } size) return null;
+            if (PanoramaCoverage.LooksFull(size.width, size.height)) return null;
+
+            if (defaults != null && (defaults.Haov != null || defaults.Vaov != null))
+            {
+                var tourWide = new PanoramaCoverage(defaults.Haov ?? 360, defaults.Vaov ?? 180, defaults.VOffset ?? 0);
+                if (tourWide.Fits(size.width, size.height)) return null;
+            }
+
+            var guess = PanoramaCoverage.Suggest(size.width, size.height);
+            return $"{fileName} — {size.width} × {size.height} (perhaps {guess.Haov:0.#}° × {guess.Vaov:0.#}°)";
+        }
+        catch
+        {
+            return null; // an unreadable header is not worth a warning
+        }
+    }
+
+    /// <summary>
+    /// Tells the user which of the images just added are not full panoramas, and what
+    /// to do about it.  The images are in the project regardless; this only warns.
+    /// </summary>
+    private Task WarnAboutPartialPanoramasAsync(IReadOnlyList<string> notes)
+    {
+        if (notes == null || notes.Count == 0) return Task.CompletedTask;
+
+        var one = notes.Count == 1;
+        var message =
+            (one ? "This image is not 2:1, so it is not a full 360° × 180° panorama:"
+                 : "These images are not 2:1, so they are not full 360° × 180° panoramas:")
+            + Environment.NewLine + Environment.NewLine
+            + string.Join(Environment.NewLine, notes)
+            + Environment.NewLine + Environment.NewLine
+            + (one ? "It was added, but it will look stretched until its coverage is set under "
+                   : "They were added, but they will look stretched until their coverage is set under ")
+            + "Panorama Coverage in the scene's properties (or once for the whole tour in Project Settings). "
+            + "The sizes in brackets are only a guess from each image's shape.";
+        return _main.ShowWarningAsync(one ? "Not a full panorama" : "Not full panoramas", message);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedScene))]
@@ -307,6 +366,12 @@ public partial class SceneListViewModel : Tool
             redo: () => SetSceneImage(scene, newKey, newBytes, replacesKey: oldKey),
             undo: () => SetSceneImage(scene, oldKey, oldBytes, replacesKey: newKey),
             scene));
+
+        // A scene that already says what it covers has been dealt with; otherwise warn
+        // as for a newly added image.
+        if (scene.Haov == null && scene.Vaov == null
+            && PartialPanoramaNote(Path.GetFileName(path), newBytes, _main.Document.Default) is { } note)
+            await WarnAboutPartialPanoramasAsync([note]);
     }
 
     /// <summary>Removes a marker from its scene (recorded for undo by the change tracker).</summary>
@@ -585,7 +650,8 @@ public partial class SceneListViewModel : Tool
         if (_main.Document.Store == null) return;
 
         Scene? firstAdded = null;
-        var errors = new List<string>();
+        var errors  = new List<string>();
+        var partial = new List<string>(); // images that are not full panoramas
 
         using (_main.UndoStack.SuppressRecording())
         {
@@ -605,6 +671,8 @@ public partial class SceneListViewModel : Tool
                 };
                 InsertScene(scene, Scenes.Count, bytes);
                 firstAdded ??= scene;
+                if (PartialPanoramaNote(Path.GetFileName(spec.FilePath), bytes, _main.Document.Default) is { } note)
+                    partial.Add(note);
             }
         }
 
@@ -616,6 +684,7 @@ public partial class SceneListViewModel : Tool
 
         if (errors.Count > 0)
             _ = _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
+        _ = WarnAboutPartialPanoramasAsync(partial);
     }
 
     /// <summary>

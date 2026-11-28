@@ -30,13 +30,18 @@ internal static class ViewFramePainter
     /// <param name="image">Where the whole panorama is drawn, in the context's coordinates.</param>
     /// <param name="centerYaw">Yaw of the opening view in degrees (0 = image centre); null to skip the field-of-view frames.</param>
     /// <param name="centerPitch">Pitch of the opening view in degrees (0 = horizon, 90 = up).</param>
+    /// <param name="clip">
+    /// Where drawing is allowed; null for <paramref name="image"/>.  For a partial
+    /// panorama <paramref name="image"/> is the (larger) rectangle the whole sphere
+    /// would occupy, and this is the part of it the picture actually fills.
+    /// </param>
     public static void Draw(DrawingContext context, Rect image, ViewFrame frame,
-        double? centerYaw, double? centerPitch, Style style)
+        double? centerYaw, double? centerPitch, Style style, Rect? clip = null)
     {
         if (context == null || frame.IsEmpty) return;
         if (image.Width <= 0 || image.Height <= 0) return;
 
-        using var clip = context.PushClip(image);
+        using var clipState = context.PushClip(clip ?? image);
 
         double X(double yaw)   => image.X + (Math.Clamp(yaw, -180, 180) + 180.0) / 360.0 * image.Width;
         double Y(double pitch) => image.Y + (90.0 - Math.Clamp(pitch, -90, 90)) / 180.0 * image.Height;

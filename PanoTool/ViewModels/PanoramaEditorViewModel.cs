@@ -231,6 +231,102 @@ public partial class PanoramaEditorViewModel : Document
             RefreshTitle();
         else if (Zenkei.Models.ViewFrame.DependsOn(e.PropertyName))
             NotifyViewFrameChanged();
+        else if (PanoramaCoverage.DependsOn(e.PropertyName))
+            NotifyCoverageChanged();
+        else if (e.PropertyName == nameof(Scene.Image))
+        {
+            _imageSizeKnown = false; // a different picture, possibly of a different shape
+            NotifyCoverageChanged();
+        }
+    }
+
+    // ── Partial panoramas ─────────────────────────────────────────────────────
+
+    /// <summary>
+    /// How much of the sphere this scene's image covers (its own settings, else the
+    /// tour's, else everything).  The canvas places markers by it.
+    /// </summary>
+    public PanoramaCoverage Coverage => PanoramaCoverage.For(Scene, _main.Document.Default);
+
+    // Pixel size of the scene's image, read from its header once per image.
+    private bool _imageSizeKnown;
+    private (int Width, int Height)? _imageSize;
+
+    private (int Width, int Height)? ImageSize
+    {
+        get
+        {
+            if (_imageSizeKnown) return _imageSize;
+            _imageSizeKnown = true;
+            _imageSize = null;
+            try
+            {
+                var store = _main.Document.Store;
+                if (store != null && !string.IsNullOrEmpty(Scene.Image))
+                {
+                    using var stream = store.GetImageStream(Scene.Image);
+                    if (stream != null) _imageSize = Zenkei.Controls.ImageInfo.ReadDimensions(stream);
+                }
+            }
+            catch
+            {
+                // Unreadable header: size unknown, so no banner rather than a wrong one.
+            }
+            return _imageSize;
+        }
+    }
+
+    /// <summary>
+    /// Text for the banner above the canvas when the image is not a full 360° × 180°
+    /// panorama; null for an ordinary 2:1 image (or one whose size cannot be read).
+    /// </summary>
+    public string? CoverageBanner
+    {
+        get
+        {
+            if (ImageSize is not { } size || PanoramaCoverage.LooksFull(size.Width, size.Height)) return null;
+            var cover = Coverage;
+            var shape = $"{size.Width} × {size.Height}";
+
+            if (!PanoramaCoverage.IsSetFor(Scene, _main.Document.Default))
+            {
+                var guess = PanoramaCoverage.Suggest(size.Width, size.Height);
+                return $"This image is {shape}, not 2:1, so it is not a full 360° × 180° panorama. "
+                     + "Until its coverage is set (Properties ▸ Panorama Coverage) it is shown and exported "
+                     + "stretched over the whole sphere. "
+                     + $"A first guess from its shape: {guess.Haov:0.#}° wide by {guess.Vaov:0.#}° tall.";
+            }
+            if (!cover.Fits(size.Width, size.Height))
+            {
+                return $"This image is {shape}, but its coverage is set to {cover.Haov:0.#}° × {cover.Vaov:0.#}°, "
+                     + "which is a different shape: it will look stretched in the tour.";
+            }
+            var offset = Math.Abs(cover.VOffset) < 0.05 ? "" :
+                $", centred {Math.Abs(cover.VOffset):0.#}° {(cover.VOffset > 0 ? "above" : "below")} the horizon";
+            return $"Partial panorama: {cover.Haov:0.#}° wide by {cover.Vaov:0.#}° tall{offset}.";
+        }
+    }
+
+    /// <summary>
+    /// True when <see cref="CoverageBanner"/> describes a problem (coverage missing, or
+    /// not matching the image) rather than just stating what the image covers.
+    /// </summary>
+    public bool CoverageBannerIsWarning
+    {
+        get
+        {
+            if (ImageSize is not { } size || PanoramaCoverage.LooksFull(size.Width, size.Height)) return false;
+            return !PanoramaCoverage.IsSetFor(Scene, _main.Document.Default)
+                || !Coverage.Fits(size.Width, size.Height);
+        }
+    }
+
+    /// <summary>Tells the canvas and the banner that the image or its coverage changed.</summary>
+    public void NotifyCoverageChanged()
+    {
+        OnPropertyChanged(nameof(Coverage));
+        OnPropertyChanged(nameof(CoverageBanner));
+        OnPropertyChanged(nameof(CoverageBannerIsWarning));
     }
 
     /// <summary>

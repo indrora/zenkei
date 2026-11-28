@@ -980,7 +980,10 @@ public partial class MainWindowViewModel : ViewModelBase
             // inherited values — placeholders, mini-maps, the canvases — must catch up.
             Properties.RefreshInherited();
             foreach (var editor in _editors.Values)
+            {
                 editor.NotifyViewFrameChanged();
+                editor.NotifyCoverageChanged();
+            }
         }
     }
 
@@ -1437,6 +1440,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task ShowError(string title, string message)
     {
         AppLog.Error($"{title}: {message}");
+        if (ShowErrorDelegate != null)
+            await ShowErrorDelegate(title, message);
+    }
+
+    /// <summary>
+    /// Tells the user about something that worked but needs their attention.  Same
+    /// message box as an error, logged as a warning rather than an error.
+    /// </summary>
+    public async Task ShowWarningAsync(string title, string message)
+    {
+        AppLog.Warn($"{title}: {message}");
         if (ShowErrorDelegate != null)
             await ShowErrorDelegate(title, message);
     }

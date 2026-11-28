@@ -125,7 +125,14 @@ public static class PannellumExporter
             // Tiled: a pyramid under tiles/<id>/ replaces the single image.  If the
             // image cannot be tiled (undecodable, tiny) it is exported whole instead.
             CubeTiler.Result? tiles = null;
-            if (options.Tiles)
+            // A partial panorama cannot be cut into cube faces (and the viewer's coverage
+            // settings only apply to a single image), so it is always exported whole.
+            var partial = !PanoramaCoverage.For(scene, doc.Default).IsFull;
+            if (options.Tiles && partial)
+            {
+                log?.Invoke($"Note: scene '{id}' is a partial panorama, so it is exported as one image (not tiled).");
+            }
+            else if (options.Tiles)
             {
                 try
                 {

@@ -180,7 +180,7 @@ public class ViewerDefaultsTests
         // One box per setting, in the same grid the Properties panel uses.
         var grid  = dialog.GetVisualDescendants().OfType<ZenkeiPropertyGrid>().Single();
         var boxes = grid.GetVisualDescendants().OfType<NumericUpDown>().ToArray();
-        Assert.Equal(12, boxes.Length); // field of view + the eleven optional numbers
+        Assert.Equal(15, boxes.Length); // field of view + the fourteen optional numbers
         Assert.Single(grid.GetVisualDescendants().OfType<CheckBox>()); // show compass
 
         // The one that is set (Widest View) offers a reset; the unset ones do not.

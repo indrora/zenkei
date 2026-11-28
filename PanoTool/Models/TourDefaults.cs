@@ -142,6 +142,31 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
     [Category("Horizon"), Description("Corrects panoramas whose horizon is rolled to one side")]
     public double? HorizonRoll { get => _horizonRoll; set { _horizonRoll = value; Notify(); } }
 
+    // ── Partial panoramas ──────────────────────────────────────────────────────
+    // An image that is not a full 360° × 180° panorama needs to say how much it covers,
+    // or it is stretched over the whole sphere.  See PanoramaCoverage.
+
+    private double? _haov;
+    [Degrees, Range(1.0, 360.0)]
+    [Undoable("Change Default Panorama Coverage")]
+    [DisplayName("Horizontal Coverage")]
+    [Category("Panorama Coverage"), Description("How many degrees the tour's images span left to right, when they are all partial panoramas of the same kind; empty for a full circle (360°)")]
+    public double? Haov { get => _haov; set { _haov = value; Notify(); } }
+
+    private double? _vaov;
+    [Degrees, Range(1.0, 180.0)]
+    [Undoable("Change Default Panorama Coverage")]
+    [DisplayName("Vertical Coverage")]
+    [Category("Panorama Coverage"), Description("How many degrees the tour's images span top to bottom; empty for straight up to straight down (180°)")]
+    public double? Vaov { get => _vaov; set { _vaov = value; Notify(); } }
+
+    private double? _vOffset;
+    [Degrees, Range(-90.0, 90.0)]
+    [Undoable("Change Default Panorama Coverage")]
+    [DisplayName("Vertical Offset")]
+    [Category("Panorama Coverage"), Description("Pitch of the images' centre line, when they are not centred on the horizon")]
+    public double? VOffset { get => _vOffset; set { _vOffset = value; Notify(); } }
+
     // ── Copying (Project Settings edits a working copy) ───────────────────────
 
     /// <summary>An independent copy with the same values and no subscribers.</summary>
@@ -194,5 +219,8 @@ public static class ViewerSettingTable
         ("northOffset",               s => s.NorthOffset,               (s, v) => s.NorthOffset = v),
         ("horizonPitch",              s => s.HorizonPitch,              (s, v) => s.HorizonPitch = v),
         ("horizonRoll",               s => s.HorizonRoll,               (s, v) => s.HorizonRoll = v),
+        ("haov",                      s => s.Haov,                      (s, v) => s.Haov = v),
+        ("vaov",                      s => s.Vaov,                      (s, v) => s.Vaov = v),
+        ("vOffset",                   s => s.VOffset,                   (s, v) => s.VOffset = v),
     ];
 }

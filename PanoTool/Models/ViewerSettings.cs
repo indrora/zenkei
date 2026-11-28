@@ -21,4 +21,9 @@ public interface IViewerSettings
     double? NorthOffset { get; set; }
     double? HorizonPitch { get; set; }
     double? HorizonRoll { get; set; }
+
+    // Partial panoramas: how much of the sphere the image covers (see PanoramaCoverage).
+    double? Haov { get; set; }
+    double? Vaov { get; set; }
+    double? VOffset { get; set; }
 }

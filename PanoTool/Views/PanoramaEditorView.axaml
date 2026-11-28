@@ -6,8 +6,37 @@
              x:Class="Zenkei.Views.PanoramaEditorView"
              x:DataType="vm:PanoramaEditorViewModel">
 
-  <Grid>
+  <UserControl.Styles>
+    <!-- The banner over a partial panorama: plain for "this is what it covers",
+         amber while something still needs fixing. -->
+    <Style Selector="Border.coverageBanner">
+      <Setter Property="Background" Value="#33405A"/>
+    </Style>
+    <Style Selector="Border.coverageBanner.warning">
+      <Setter Property="Background" Value="#7A5200"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Grid RowDefinitions="Auto,*">
+    <!-- Shown only for images that are not full 360° × 180° panoramas. -->
+    <Border x:Name="CoverageBanner" Grid.Row="0" Classes="coverageBanner"
+            Classes.warning="{Binding CoverageBannerIsWarning}"
+            Padding="10,6"
+            IsVisible="{Binding CoverageBanner, Converter={x:Static ObjectConverters.IsNotNull}}">
+      <DockPanel>
+        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Warning" FontSize="16" Foreground="White"
+                       VerticalAlignment="Top" Margin="0,1,8,0"
+                       IsVisible="{Binding CoverageBannerIsWarning}"/>
+        <ic:SymbolIcon DockPanel.Dock="Left" Symbol="Info" FontSize="16" Foreground="White"
+                       VerticalAlignment="Top" Margin="0,1,8,0"
+                       IsVisible="{Binding !CoverageBannerIsWarning}"/>
+        <TextBlock Text="{Binding CoverageBanner}" Foreground="White" FontSize="12"
+                   TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel>
+    </Border>
+
     <controls:PanoramaCanvas
+        Grid.Row="1"
         x:Name="Canvas"
         Scene="{Binding Scene}"
         SelectedMarker="{Binding SelectedMarker}"
@@ -18,7 +47,7 @@
          The buttons run the same view-model commands as View ▸ Zoom …. -->
     <!-- The HUD has its own dark backdrop, so its controls use the dark theme whatever
          the application theme is; otherwise they turn dark-on-dark in the light theme. -->
-    <ThemeVariantScope RequestedThemeVariant="Dark"
+    <ThemeVariantScope Grid.Row="1" RequestedThemeVariant="Dark"
                        HorizontalAlignment="Right" VerticalAlignment="Top">
     <Border Background="#CC181828" CornerRadius="4" Margin="8"
             Padding="6,4">

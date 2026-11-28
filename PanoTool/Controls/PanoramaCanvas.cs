@@ -380,10 +380,19 @@ public class PanoramaCanvas : Control
             // yaw/pitch map in Properties is where this is always shown.
             if (DataContext is PanoramaEditorViewModel { ShowViewFrame: true } frameVm)
             {
-                ViewFramePainter.Draw(context, dest, frameVm.ViewFrame,
+                // The painter works on the whole sphere; a partial panorama fills only
+                // part of that rectangle, and the drawing is clipped to the picture.
+                var cover   = CurrentCoverage();
+                var sphereW = dest.Width  * 360.0 / cover.Haov;
+                var sphereH = dest.Height * 180.0 / cover.Vaov;
+                var sphere  = new Rect(
+                    dest.X - (sphereW - dest.Width) / 2.0,
+                    dest.Y - (90.0 - (cover.VOffset + cover.Vaov / 2.0)) / 180.0 * sphereH,
+                    sphereW, sphereH);
+                ViewFramePainter.Draw(context, sphere, frameVm.ViewFrame,
                     Scene.Initial.Yaw * 180.0 / Math.PI,
                     90.0 - Scene.Initial.Pitch * 180.0 / Math.PI,
-                    ViewFramePainter.Style.Photo);
+                    ViewFramePainter.Style.Photo, clip: dest);
             }
 
             // Snapshot to a list so a concurrent edit can't disrupt enumeration
@@ -433,11 +442,21 @@ public class PanoramaCanvas : Control
 
     // ── Coordinate helpers ────────────────────────────────────────────────────
 
+    // PanoramaCoverage knows which part of the sphere the image shows; for a full
+    // panorama that is all of it.  Directions a partial image does not show map to
+    // points outside the image.
+
+    /// <summary>How much of the sphere the scene's image covers; full when unknown.</summary>
+    private PanoramaCoverage CurrentCoverage() =>
+        DataContext is PanoramaEditorViewModel vm ? vm.Coverage : PanoramaCoverage.Full;
+
     private (float x, float y) CoordsToCanvas(double yaw, double pitch)
     {
         if (_bitmap == null) return (0, 0);
-        var px = (float)((yaw + Math.PI) / (2 * Math.PI) * _imgW);
-        var py = (float)(pitch / Math.PI * _imgH);
+        // Internal pitch counts down from straight up; the viewer's up from the horizon.
+        var (fx, fy) = CurrentCoverage().ToImage(yaw * 180.0 / Math.PI, 90.0 - pitch * 180.0 / Math.PI);
+        var px = (float)(fx * _imgW);
+        var py = (float)(fy * _imgH);
         return (px * _scale + _offX, py * _scale + _offY);
     }
 
@@ -448,8 +467,9 @@ public class PanoramaCanvas : Control
         var imgY = ((float)pt.Y - _offY) / _scale;
         imgX = Math.Clamp(imgX, 0, _imgW);
         imgY = Math.Clamp(imgY, 0, _imgH);
-        var yaw = imgX / _imgW * 2 * Math.PI - Math.PI;
-        var pitch = imgY / _imgH * Math.PI;
+        var (yawDeg, pitchDeg) = CurrentCoverage().FromImage(imgX / _imgW, imgY / _imgH);
+        var yaw   = yawDeg * Math.PI / 180.0;
+        var pitch = (90.0 - pitchDeg) * Math.PI / 180.0;
         return (yaw, pitch);
     }
 
@@ -658,9 +678,10 @@ public class PanoramaCanvas : Control
             RestoreFromDoc();
             InvalidateVisual();
         }
-        else if (e.PropertyName == nameof(PanoramaEditorViewModel.ViewFrame))
+        else if (e.PropertyName is nameof(PanoramaEditorViewModel.ViewFrame)
+                               or nameof(PanoramaEditorViewModel.Coverage))
         {
-            InvalidateVisual(); // a limit or field of view changed
+            InvalidateVisual(); // a limit, the field of view or the image's coverage changed
         }
         else if (e.PropertyName == nameof(PanoramaEditorViewModel.IsPreCaching))
         {

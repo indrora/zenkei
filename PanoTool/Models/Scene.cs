@@ -202,6 +202,31 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     [Category("Horizon"), Description("Corrects a panorama whose horizon is rolled to one side")]
     public double? HorizonRoll { get => _horizonRoll; set { _horizonRoll = value; OnPropertyChanged(); } }
 
+    // ── Partial panoramas ──────────────────────────────────────────────────────
+    // An image that is not a full 360° × 180° panorama needs to say how much it covers,
+    // or it is stretched over the whole sphere.  See PanoramaCoverage.
+
+    private double? _haov;
+    [Degrees, Range(1.0, 360.0)]
+    [Undoable("Change Panorama Coverage")]
+    [DisplayName("Horizontal Coverage")]
+    [Category("Panorama Coverage"), Description("How many degrees the image spans left to right; empty for a full circle (360°)")]
+    public double? Haov { get => _haov; set { _haov = value; OnPropertyChanged(); } }
+
+    private double? _vaov;
+    [Degrees, Range(1.0, 180.0)]
+    [Undoable("Change Panorama Coverage")]
+    [DisplayName("Vertical Coverage")]
+    [Category("Panorama Coverage"), Description("How many degrees the image spans top to bottom; empty for straight up to straight down (180°)")]
+    public double? Vaov { get => _vaov; set { _vaov = value; OnPropertyChanged(); } }
+
+    private double? _vOffset;
+    [Degrees, Range(-90.0, 90.0)]
+    [Undoable("Change Panorama Coverage")]
+    [DisplayName("Vertical Offset")]
+    [Category("Panorama Coverage"), Description("Pitch of the image's centre line, for an image that is not centred on the horizon")]
+    public double? VOffset { get => _vOffset; set { _vOffset = value; OnPropertyChanged(); } }
+
     // Get-only: the tree, the canvas and the undo tracker subscribe to this instance,
     // so it must never be swapped for another collection.
     [Browsable(false)]
