@@ -30,6 +30,13 @@ public partial class YawPitchControl : UserControl
         }
     }
 
+    /// <summary>View limits (and field of view) drawn on the map; null for a plain map.</summary>
+    public ViewFrame? Frame
+    {
+        get => _map.Frame;
+        set => _map.Frame = value;
+    }
+
     /// <summary>
     /// Raised whenever the user changes the position — either by dragging the map
     /// or by editing a NUD.  Not raised during programmatic <see cref="SetYawPitch"/> calls.

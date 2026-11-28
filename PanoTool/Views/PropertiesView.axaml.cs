@@ -27,6 +27,7 @@ public partial class PropertiesView : UserControl
             grid.CustomIconNames     = () => vm.CustomIconNames;
             grid.IconImporter        = vm.ImportMarkerIconAsync;
             grid.InheritedValueProvider = vm.InheritedValue;
+            grid.ViewFrameProvider      = vm.ViewFrameFor;
         }
     }
 }

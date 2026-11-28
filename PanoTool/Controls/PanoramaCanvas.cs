@@ -374,6 +374,17 @@ public class PanoramaCanvas : Control
 
         if (Scene != null)
         {
+            // What visitors can see: out-of-reach parts dimmed, and the opening view's
+            // field of view framed around the initial-view marker.  Under the markers,
+            // so they stay easy to grab.
+            if (DataContext is PanoramaEditorViewModel frameVm)
+            {
+                ViewFramePainter.Draw(context, dest, frameVm.ViewFrame,
+                    Scene.Initial.Yaw * 180.0 / Math.PI,
+                    90.0 - Scene.Initial.Pitch * 180.0 / Math.PI,
+                    ViewFramePainter.Style.Photo);
+            }
+
             // Snapshot to a list so a concurrent edit can't disrupt enumeration
             foreach (var m in Scene.Markers.ToList())
                 DrawMarker(context, m, m == SelectedMarker);
@@ -645,6 +656,10 @@ public class PanoramaCanvas : Control
         {
             RestoreFromDoc();
             InvalidateVisual();
+        }
+        else if (e.PropertyName == nameof(PanoramaEditorViewModel.ViewFrame))
+        {
+            InvalidateVisual(); // a limit or field of view changed
         }
         else if (e.PropertyName == nameof(PanoramaEditorViewModel.IsPreCaching))
         {

@@ -229,7 +229,18 @@ public partial class PanoramaEditorViewModel : Document
     {
         if (e.PropertyName == nameof(Scene.Title))
             RefreshTitle();
+        else if (Zenkei.Models.ViewFrame.DependsOn(e.PropertyName))
+            NotifyViewFrameChanged();
     }
+
+    /// <summary>
+    /// What visitors can see of this scene — its view limits and opening field of view,
+    /// with the tour's defaults filled in — for the canvas to draw over the panorama.
+    /// </summary>
+    public ViewFrame ViewFrame => ViewFrame.For(Scene, _main.Document.Default, withFieldOfView: true);
+
+    /// <summary>Tells the canvas the frame changed (a scene setting, or a tour default).</summary>
+    public void NotifyViewFrameChanged() => OnPropertyChanged(nameof(ViewFrame));
 
     // A marker can leave the scene through several doors (canvas, tree, Properties,
     // undo of an add).  Whatever the route, never keep a deleted marker selected.

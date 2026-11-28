@@ -22,7 +22,7 @@ namespace Zenkei.Tests;
 
 /// <summary>
 /// Tour-wide viewer defaults: the settings themselves, how scenes inherit and override
-/// them, and the reset-to-default cells.
+/// them, the reset-to-default cells, and the view frame drawn in the point editors.
 /// </summary>
 public class ViewerDefaultsTests
 {
@@ -330,6 +330,126 @@ public class ViewerDefaultsTests
         Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.Title)));       // not an inherited setting
         Assert.Null(vm.Properties.InheritedValue(new InfoMarker(), nameof(Scene.HFov)));
         window.Close();
+    }
+
+    // ── View frame ────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ViewFrame_UsesTheScenesValues_ThenTheTours()
+    {
+        var defaults = new TourDefaults { HFov = 100, MinPitch = -40, MaxHFov = 110 };
+        var scene    = new Scene { Id = "lobby", MinYaw = -90, MinPitch = -10 };
+
+        var limits = ViewFrame.For(scene, defaults, withFieldOfView: false);
+        Assert.Equal(new ViewFrame(-90, null, -10, null), limits);
+
+        var full = ViewFrame.For(scene, defaults, withFieldOfView: true);
+        Assert.Equal(100, full.HFov);     // the tour's
+        Assert.Null(full.MinHFov);
+        Assert.Equal(110, full.MaxHFov);
+
+        scene.HFov = 80;
+        Assert.Equal(80, ViewFrame.For(scene, defaults, withFieldOfView: true).HFov);
+
+        Assert.True(ViewFrame.For(new Scene(), null, withFieldOfView: false).IsEmpty);
+        // 90° across on a 16:9 screen is a little under 59° tall.
+        Assert.Equal(58.7, ViewFrame.VerticalFov(90), 1);
+    }
+
+    [AvaloniaFact]
+    public async Task PointEditor_ShowsTheOpeningViewsFrame_AndFollowsEdits()
+    {
+        var (window, vm, scene) = await ShowEditorAsync();
+
+        // The scene's opening view: always has a field of view to show (the tour's 120°).
+        var map = InProperties<YawPitchControl>(window).Single();
+        Assert.Equal(new ViewFrame(null, null, null, null, HFov: 120), map.Frame);
+
+        scene.MinYaw = -90; // typed into its box further down the panel
+        scene.HFov   = 80;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new ViewFrame(-90, null, null, null, HFov: 80), map.Frame);
+
+        // A tour default reaches it as well (the panel rebuilds its cells for that).
+        vm.Document.Default.MaxPitch = 60;
+        Dispatcher.UIThread.RunJobs();
+        map = InProperties<YawPitchControl>(window).Single();
+        Assert.Equal(new ViewFrame(-90, null, null, 60, HFov: 80), map.Frame);
+        SaveFrame(window, "point-editor-view-frame.png");
+
+        // A marker's position map shows where visitors can look, but no field of view.
+        vm.GetOrCreateEditor(scene).AddInfoMarkerCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        map = InProperties<YawPitchControl>(window).Single();
+        Assert.Equal(new ViewFrame(-90, null, null, 60), map.Frame);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Canvas_IsToldWhenTheFrameChanges_ByTheSceneOrTheTour()
+    {
+        var (window, vm, scene) = await ShowEditorAsync();
+        var editor = vm.GetOrCreateEditor(scene);
+        var notified = 0;
+        editor.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(PanoramaEditorViewModel.ViewFrame)) notified++; };
+
+        scene.MaxYaw = 100;
+        Assert.Equal(1, notified);
+        Assert.Equal(100, editor.ViewFrame.MaxYaw);
+
+        vm.Document.Default.MinPitch = -30;
+        Assert.Equal(2, notified);
+        Assert.Equal(-30, editor.ViewFrame.MinPitch);
+
+        scene.Title = "Not a view setting";
+        vm.Document.Default.FirstScene = scene.Id;
+        Assert.Equal(2, notified);
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void ViewFramePainter_ShadesWhatIsOutOfReach_AndFramesTheOpeningView()
+    {
+        // A 360 × 180 picture: one pixel per degree, so positions are easy to read.
+        const int w = 360, h = 180;
+        using var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(w, h), new Vector(96, 96));
+        using (var context = target.CreateDrawingContext())
+        {
+            context.FillRectangle(Brushes.White, new Rect(0, 0, w, h));
+            ViewFramePainter.Draw(context, new Rect(0, 0, w, h),
+                new ViewFrame(MinYaw: -90, MaxYaw: null, MinPitch: null, MaxPitch: 45, HFov: 60),
+                centerYaw: 0, centerPitch: 0, ViewFramePainter.Style.Photo);
+        }
+        using var stream = new MemoryStream();
+        target.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        using var bitmap = SKBitmap.Decode(stream.ToArray());
+
+        static bool IsWhite(SKColor c) => c.Red > 245 && c.Green > 245 && c.Blue > 245;
+
+        Assert.False(IsWhite(bitmap.GetPixel(40, 120)));   // yaw −140°: left of the limit, dimmed
+        Assert.False(IsWhite(bitmap.GetPixel(200, 20)));   // pitch 70°: above the limit, dimmed
+        Assert.True(IsWhite(bitmap.GetPixel(120, 120)));   // yaw −60°, pitch −30°: reachable, untouched
+        Assert.True(IsWhite(bitmap.GetPixel(330, 150)));   // no right or lower limit was given
+
+        // The opening view: 60° wide around the centre, so its sides are at x = 150 and 210.
+        Assert.False(IsWhite(bitmap.GetPixel(150, 90)));
+        Assert.False(IsWhite(bitmap.GetPixel(210, 90)));
+        Assert.True(IsWhite(bitmap.GetPixel(180, 80)));    // inside the frame: clear
+
+        // Limits given the wrong way round are not drawn at all.
+        using var target2 = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(w, h), new Vector(96, 96));
+        using (var context = target2.CreateDrawingContext())
+        {
+            context.FillRectangle(Brushes.White, new Rect(0, 0, w, h));
+            ViewFramePainter.Draw(context, new Rect(0, 0, w, h),
+                new ViewFrame(MinYaw: 90, MaxYaw: -90, MinPitch: null, MaxPitch: null),
+                null, null, ViewFramePainter.Style.Photo);
+        }
+        using var stream2 = new MemoryStream();
+        target2.Save(stream2, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        using var bitmap2 = SKBitmap.Decode(stream2.ToArray());
+        Assert.True(IsWhite(bitmap2.GetPixel(20, 90)));
+        Assert.True(IsWhite(bitmap2.GetPixel(340, 90)));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

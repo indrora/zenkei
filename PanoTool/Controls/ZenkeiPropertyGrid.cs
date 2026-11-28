@@ -42,13 +42,20 @@ public class ZenkeiPropertyGrid : PGControl
     /// </summary>
     public Func<object, string, object?>? InheritedValueProvider { get; set; }
 
+    /// <summary>
+    /// What visitors can see around a yaw/pitch property of the edited object, for its
+    /// mini-map — (object, property name) → frame, or null; set by PropertiesView.
+    /// </summary>
+    public Func<object, string, Zenkei.Models.ViewFrame?>? ViewFrameProvider { get; set; }
+
     public ZenkeiPropertyGrid()
     {
         // Factories is initialised in PropertyGrid() before InitializeComponent,
         // so appending in the derived constructor body is safe.
         // YawPitchCellFactory (priority 2000) must be registered before
         // DegreeCellFactory (priority 1000) so it wins for YawPitch properties.
-        Factories.AddFactory(new YawPitchCellFactory());
+        Factories.AddFactory(new YawPitchCellFactory(
+            (target, property) => ViewFrameProvider?.Invoke(target, property)));
         Factories.AddFactory(new DegreeCellFactory(
             (target, property) => InheritedValueProvider?.Invoke(target, property)));
         // InheritableBoolCellFactory renders bool? (follow the default / on / off).

@@ -960,6 +960,8 @@ public partial class MainWindowViewModel : ViewModelBase
             // A viewer default changed (Project Settings, or undo of it): whatever shows
             // inherited values — placeholders, mini-maps, the canvases — must catch up.
             Properties.RefreshInherited();
+            foreach (var editor in _editors.Values)
+                editor.NotifyViewFrameChanged();
         }
     }
 

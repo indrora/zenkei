@@ -68,6 +68,24 @@ public partial class PropertiesViewModel : Tool
     }
 
     /// <summary>
+    /// What visitors can see around a yaw/pitch property, for its mini-map: a scene's
+    /// opening view gets the limits and the field of view, a marker's position the
+    /// limits of the scene it is in.  Null when there is nothing to show.
+    /// </summary>
+    public ViewFrame? ViewFrameFor(object target, string propertyName)
+    {
+        var defaults = _main.Document.Default;
+        ViewFrame frame;
+        if (target is Scene scene && propertyName == nameof(Scene.InitialPosition))
+            frame = ViewFrame.For(scene, defaults, withFieldOfView: true);
+        else if (target is MarkerBase && _scene != null)
+            frame = ViewFrame.For(_scene, defaults, withFieldOfView: false);
+        else
+            return null;
+        return frame.IsEmpty ? null : frame;
+    }
+
+    /// <summary>
     /// Rebuilds the grid for the current subject.  Called when a tour default changed,
     /// so placeholders and mini-maps that show inherited values catch up.
     /// </summary>

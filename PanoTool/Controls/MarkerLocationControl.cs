@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
 using Avalonia.Media;
+using Zenkei.Models;
 
 namespace Zenkei.Controls;
 
@@ -14,6 +15,9 @@ namespace Zenkei.Controls;
 ///
 /// Both properties default to TwoWay so a plain {Binding} round-trips back
 /// to the ViewModel without needing an explicit Mode.
+///
+/// An optional <see cref="Frame"/> is drawn underneath the dot: the parts of the
+/// panorama visitors cannot reach, and (for an opening view) the field of view.
 /// </summary>
 public class MarkerLocationControl : Control
 {
@@ -25,14 +29,20 @@ public class MarkerLocationControl : Control
         AvaloniaProperty.Register<MarkerLocationControl, double>(
             nameof(Pitch), Math.PI / 2, defaultBindingMode: BindingMode.TwoWay);
 
+    public static readonly StyledProperty<ViewFrame?> FrameProperty =
+        AvaloniaProperty.Register<MarkerLocationControl, ViewFrame?>(nameof(Frame));
+
     public double Yaw   { get => GetValue(YawProperty);   set => SetValue(YawProperty,   value); }
     public double Pitch { get => GetValue(PitchProperty); set => SetValue(PitchProperty, value); }
+
+    /// <summary>View limits (and field of view) to draw; null for a plain map.</summary>
+    public ViewFrame? Frame { get => GetValue(FrameProperty); set => SetValue(FrameProperty, value); }
 
     private bool _dragging;
 
     static MarkerLocationControl()
     {
-        AffectsRender<MarkerLocationControl>(YawProperty, PitchProperty);
+        AffectsRender<MarkerLocationControl>(YawProperty, PitchProperty, FrameProperty);
         ClipToBoundsProperty.OverrideDefaultValue<MarkerLocationControl>(true);
     }
 
@@ -63,6 +73,17 @@ public class MarkerLocationControl : Control
         var accent = new Pen(new SolidColorBrush(Color.FromRgb(65, 65, 85)), 1);
         ctx.DrawLine(accent, new Point(0,     h / 2), new Point(w,     h / 2));
         ctx.DrawLine(accent, new Point(w / 2, 0),     new Point(w / 2, h));
+
+        // What visitors can reach, and how much the opening view takes in.  The frame
+        // carries a field of view only when this map edits a scene's opening view.
+        if (Frame is { IsEmpty: false } frame)
+        {
+            var withFov = frame.HFov != null || frame.MinHFov != null || frame.MaxHFov != null;
+            ViewFramePainter.Draw(ctx, new Rect(Bounds.Size), frame,
+                withFov ? Yaw * 180.0 / Math.PI : null,
+                withFov ? 90.0 - Pitch * 180.0 / Math.PI : null,
+                ViewFramePainter.Style.Schematic);
+        }
 
         // Border
         ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromRgb(85, 85, 100)), 1),
