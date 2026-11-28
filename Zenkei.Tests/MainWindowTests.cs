@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xunit;
@@ -81,6 +82,16 @@ public class MainWindowTests
             item.IsExpanded = true;
 
         Capture(window, "main-window");
+
+        // Menus open as overlays on the headless platform, so they show up in the frame.
+        foreach (var top in window.GetVisualDescendants().OfType<Menu>().First()
+                     .GetLogicalChildren().OfType<MenuItem>())
+        {
+            top.IsSubMenuOpen = true;
+            Capture(window, "menu-" + (top.Header?.ToString() ?? "").Replace("_", "").ToLowerInvariant());
+            top.IsSubMenuOpen = false;
+            Dispatcher.UIThread.RunJobs();
+        }
 
         window.Close();
     }

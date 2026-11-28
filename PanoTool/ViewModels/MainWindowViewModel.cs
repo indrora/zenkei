@@ -114,6 +114,9 @@ public partial class MainWindowViewModel : ViewModelBase
     public Func<Task<NewProjectOptions?>>?                    NewProjectDialogDelegate { get; set; }
     /// doc, sceneIds → true if user clicked OK (changes applied to doc)
     public Func<TourDocument, IEnumerable<string>, Task<bool>>? ProjectSettingsDialogDelegate { get; set; }
+    public Func<Task>?                                        AboutDialogDelegate     { get; set; }
+    /// Asks the window to close (it confirms unsaved changes itself).
+    public Action?                                            CloseWindowDelegate     { get; set; }
 
     public MainWindowViewModel()
     {
@@ -136,6 +139,32 @@ public partial class MainWindowViewModel : ViewModelBase
         DockFactory.InitLayout(Layout);
 
         SceneList.LoadFromDocument(Document);
+
+        // Menu / toolbar commands depend on what is selected.
+        SceneList.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SceneListViewModel.SelectedScene))
+                NotifySceneCommands();
+        };
+        SceneList.Scenes.CollectionChanged += (_, _) =>
+        {
+            NotifySceneCommands();
+            OnPropertyChanged(nameof(StatusText));
+        };
+        Properties.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PropertiesViewModel.Subject))
+                DeleteMarkerCommand.NotifyCanExecuteChanged();
+        };
+        // Clicking an editor tab makes that scene the current one everywhere.
+        DockFactory.ActiveDockableChanged += (_, e) =>
+        {
+            if (e.Dockable is PanoramaEditorViewModel editor)
+                OnEditorActivated(editor);
+        };
+
+        SettingsService.RecentFilesChanged += RefreshRecentFiles;
+        RefreshRecentFiles();
 
         _memTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _memTimer.Tick += (_, _) => UpdateMemoryUsage();
@@ -170,11 +199,164 @@ public partial class MainWindowViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Forwards to SceneListViewModel.AddImageCommand for toolbar binding.</summary>
-    public ICommand AddSceneCommand    => SceneList.AddImageCommand;
-    public ICommand RemoveSceneCommand => SceneList.RemoveSceneCommand;
+    // ── Commands on the current scene's editor (menus, toolbar, shortcuts) ────
+    // Scene-list commands (add / remove / move / rename …) are bound straight to
+    // SceneList.*Command; the ones below need the editor of the selected scene.
 
-    public ICommand ZoomFitCommand => new RelayCommand(() => { });
+    private bool HasCurrentScene   => SceneList.SelectedScene != null;
+    private bool HasSeveralScenes  => SceneList.Scenes.Count > 1;
+    private bool CanDeleteMarker   => Properties.CanDeleteMarker;
+
+    /// <summary>
+    /// Runs <paramref name="action"/> on the selected scene's editor, bringing its tab
+    /// to the front first so the result is visible (the tab may have been closed).
+    /// </summary>
+    private void WithCurrentEditor(Action<PanoramaEditorViewModel> action)
+    {
+        var scene = SceneList.SelectedScene;
+        if (scene == null) return;
+        OpenScene(scene);
+        action(GetOrCreateEditor(scene));
+    }
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void AddInfoMarker() => WithCurrentEditor(e => e.AddInfoMarkerCommand.Execute(null));
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void AddSceneMarker() => WithCurrentEditor(e => e.AddSceneMarkerCommand.Execute(null));
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void AddLinkMarker() => WithCurrentEditor(e => e.AddLinkMarkerCommand.Execute(null));
+
+    /// Deletes the marker shown in Properties (the selected one).
+    [RelayCommand(CanExecute = nameof(CanDeleteMarker))]
+    private void DeleteMarker() => Properties.DeleteSelectedMarkerCommand.Execute(null);
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void ZoomIn() => WithCurrentEditor(e => e.ZoomInCommand.Execute(null));
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void ZoomOut() => WithCurrentEditor(e => e.ZoomOutCommand.Execute(null));
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void ZoomActual() => WithCurrentEditor(e => e.ZoomActualCommand.Execute(null));
+
+    [RelayCommand(CanExecute = nameof(HasCurrentScene))]
+    private void ZoomFit() => WithCurrentEditor(e => e.PanZoomScale = null);
+
+    [RelayCommand(CanExecute = nameof(HasSeveralScenes))]
+    private void NextScene() => StepScene(+1);
+
+    [RelayCommand(CanExecute = nameof(HasSeveralScenes))]
+    private void PreviousScene() => StepScene(-1);
+
+    /// Selects the next/previous scene in tour order, wrapping at the ends.
+    private void StepScene(int direction)
+    {
+        var scenes = SceneList.Scenes;
+        if (scenes.Count == 0) return;
+        var current = SceneList.SelectedScene != null ? scenes.IndexOf(SceneList.SelectedScene) : -1;
+        var next = current < 0
+            ? 0
+            : ((current + direction) % scenes.Count + scenes.Count) % scenes.Count;
+        SceneList.SelectedScene = scenes[next];
+    }
+
+    private void NotifySceneCommands()
+    {
+        AddInfoMarkerCommand.NotifyCanExecuteChanged();
+        AddSceneMarkerCommand.NotifyCanExecuteChanged();
+        AddLinkMarkerCommand.NotifyCanExecuteChanged();
+        ZoomInCommand.NotifyCanExecuteChanged();
+        ZoomOutCommand.NotifyCanExecuteChanged();
+        ZoomActualCommand.NotifyCanExecuteChanged();
+        ZoomFitCommand.NotifyCanExecuteChanged();
+        NextSceneCommand.NotifyCanExecuteChanged();
+        PreviousSceneCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>
+    /// An editor tab came to the front (the user clicked it): make its scene the
+    /// selected one so the Explorer, Properties and scene commands all follow.
+    /// </summary>
+    private void OnEditorActivated(PanoramaEditorViewModel editor)
+    {
+        // Closing a tab makes Dock activate a neighbour.  When *we* are closing tabs
+        // (scene removed, document replaced) the caller decides what is selected next.
+        if (_closingEditors > 0) return;
+        if (!SceneList.Scenes.Contains(editor.Scene)) return;
+        if (ReferenceEquals(SceneList.SelectedScene, editor.Scene)) return;
+
+        SceneList.SelectedScene = editor.Scene;
+        // Selecting a scene shows the scene; if this tab had a marker selected, that
+        // is what the user was looking at there.
+        if (editor.SelectedMarker != null)
+            Properties.SetMarker(editor.SelectedMarker, editor.Scene);
+    }
+
+    // ── Application-level commands ────────────────────────────────────────────
+
+    [RelayCommand]
+    private void Exit() => CloseWindowDelegate?.Invoke();
+
+    [RelayCommand]
+    private async Task About() =>
+        await (AboutDialogDelegate?.Invoke() ?? Task.CompletedTask);
+
+    // ── Status bar ────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Idle status-bar text: where the project lives and how big it is.  (The window
+    /// title already carries the file name and the modified marker.)
+    /// </summary>
+    public string StatusText
+    {
+        get
+        {
+            var scenes  = Document.Scenes.Count;
+            var markers = Document.Scenes.Values.Sum(s => s.Markers.Count);
+            var where   = Document.CurrentPath ?? "Not saved yet";
+            return $"{where}  ·  {Count(scenes, "scene")}, {Count(markers, "marker")}";
+
+            static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+        }
+    }
+
+    // ── Recent files ──────────────────────────────────────────────────────────
+
+    /// <summary>Recently opened/saved project paths, most recent first (File ▸ Open Recent).</summary>
+    public System.Collections.ObjectModel.ObservableCollection<string> RecentFiles { get; } = [];
+
+    public bool HasRecentFiles => RecentFiles.Count > 0;
+
+    private void RefreshRecentFiles()
+    {
+        RecentFiles.Clear();
+        foreach (var path in SettingsService.Current.RecentFiles ?? [])
+            RecentFiles.Add(path);
+        OnPropertyChanged(nameof(HasRecentFiles));
+        ClearRecentFilesCommand.NotifyCanExecuteChanged();
+    }
+
+    [RelayCommand]
+    private async Task OpenRecentAsync(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+
+        if (!File.Exists(path))
+        {
+            // Moved or deleted since it was listed: say so and stop offering it.
+            SettingsService.RemoveRecentFile(path);
+            await ShowError("File not found", $"{path}{Environment.NewLine}It has been removed from the recent files list.");
+            return;
+        }
+
+        if (!await ConfirmDiscardAsync()) return;
+        await OpenPathAsync(path);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasRecentFiles))]
+    private void ClearRecentFiles() => SettingsService.ClearRecentFiles();
 
     private void BeginProgress(string text)
     {
@@ -254,22 +436,18 @@ public partial class MainWindowViewModel : ViewModelBase
         var path = await OpenFilePicker("Open Tour File", ["*.zkp", "*.yml", "*.yaml"]);
         if (path == null) return;
 
+        await OpenPathAsync(path);
+    }
+
+    /// <summary>
+    /// Opens <paramref name="path"/> as the current document, reporting failure in a
+    /// dialog.  The caller has already dealt with unsaved changes.
+    /// </summary>
+    private async Task OpenPathAsync(string path)
+    {
         try
         {
-            bool legacyMigrated = false;
-            TourDocument doc;
-            if (path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase))
-            {
-                var store = ZipProjectStore.OpenFromFile(path);
-                doc = TourYamlSerializer.LoadFromStore(store);
-            }
-            else
-            {
-                // Legacy .yml — load then immediately migrate into an in-memory store.
-                doc = TourYamlSerializer.Load(path);
-                MigrateDocumentToStore(doc);
-                legacyMigrated = true;
-            }
+            var doc = LoadDocument(path, out var legacyMigrated);
 
             // A migrated legacy project is dirty so the user knows to save it as .zkp.
             ReplaceDocument(doc, dirty: legacyMigrated);
@@ -278,6 +456,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 AppLog.Info($"Imported legacy .yml: {Path.GetFileName(path)} — save as .zkp to preserve.");
             else
                 AppLog.Info($"Opened: {Path.GetFileName(path)}");
+            SettingsService.AddRecentFile(path);
 
             if (SettingsService.Current.PreCacheOnOpen)
                 _ = PreCacheAsync(doc);
@@ -286,6 +465,23 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             await ShowError("Open failed", ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Reads a project from disk: a .zkp archive, or a legacy loose-file .yml that is
+    /// migrated into an in-memory archive (<paramref name="legacyMigrated"/> = true).
+    /// Throws if the file cannot be read.
+    /// </summary>
+    private static TourDocument LoadDocument(string path, out bool legacyMigrated)
+    {
+        legacyMigrated = false;
+        if (path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase))
+            return TourYamlSerializer.LoadFromStore(ZipProjectStore.OpenFromFile(path));
+
+        var doc = TourYamlSerializer.Load(path);
+        MigrateDocumentToStore(doc);
+        legacyMigrated = true;
+        return doc;
     }
 
     [RelayCommand]
@@ -421,6 +617,8 @@ public partial class MainWindowViewModel : ViewModelBase
             // CurrentPath may have just been set for the first time; force a title refresh.
             OnPropertyChanged(nameof(WindowTitle));
             AppLog.Info($"Saved: {Path.GetFileName(path)}");
+            if (Document.Store != null)
+                SettingsService.AddRecentFile(path);
         }
         catch (Exception ex)
         {
@@ -440,21 +638,9 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         try
         {
-            bool legacyMigrated = false;
-            TourDocument doc;
-            if (path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase))
-            {
-                var store = ZipProjectStore.OpenFromFile(path);
-                doc = TourYamlSerializer.LoadFromStore(store);
-            }
-            else
-            {
-                doc = TourYamlSerializer.Load(path);
-                MigrateDocumentToStore(doc);
-                legacyMigrated = true;
-            }
-
+            var doc = LoadDocument(path, out var legacyMigrated);
             ReplaceDocument(doc, dirty: legacyMigrated);
+            SettingsService.AddRecentFile(path);
 
             if (preCache && SettingsService.Current.PreCacheOnOpen)
                 _ = PreCacheAsync(doc);
@@ -540,9 +726,14 @@ public partial class MainWindowViewModel : ViewModelBase
     internal void CloseEditor(Scene scene)
     {
         if (!_editors.Remove(scene, out var editor)) return;
-        DockFactory?.CloseDocument(editor);
+        _closingEditors++;
+        try { DockFactory?.CloseDocument(editor); }
+        finally { _closingEditors--; }
         editor.Detach();
     }
+
+    // > 0 while this class is closing editor tabs itself; see OnEditorActivated.
+    private int _closingEditors;
 
     private void DiscardEditors()
     {
@@ -562,7 +753,9 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         CancelPreCache(); // stop any in-flight pre-cache before disposing the old store
         BitmapCache.Clear();
-        DockFactory?.CloseAllDocuments(); // discard stale tabs before building the new layout
+        _closingEditors++;
+        try { DockFactory?.CloseAllDocuments(); } // discard stale tabs before building the new layout
+        finally { _closingEditors--; }
         DiscardEditors();
 
         var old = Document;
@@ -592,13 +785,22 @@ public partial class MainWindowViewModel : ViewModelBase
         RefreshDirty();
     }
 
-    private void RefreshDirty() => IsDirty = _dirtyOutsideUndo || !UndoStack.IsAtSavePoint;
+    private void RefreshDirty()
+    {
+        IsDirty = _dirtyOutsideUndo || !UndoStack.IsAtSavePoint;
+        // Every edit, load and save comes through here: also refresh the counts/path.
+        OnPropertyChanged(nameof(StatusText));
+    }
 
     // ── Undo / redo ───────────────────────────────────────────────────────────
 
     /// Menu captions that name the step, e.g. "Undo Move Marker".
     public string UndoMenuHeader => UndoStack.UndoDescription is { } d ? $"_Undo {d}" : "_Undo";
     public string RedoMenuHeader => UndoStack.RedoDescription is { } d ? $"_Redo {d}" : "_Redo";
+
+    /// Toolbar tooltips, with the step and the shortcut.
+    public string UndoToolTip => UndoStack.UndoDescription is { } d ? $"Undo {d} (Ctrl+Z)" : "Undo (Ctrl+Z)";
+    public string RedoToolTip => UndoStack.RedoDescription is { } d ? $"Redo {d} (Ctrl+Y)" : "Redo (Ctrl+Y)";
 
     private bool CanUndo => UndoStack.CanUndo;
     private bool CanRedo => UndoStack.CanRedo;
@@ -616,6 +818,8 @@ public partial class MainWindowViewModel : ViewModelBase
         RedoCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(UndoMenuHeader));
         OnPropertyChanged(nameof(RedoMenuHeader));
+        OnPropertyChanged(nameof(UndoToolTip));
+        OnPropertyChanged(nameof(RedoToolTip));
     }
 
     /// <summary>

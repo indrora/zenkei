@@ -1,3 +1,4 @@
+using System.Collections.Specialized;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Zenkei.ViewModels;
@@ -10,6 +11,9 @@ public partial class MainWindow : Window
     // (fired when we call Close() ourselves) doesn't open another dialog.
     private bool _closeConfirmed;
 
+    // View-model whose recent-files list the File > Open Recent menu mirrors.
+    private MainWindowViewModel? _recentSource;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -18,7 +22,13 @@ public partial class MainWindow : Window
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
+        HookRecentFiles(DataContext as MainWindowViewModel);
         if (DataContext is not MainWindowViewModel vm) return;
+
+        vm.CloseWindowDelegate = Close;
+
+        vm.AboutDialogDelegate = async () =>
+            await new AboutDialog().ShowAsync(this);
 
         vm.FilePickerDelegate = async (title, filters) =>
         {
@@ -102,6 +112,59 @@ public partial class MainWindow : Window
 
         vm.ProjectSettingsDialogDelegate = async (doc, sceneIds) =>
             await new ProjectSettingsDialog(doc, sceneIds).ShowAsync(this);
+    }
+
+    // ── File > Open Recent ────────────────────────────────────────────────────
+    // Built in code: each entry needs its own command parameter, and file names must
+    // be shown verbatim rather than parsed for access keys.
+
+    private void HookRecentFiles(MainWindowViewModel? vm)
+    {
+        if (ReferenceEquals(vm, _recentSource)) return;
+        if (_recentSource != null)
+            _recentSource.RecentFiles.CollectionChanged -= OnRecentFilesChanged;
+        _recentSource = vm;
+        if (vm != null)
+            vm.RecentFiles.CollectionChanged += OnRecentFilesChanged;
+        RebuildRecentFilesMenu();
+    }
+
+    private void OnRecentFilesChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        RebuildRecentFilesMenu();
+
+    private void RebuildRecentFilesMenu()
+    {
+        var menu = this.FindControl<MenuItem>("RecentFilesMenu");
+        if (menu == null) return;
+
+        menu.Items.Clear();
+        var vm = _recentSource;
+        if (vm == null || vm.RecentFiles.Count == 0) return;
+
+        var index = 1;
+        foreach (var path in vm.RecentFiles)
+        {
+            // "_1 name" gives the first nine entries a number key.  An underscore in a
+            // file name would otherwise be read as an access-key marker: double it.
+            var name   = Path.GetFileName(path).Replace("_", "__");
+            var prefix = index <= 9 ? $"_{index} " : "";
+            var item = new MenuItem
+            {
+                Header           = prefix + name,
+                Command          = vm.OpenRecentCommand,
+                CommandParameter = path,
+            };
+            ToolTip.SetTip(item, path);
+            menu.Items.Add(item);
+            index++;
+        }
+
+        menu.Items.Add(new Separator());
+        menu.Items.Add(new MenuItem
+        {
+            Header  = "_Clear Recent Files",
+            Command = vm.ClearRecentFilesCommand,
+        });
     }
 
     protected override async void OnClosing(WindowClosingEventArgs e)

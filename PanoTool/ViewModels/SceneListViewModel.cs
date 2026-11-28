@@ -402,6 +402,9 @@ public partial class SceneListViewModel : Tool
             BitmapCache.Invalidate(store.CacheKeyFor(scene.Image));
         }
 
+        // Decide before any tab closes: closing can shuffle which tab is in front.
+        var wasSelected = SelectedScene == null || ReferenceEquals(SelectedScene, scene);
+
         var node = FindNode(scene);
         Scenes.RemoveAt(index);
         SyncSceneDictionary();
@@ -414,8 +417,8 @@ public partial class SceneListViewModel : Tool
         _main.CloseEditor(scene);
 
         // Keep the user's selection unless it was the scene that just went away;
-        // then fall to the neighbour that took its place.
-        if (SelectedScene == scene || SelectedScene == null)
+        // then fall to the neighbour that took its place (and bring its tab forward).
+        if (wasSelected)
             SelectedScene = Scenes.Count > 0 ? Scenes[Math.Min(index, Scenes.Count - 1)] : null;
         NotifyMoveCommands();
     }

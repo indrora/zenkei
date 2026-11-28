@@ -48,4 +48,8 @@ public class AppSettings
     public bool TranscodeToJpeg             { get; set; } = false;
     /// <summary>JPEG quality used when TranscodeToJpeg is true (1–100).</summary>
     public int  JpegQuality                 { get; set; } = 85;
+
+    // ── File ▸ Open Recent ────────────────────────────────────────────────────
+    /// <summary>Full paths of recently opened/saved projects, most recent first.</summary>
+    public List<string> RecentFiles         { get; set; } = [];
 }

@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   xmlns:vm="using:Zenkei.ViewModels"
+  xmlns:controls="using:Zenkei.Controls"
   xmlns:dock="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
   xmlns:icx="clr-namespace:FluentIcons.Avalonia.Markup;assembly=FluentIcons.Avalonia"
   xmlns:ic="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
@@ -27,15 +28,78 @@
       <Setter Property="Margin"
         Value="0,4,0,0"/>
     </Style>
+
+    <!-- ── Toolbar ── flat icon buttons; a disabled one fades instead of showing the
+         theme's grey "disabled" plate, which reads as a pressed button in a flat row. -->
+    <Style Selector="Button.tool">
+      <Setter Property="Padding" Value="7,6"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.tool:disabled">
+      <Setter Property="Opacity" Value="0.35"/>
+    </Style>
+    <Style Selector="Button.tool:disabled /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="Button.tool ic|SymbolIcon">
+      <Setter Property="FontSize" Value="18"/>
+    </Style>
+    <Style Selector="Button.tool TextBlock">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Margin" Value="6,0,2,0"/>
+    </Style>
+    <Style Selector="Rectangle.toolSeparator">
+      <Setter Property="Width" Value="1"/>
+      <Setter Property="Height" Value="20"/>
+      <Setter Property="Margin" Value="5,0"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
+      <Setter Property="Opacity" Value="0.4"/>
+    </Style>
   </Window.Styles>
 
   <!-- MenuItem.InputGesture only *displays* a shortcut; these bindings make it work.
-       A focused TextBox handles Ctrl+Z/Ctrl+Y itself (text undo), so document undo
-       applies everywhere else. -->
+       Keep the two in step when changing either.
+       A focused TextBox handles Ctrl+Z / Ctrl+Y / Delete itself (text editing), so the
+       document-level versions apply everywhere else.  Zoom has two bindings each so
+       both the main keyboard and the numeric keypad work. -->
   <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+Z"       Command="{Binding UndoCommand}"/>
-    <KeyBinding Gesture="Ctrl+Y"       Command="{Binding RedoCommand}"/>
-    <KeyBinding Gesture="Ctrl+Shift+Z" Command="{Binding RedoCommand}"/>
+    <!-- File -->
+    <KeyBinding Gesture="Ctrl+N"         Command="{Binding NewDocumentCommand}"/>
+    <KeyBinding Gesture="Ctrl+O"         Command="{Binding OpenDocumentCommand}"/>
+    <KeyBinding Gesture="Ctrl+S"         Command="{Binding SaveDocumentCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+S"   Command="{Binding SaveDocumentAsCommand}"/>
+    <KeyBinding Gesture="Ctrl+E"         Command="{Binding ExportCommand}"/>
+    <!-- Edit -->
+    <KeyBinding Gesture="Ctrl+Z"         Command="{Binding UndoCommand}"/>
+    <KeyBinding Gesture="Ctrl+Y"         Command="{Binding RedoCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+Z"   Command="{Binding RedoCommand}"/>
+    <KeyBinding Gesture="Delete"         Command="{Binding DeleteMarkerCommand}"/>
+    <KeyBinding Gesture="Ctrl+OemComma"  Command="{Binding OpenSettingsCommand}"/>
+    <!-- View -->
+    <KeyBinding Gesture="Ctrl+OemPlus"   Command="{Binding ZoomInCommand}"/>
+    <KeyBinding Gesture="Ctrl+Add"       Command="{Binding ZoomInCommand}"/>
+    <KeyBinding Gesture="Ctrl+OemMinus"  Command="{Binding ZoomOutCommand}"/>
+    <KeyBinding Gesture="Ctrl+Subtract"  Command="{Binding ZoomOutCommand}"/>
+    <KeyBinding Gesture="Ctrl+D0"        Command="{Binding ZoomFitCommand}"/>
+    <KeyBinding Gesture="Ctrl+NumPad0"   Command="{Binding ZoomFitCommand}"/>
+    <KeyBinding Gesture="Ctrl+D1"        Command="{Binding ZoomActualCommand}"/>
+    <KeyBinding Gesture="Ctrl+NumPad1"   Command="{Binding ZoomActualCommand}"/>
+    <!-- Scene -->
+    <KeyBinding Gesture="Ctrl+Shift+A"   Command="{Binding SceneList.AddImageCommand}"/>
+    <KeyBinding Gesture="F2"             Command="{Binding SceneList.RenameSceneCommand}"/>
+    <KeyBinding Gesture="Alt+Up"         Command="{Binding SceneList.MoveSceneUpCommand}"/>
+    <KeyBinding Gesture="Alt+Down"       Command="{Binding SceneList.MoveSceneDownCommand}"/>
+    <KeyBinding Gesture="Ctrl+PageUp"    Command="{Binding PreviousSceneCommand}"/>
+    <KeyBinding Gesture="Ctrl+PageDown"  Command="{Binding NextSceneCommand}"/>
+    <!-- Marker -->
+    <KeyBinding Gesture="Ctrl+I"         Command="{Binding AddInfoMarkerCommand}"/>
+    <KeyBinding Gesture="Ctrl+L"         Command="{Binding AddSceneMarkerCommand}"/>
+    <KeyBinding Gesture="Ctrl+K"         Command="{Binding AddLinkMarkerCommand}"/>
+    <!-- Project -->
+    <KeyBinding Gesture="Ctrl+Shift+P"   Command="{Binding ProjectSettingsCommand}"/>
   </Window.KeyBindings>
 
   <DockPanel>
@@ -43,94 +107,243 @@
     <!-- ── Menu bar ──────────────────────────────────────────────────────── -->
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
-        <MenuItem Header="_New"
+        <MenuItem Header="_New Project…"
           Command="{Binding NewDocumentCommand}"
+          Icon="{icx:SymbolIcon Symbol=DocumentAdd}"
           InputGesture="Ctrl+N"/>
         <MenuItem Header="_Open…"
           Command="{Binding OpenDocumentCommand}"
+          Icon="{icx:SymbolIcon Symbol=FolderOpen}"
           InputGesture="Ctrl+O"/>
+        <!-- Items are filled in by the code-behind from MainWindowViewModel.RecentFiles. -->
+        <MenuItem x:Name="RecentFilesMenu"
+          Header="Open _Recent"
+          Icon="{icx:SymbolIcon Symbol=History}"
+          IsEnabled="{Binding HasRecentFiles}"/>
         <Separator/>
         <MenuItem Header="_Save"
           Command="{Binding SaveDocumentCommand}"
+          Icon="{icx:SymbolIcon Symbol=Save}"
           InputGesture="Ctrl+S"/>
         <MenuItem Header="Save _As…"
           Command="{Binding SaveDocumentAsCommand}"
           InputGesture="Ctrl+Shift+S"/>
         <Separator/>
-        <MenuItem Header="_Export to HTML…"
-          Command="{Binding ExportCommand}"
-          InputGesture="Ctrl+E"/>
+        <MenuItem Header="E_xit"
+          Command="{Binding ExitCommand}"
+          InputGesture="Alt+F4"/>
       </MenuItem>
+
       <MenuItem Header="_Edit">
         <MenuItem Header="{Binding UndoMenuHeader}"
           Command="{Binding UndoCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowUndo}"
           InputGesture="Ctrl+Z"/>
         <MenuItem Header="{Binding RedoMenuHeader}"
           Command="{Binding RedoCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowRedo}"
           InputGesture="Ctrl+Y"/>
         <Separator/>
         <MenuItem Header="_Preferences…"
           Command="{Binding OpenSettingsCommand}"
-          InputGesture="Ctrl+,"/>
+          Icon="{icx:SymbolIcon Symbol=Settings}"
+          InputGesture="Ctrl+OemComma"/>
       </MenuItem>
+
+      <MenuItem Header="_View">
+        <MenuItem Header="Zoom _In"
+          Command="{Binding ZoomInCommand}"
+          Icon="{icx:SymbolIcon Symbol=ZoomIn}"
+          InputGesture="Ctrl+OemPlus"/>
+        <MenuItem Header="Zoom _Out"
+          Command="{Binding ZoomOutCommand}"
+          Icon="{icx:SymbolIcon Symbol=ZoomOut}"
+          InputGesture="Ctrl+OemMinus"/>
+        <MenuItem Header="_Fit to Window"
+          Command="{Binding ZoomFitCommand}"
+          Icon="{icx:SymbolIcon Symbol=ZoomFit}"
+          InputGesture="Ctrl+D0"/>
+        <MenuItem Header="_Actual Size"
+          Command="{Binding ZoomActualCommand}"
+          InputGesture="Ctrl+D1"/>
+        <Separator/>
+        <MenuItem Header="_Next Scene"
+          Command="{Binding NextSceneCommand}"
+          InputGesture="Ctrl+PageDown"/>
+        <MenuItem Header="_Previous Scene"
+          Command="{Binding PreviousSceneCommand}"
+          InputGesture="Ctrl+PageUp"/>
+      </MenuItem>
+
+      <MenuItem Header="_Scene">
+        <MenuItem Header="_Add Scenes…"
+          Command="{Binding SceneList.AddImageCommand}"
+          Icon="{icx:SymbolIcon Symbol=ImageAdd}"
+          InputGesture="Ctrl+Shift+A"/>
+        <Separator/>
+        <MenuItem Header="_Rename ID…"
+          Command="{Binding SceneList.RenameSceneCommand}"
+          Icon="{icx:SymbolIcon Symbol=Rename}"
+          InputGesture="F2"/>
+        <MenuItem Header="Replace _Image…"
+          Command="{Binding SceneList.ChangeSceneImageCommand}"
+          Icon="{icx:SymbolIcon Symbol=ImageEdit}"/>
+        <MenuItem Header="Set as _First Scene"
+          Command="{Binding SceneList.SetAsFirstSceneCommand}"
+          Icon="{icx:SymbolIcon Symbol=Home}"/>
+        <Separator/>
+        <MenuItem Header="Move _Up"
+          Command="{Binding SceneList.MoveSceneUpCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowUp}"
+          InputGesture="Alt+Up"/>
+        <MenuItem Header="Move _Down"
+          Command="{Binding SceneList.MoveSceneDownCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowDown}"
+          InputGesture="Alt+Down"/>
+        <Separator/>
+        <MenuItem Header="Re_move Scene"
+          Command="{Binding SceneList.RemoveSceneCommand}"
+          Icon="{icx:SymbolIcon Symbol=Delete}"/>
+      </MenuItem>
+
+      <MenuItem Header="_Marker">
+        <MenuItem Header="Add _Info Marker"
+          Command="{Binding AddInfoMarkerCommand}"
+          InputGesture="Ctrl+I">
+          <MenuItem.Icon>
+            <controls:MarkerIconView MarkerType="info" Width="16" Height="16"/>
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Add _Scene Link"
+          Command="{Binding AddSceneMarkerCommand}"
+          InputGesture="Ctrl+L">
+          <MenuItem.Icon>
+            <controls:MarkerIconView MarkerType="scene" Width="16" Height="16"/>
+          </MenuItem.Icon>
+        </MenuItem>
+        <MenuItem Header="Add _Web Link"
+          Command="{Binding AddLinkMarkerCommand}"
+          InputGesture="Ctrl+K">
+          <MenuItem.Icon>
+            <controls:MarkerIconView MarkerType="link" Width="16" Height="16"/>
+          </MenuItem.Icon>
+        </MenuItem>
+        <Separator/>
+        <MenuItem Header="_Delete Marker"
+          Command="{Binding DeleteMarkerCommand}"
+          Icon="{icx:SymbolIcon Symbol=Delete}"
+          InputGesture="Delete"/>
+      </MenuItem>
+
       <MenuItem Header="_Project">
         <MenuItem Header="Project _Settings…"
           Command="{Binding ProjectSettingsCommand}"
+          Icon="{icx:SymbolIcon Symbol=Options}"
           InputGesture="Ctrl+Shift+P"/>
+        <MenuItem Header="_Export to HTML…"
+          Command="{Binding ExportCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowExportUp}"
+          InputGesture="Ctrl+E"/>
+      </MenuItem>
+
+      <MenuItem Header="_Help">
+        <MenuItem Header="_About Zenkei"
+          Command="{Binding AboutCommand}"
+          Icon="{icx:SymbolIcon Symbol=Info}"/>
       </MenuItem>
     </Menu>
 
+    <!-- ── Toolbar ───────────────────────────────────────────────────────────
+         The everyday actions, in the order a tour gets built: project, history,
+         scenes, markers, then output on the right.  Scene ordering lives in the
+         Explorer header next to the list, and zoom on the canvas itself. -->
+    <Border DockPanel.Dock="Top"
+      BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+      BorderThickness="0,0,0,1"
+      Padding="6,3">
+      <DockPanel>
 
-    <CommandBar DockPanel.Dock="Top">
-      <CommandBar.PrimaryCommands>
-        <CommandBarButton Icon="{icx:FluentIcon Image}"
-          ToolTip.Tip="Go to the home page"
-          LabelPosition="Right"
-          Label="Scene">
-          <CommandBarButton.Flyout>
-            <MenuFlyout>
-              <MenuItem Header="Add" Icon="{icx:FluentIcon Add}"
-                Command="{Binding AddSceneCommand}"/>
-              <MenuItem Header="Remove" Icon="{icx:FluentIcon Delete}"
-                Command="{Binding RemoveSceneCommand}"/>
-              
-            </MenuFlyout>
-          </CommandBarButton.Flyout>
-        </CommandBarButton>
-        
-        <CommandBarButton Label="Marker" Icon="{icx:FluentIcon Map}">
-        <CommandBarButton.Flyout>
-          <MenuFlyout>
-            <MenuItem Header="Add" Icon="{icx:FluentIcon Add}" />
-            <MenuItem Header="Remove" Icon="{icx:FluentIcon Subtract}" />
-          </MenuFlyout>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button Classes="tool" Command="{Binding ProjectSettingsCommand}"
+            ToolTip.Tip="Project settings (Ctrl+Shift+P)">
+            <ic:SymbolIcon Symbol="Options"/>
+          </Button>
+          <Button Classes="tool" Command="{Binding ExportCommand}"
+            ToolTip.Tip="Export the tour as a web page (Ctrl+E)">
+            <StackPanel Orientation="Horizontal">
+              <ic:SymbolIcon Symbol="ArrowExportUp"/>
+              <TextBlock Text="Export"/>
+            </StackPanel>
+          </Button>
+        </StackPanel>
 
-        </CommandBarButton.Flyout>/  
-      </CommandBarButton>
-        
-      </CommandBar.PrimaryCommands>
-      <CommandBar.SecondaryCommands>
-        <CommandBarButton Command="{Binding NewDocumentCommand}"
-          ToolTip.Tip="New (Ctrl+N)"
-          Label="New"
-          Icon="{icx:FluentIcon Star}" />
-        <CommandBarButton Command="{Binding OpenDocumentCommand}"
-          Label="Open"
-          Icon="{icx:FluentIcon FolderOpen}"
-          ToolTip.Tip="Open (Ctrl+O)"/>
-        <CommandBarButton Command="{Binding SaveDocumentCommand}"
-          ToolTip.Tip="Save (Ctrl+S)"
-          Label="Save"
-          Icon="{icx:FluentIcon Save}" />
-        <CommandBarButton Command="{Binding ExportCommand}"
-          ToolTip.Tip="Export to HTML (Ctrl+E)"
-          Icon="{icx:FluentIcon Archive}"
-          Label="Export"/>
+        <StackPanel Orientation="Horizontal">
+          <Button Classes="tool" Command="{Binding NewDocumentCommand}"
+            ToolTip.Tip="New project (Ctrl+N)">
+            <ic:SymbolIcon Symbol="DocumentAdd"/>
+          </Button>
+          <Button Classes="tool" Command="{Binding OpenDocumentCommand}"
+            ToolTip.Tip="Open project (Ctrl+O)">
+            <ic:SymbolIcon Symbol="FolderOpen"/>
+          </Button>
+          <Button Classes="tool" Command="{Binding SaveDocumentCommand}"
+            ToolTip.Tip="Save (Ctrl+S)">
+            <ic:SymbolIcon Symbol="Save"/>
+          </Button>
 
+          <Rectangle Classes="toolSeparator"/>
 
+          <Button Classes="tool" Command="{Binding UndoCommand}"
+            ToolTip.Tip="{Binding UndoToolTip}">
+            <ic:SymbolIcon Symbol="ArrowUndo"/>
+          </Button>
+          <Button Classes="tool" Command="{Binding RedoCommand}"
+            ToolTip.Tip="{Binding RedoToolTip}">
+            <ic:SymbolIcon Symbol="ArrowRedo"/>
+          </Button>
 
-      </CommandBar.SecondaryCommands>
-    </CommandBar>
+          <Rectangle Classes="toolSeparator"/>
+
+          <Button Classes="tool" Command="{Binding SceneList.AddImageCommand}"
+            ToolTip.Tip="Add scenes from panorama images (Ctrl+Shift+A)">
+            <StackPanel Orientation="Horizontal">
+              <ic:SymbolIcon Symbol="ImageAdd"/>
+              <TextBlock Text="Add Scenes"/>
+            </StackPanel>
+          </Button>
+
+          <Rectangle Classes="toolSeparator"/>
+
+          <!-- Marker buttons wear the badge the marker will have on the canvas. -->
+          <Button Classes="tool" Command="{Binding AddInfoMarkerCommand}"
+            ToolTip.Tip="Add an info marker in the middle of the view (Ctrl+I)">
+            <StackPanel Orientation="Horizontal">
+              <controls:MarkerIconView MarkerType="info" Width="20" Height="20"/>
+              <TextBlock Text="Info"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddSceneMarkerCommand}"
+            ToolTip.Tip="Add a link to another scene in the middle of the view (Ctrl+L)">
+            <StackPanel Orientation="Horizontal">
+              <controls:MarkerIconView MarkerType="scene" Width="20" Height="20"/>
+              <TextBlock Text="Scene Link"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding AddLinkMarkerCommand}"
+            ToolTip.Tip="Add a web link marker in the middle of the view (Ctrl+K)">
+            <StackPanel Orientation="Horizontal">
+              <controls:MarkerIconView MarkerType="link" Width="20" Height="20"/>
+              <TextBlock Text="Web Link"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="tool" Command="{Binding DeleteMarkerCommand}"
+            ToolTip.Tip="Delete the selected marker (Delete)">
+            <ic:SymbolIcon Symbol="Delete"/>
+          </Button>
+        </StackPanel>
+
+      </DockPanel>
+    </Border>
 
     <!-- ── Status bar ────────────────────────────────────────────────────── -->
     <Border DockPanel.Dock="Bottom"
@@ -168,10 +381,12 @@
             FontSize="11" Opacity="0.85"
             VerticalAlignment="Center"/>
         </StackPanel>
-        <!-- Window title — shown only when idle -->
-        <TextBlock Text="{Binding WindowTitle}"
+        <!-- Project location and size — shown when idle.  (The title bar already
+             shows the file name and modified marker, so they are not repeated here.) -->
+        <TextBlock Text="{Binding StatusText}"
           IsVisible="{Binding !IsProgressVisible}"
           FontSize="11" Opacity="0.7"
+          TextTrimming="CharacterEllipsis"
           VerticalAlignment="Center"/>
       </DockPanel>
     </Border>

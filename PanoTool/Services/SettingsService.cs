@@ -19,7 +19,19 @@ public static class SettingsService
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Zenkei", "settings.json");
 
+    /// <summary>Longest File ▸ Open Recent list that is kept.</summary>
+    public const int MaxRecentFiles = 10;
+
     public static AppSettings Current { get; private set; } = new();
+
+    // True once Load() has run.  Until then the settings are in-memory defaults and
+    // background bookkeeping (the recent-files list) must not write them to disk —
+    // that would replace the user's real settings with defaults.  This is also what
+    // keeps test runs from touching %LocalAppData%.
+    private static bool _loaded;
+
+    /// <summary>Raised after the recent-files list changed.</summary>
+    public static event Action? RecentFilesChanged;
 
     public static void Load()
     {
@@ -29,6 +41,54 @@ public static class SettingsService
                 Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath)) ?? new();
         }
         catch { Current = new(); }
+
+        // Older settings files have no list; a hand-edited one may hold nulls.
+        Current.RecentFiles = (Current.RecentFiles ?? [])
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Take(MaxRecentFiles)
+            .ToList();
+        _loaded = true;
+    }
+
+    /// <summary>Moves <paramref name="path"/> to the top of the recent-files list.</summary>
+    public static void AddRecentFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) return;
+        string full;
+        try { full = Path.GetFullPath(path); }
+        catch { return; } // not a usable path; nothing to remember
+
+        var list = Current.RecentFiles ??= [];
+        list.RemoveAll(p => string.Equals(p, full, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, full);
+        if (list.Count > MaxRecentFiles)
+            list.RemoveRange(MaxRecentFiles, list.Count - MaxRecentFiles);
+        PersistRecentFiles();
+    }
+
+    /// <summary>Drops <paramref name="path"/> from the recent-files list (e.g. the file is gone).</summary>
+    public static void RemoveRecentFile(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || Current.RecentFiles == null) return;
+        if (Current.RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase)) > 0)
+            PersistRecentFiles();
+    }
+
+    public static void ClearRecentFiles()
+    {
+        if (Current.RecentFiles is not { Count: > 0 }) return;
+        Current.RecentFiles.Clear();
+        PersistRecentFiles();
+    }
+
+    private static void PersistRecentFiles()
+    {
+        if (_loaded)
+        {
+            // Losing this list is harmless; never let a read-only profile break Open/Save.
+            try { Save(); } catch { /* best effort */ }
+        }
+        RecentFilesChanged?.Invoke();
     }
 
     public static void Save()

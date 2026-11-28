@@ -9,6 +9,19 @@ using Zenkei.Storage;
 
 namespace Zenkei.ViewModels;
 
+/// <summary>A zoom step the editor asks its canvas to perform.</summary>
+public enum ZoomRequest
+{
+    /// One step closer, keeping the centre of the view fixed.
+    In,
+    /// One step further out, keeping the centre of the view fixed.
+    Out,
+    /// Half of native resolution.
+    Half,
+    /// One screen pixel per image pixel.
+    Actual,
+}
+
 /// <summary>
 /// ViewModel for one panorama editor tab in the center DocumentDock.
 /// Owns the scene being edited and the currently selected marker.
@@ -50,10 +63,22 @@ public partial class PanoramaEditorViewModel : Document
     /// <summary>"Fit" when in fit-to-window mode; "×N.NN" while zoomed.</summary>
     public string ZoomLabel => PanZoomScale.HasValue ? $"×{PanZoomScale.Value:F2}" : "Fit";
 
+    /// Fit to window.  Clearing the saved scale puts the canvas back in fit mode.
     [RelayCommand(CanExecute = nameof(IsZoomed))]
     private void ResetZoom() => PanZoomScale = null;
 
     private bool IsZoomed => PanZoomScale.HasValue;
+
+    /// <summary>
+    /// Raised by the zoom commands.  Zooming needs the canvas size and image size, so
+    /// the view forwards these to its canvas; with no view attached nothing happens.
+    /// </summary>
+    public event Action<ZoomRequest>? ZoomRequested;
+
+    [RelayCommand] private void ZoomIn()     => ZoomRequested?.Invoke(ZoomRequest.In);
+    [RelayCommand] private void ZoomOut()    => ZoomRequested?.Invoke(ZoomRequest.Out);
+    [RelayCommand] private void ZoomHalf()   => ZoomRequested?.Invoke(ZoomRequest.Half);
+    [RelayCommand] private void ZoomActual() => ZoomRequested?.Invoke(ZoomRequest.Actual);
 
     /// <summary>
     /// Panorama direction at the middle of the visible canvas (radians), kept current
