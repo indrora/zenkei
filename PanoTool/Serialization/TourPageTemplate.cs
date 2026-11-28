@@ -72,15 +72,27 @@ internal static class TourPageTemplate
     #zk-title { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
     #zk-author { margin: 3px 0 0; font-size: 12px; opacity: 0.65; }
     #zk-scenes { list-style: none; margin: 0; padding: 8px; overflow-y: auto; flex: 1; }
-    #zk-scenes button { display: flex; align-items: center; gap: 10px; width: 100%;
-      padding: 6px; margin: 0 0 4px; border: 0; border-radius: 6px; background: transparent;
+    #zk-scenes ul { list-style: none; margin: 0 0 6px; padding: 0 0 0 14px; }
+    #zk-scenes ul[hidden], .zk-expand[hidden] { display: none; }
+    .zk-scene-row { display: flex; align-items: stretch; gap: 2px; margin: 0 0 4px; }
+    .zk-scene, .zk-point, .zk-expand { border: 0; border-radius: 6px; background: transparent;
       color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-    #zk-scenes button:hover, #zk-scenes button:focus-visible {
-      background: rgba(255, 255, 255, 0.12); outline: none; }
-    #zk-scenes button[aria-current="true"] { background: rgba(255, 255, 255, 0.2); font-weight: 600; }
-    #zk-scenes img { width: 80px; height: 40px; flex: none; object-fit: cover;
+    .zk-scene { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; padding: 6px; }
+    .zk-scene:hover, .zk-scene:focus-visible, .zk-point:hover, .zk-point:focus-visible,
+    .zk-expand:hover, .zk-expand:focus-visible { background: rgba(255, 255, 255, 0.12); outline: none; }
+    .zk-scene[aria-current="true"] { background: rgba(255, 255, 255, 0.2); font-weight: 600; }
+    .zk-scene img { width: 80px; height: 40px; flex: none; object-fit: cover;
       border-radius: 4px; background: #2a2d36; }
-    #zk-scenes span { overflow-wrap: anywhere; }
+    .zk-scene span, .zk-point span { overflow-wrap: anywhere; min-width: 0; }
+    /* Bookmarks: the chevron opens a scene's list; the scene in view is open by itself. */
+    .zk-expand { flex: none; width: 30px; display: flex; align-items: center; justify-content: center; }
+    .zk-expand svg { width: 12px; height: 12px; fill: currentColor; transition: transform 0.15s ease; }
+    .zk-expand[aria-expanded="true"] svg { transform: rotate(90deg); }
+    .zk-point { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 6px; margin: 0 0 2px; }
+    /* Colour and glyph come from the marker's zk-type-… / zk-icon-… classes, so no
+       background colour here: it would override them. */
+    .zk-point-badge { flex: none; width: 18px; height: 18px; border-radius: 50%;
+      background-repeat: no-repeat; background-position: center; background-size: 11px 11px; }
 
     /* ── Embedded link window ── */
     #zk-embed { position: absolute; inset: 0; z-index: 30; display: flex;
@@ -231,17 +243,52 @@ internal static class TourPageTemplate
 
     function buildSceneList(config, viewer, meta) {
       var ids = Object.keys(config.scenes || {});
-      if (ids.length < 2) return;   // nowhere to jump to
+      var anyBookmarks = ids.some(function (id) { return (config.scenes[id].zkBookmarks || []).length > 0; });
+      if (ids.length < 2 && !anyBookmarks) return;   // nowhere to jump to
 
       $('zk-title').textContent = meta.title || document.title;
       $('zk-author').textContent = meta.author ? 'by ' + meta.author : '';
       $('zk-author').hidden = !meta.author;
 
-      var buttons = {};
+      function closeOnSmallScreens() {
+        if (window.matchMedia('(max-width: 700px)').matches) setPanelOpen(false);
+      }
+
+      // A bookmark: turn to it if its scene is showing, otherwise go there looking at it.
+      function goToPoint(sceneId, point) {
+        if (viewer.getScene() === sceneId) viewer.lookAt(point.pitch, point.yaw, undefined, 800);
+        else viewer.loadScene(sceneId, point.pitch, point.yaw);
+        closeOnSmallScreens();
+      }
+
+      var current = null;
+      var rows = {};        // scene id -> { scene button, expander, bookmark list }
+      var userChoice = {};  // scene id -> true/false once the visitor used its chevron
+
+      // A scene's bookmarks show when the visitor opened them, or — untouched — while
+      // that scene is the one in view.
+      function refresh() {
+        Object.keys(rows).forEach(function (id) {
+          var row = rows[id];
+          if (id === current) row.scene.setAttribute('aria-current', 'true');
+          else row.scene.removeAttribute('aria-current');
+          if (!row.points) return;
+          var open = userChoice.hasOwnProperty(id) ? userChoice[id] : id === current;
+          row.points.hidden = !open;
+          row.expander.setAttribute('aria-expanded', open ? 'true' : 'false');
+        });
+      }
+
       ids.forEach(function (id) {
         var scene = config.scenes[id];
+        var title = scene.title || id;
+        var item = document.createElement('li');
+        var line = document.createElement('div');
+        line.className = 'zk-scene-row';
+
         var button = document.createElement('button');
         button.type = 'button';
+        button.className = 'zk-scene';
         if (scene.zkThumb) {
           var img = document.createElement('img');
           img.src = scene.zkThumb;
@@ -250,26 +297,58 @@ internal static class TourPageTemplate
           button.appendChild(img);
         }
         var label = document.createElement('span');
-        label.textContent = scene.title || id;
+        label.textContent = title;
         button.appendChild(label);
         button.addEventListener('click', function () {
           viewer.loadScene(id);
-          if (window.matchMedia('(max-width: 700px)').matches) setPanelOpen(false);
+          closeOnSmallScreens();
         });
-        var item = document.createElement('li');
-        item.appendChild(button);
+        line.appendChild(button);
+        item.appendChild(line);
+
+        var row = { scene: button, expander: null, points: null };
+        var bookmarks = scene.zkBookmarks || [];
+        if (bookmarks.length > 0) {
+          var expander = document.createElement('button');
+          expander.type = 'button';
+          expander.className = 'zk-expand';
+          expander.setAttribute('aria-label', 'Bookmarks in ' + title);
+          expander.title = 'Bookmarks';
+          expander.innerHTML = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4 1.5 8.5 6 4 10.5 2.9 9.4 6.3 6 2.9 2.6z"/></svg>';
+          expander.addEventListener('click', function () {
+            userChoice[id] = row.points.hidden;   // show if hidden, hide if shown
+            refresh();
+          });
+          line.appendChild(expander);
+
+          var list = document.createElement('ul');
+          bookmarks.forEach(function (point) {
+            var entry = document.createElement('button');
+            entry.type = 'button';
+            entry.className = 'zk-point';
+            var badge = document.createElement('i');
+            badge.className = 'zk-point-badge ' + (point.badge || '');
+            entry.appendChild(badge);
+            var text = document.createElement('span');
+            text.textContent = point.label;
+            entry.appendChild(text);
+            entry.addEventListener('click', function () { goToPoint(id, point); });
+            var pointItem = document.createElement('li');
+            pointItem.appendChild(entry);
+            list.appendChild(pointItem);
+          });
+          item.appendChild(list);
+          row.expander = expander;
+          row.points = list;
+        }
+
         $('zk-scenes').appendChild(item);
-        buttons[id] = button;
+        rows[id] = row;
       });
 
-      function markCurrent(id) {
-        Object.keys(buttons).forEach(function (key) {
-          if (key === id) buttons[key].setAttribute('aria-current', 'true');
-          else buttons[key].removeAttribute('aria-current');
-        });
-      }
-      viewer.on('scenechange', markCurrent);
-      markCurrent(viewer.getScene() || (config.default || {}).firstScene);
+      viewer.on('scenechange', function (id) { current = id; refresh(); });
+      current = viewer.getScene() || (config.default || {}).firstScene;
+      refresh();
 
       $('zk-toggle').hidden = false;
     }

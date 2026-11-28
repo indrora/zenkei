@@ -53,8 +53,9 @@ public static class PannellumExporter
         ArgumentException.ThrowIfNullOrEmpty(outputDir);
         options = (options ?? ExportOptions.Default).Normalized();
 
-        // A list of one scene is no use to a visitor.
-        var withSceneList = options.SceneList && doc.Scenes.Count > 1;
+        // A list of one scene is no use to a visitor — unless it has bookmarks to offer.
+        var hasBookmarks  = doc.Scenes.Values.Any(s => s.Markers.Any(m => m.Bookmark));
+        var withSceneList = options.SceneList && (doc.Scenes.Count > 1 || hasBookmarks);
 
         // Scenes that some scene link points at get a thumbnail for the hover preview.
         var previewTargets = options.ScenePreviews
@@ -360,6 +361,25 @@ public static class PannellumExporter
             if (scene.Compass)
                 jw.WriteBoolean("compass", true);
 
+            // Bookmarked markers, listed under the scene in the page's Scenes panel.
+            var bookmarks = withSceneList ? scene.Markers.ToList().Where(m => m.Bookmark).ToList() : [];
+            if (bookmarks.Count > 0)
+            {
+                jw.WriteStartArray("zkBookmarks");
+                foreach (var m in bookmarks)
+                {
+                    var at = m.Coords ?? new YawPitch(0.0, Math.PI / 2);
+                    var (bYaw, bPitch) = RadToPannellum(at.Yaw, at.Pitch);
+                    jw.WriteStartObject();
+                    jw.WriteString("label", BookmarkLabel(m, doc));
+                    jw.WriteNumber("yaw", Round(bYaw));
+                    jw.WriteNumber("pitch", Round(bPitch));
+                    jw.WriteString("badge", BadgeClasses(m, customIconFiles));
+                    jw.WriteEndObject();
+                }
+                jw.WriteEndArray();
+            }
+
             if (scene.Markers.Count > 0)
             {
                 jw.WriteStartArray("hotSpots");
@@ -437,11 +457,7 @@ public static class PannellumExporter
         }
 
         // Pannellum appends cssClass to its positioning class, so several classes are fine.
-        var typeClass = $"zk-type-{CssSafe(m.Type)}";
-        var cssClass = !string.IsNullOrEmpty(m.Marker) && customIconFiles.ContainsKey(m.Marker)
-            ? $"zk-hotspot {typeClass} zk-custom-{CssSafe(m.Marker)}"
-            : $"zk-hotspot {typeClass} zk-icon-{CssSafe(MarkerIconLibrary.Resolve(m).Name)}";
-        jw.WriteString("cssClass", cssClass);
+        jw.WriteString("cssClass", "zk-hotspot " + BadgeClasses(m, customIconFiles));
 
         jw.WriteEndObject();
     }
@@ -475,6 +491,46 @@ public static class PannellumExporter
                           " background-color: transparent; border: none; border-radius: 0; box-shadow: none; }");
 
         return sb.ToString();
+    }
+
+    /// <summary>The CSS classes that colour a marker's badge and give it its icon.</summary>
+    private static string BadgeClasses(MarkerBase m, Dictionary<string, string> customIconFiles)
+    {
+        var typeClass = $"zk-type-{CssSafe(m.Type)}";
+        return !string.IsNullOrEmpty(m.Marker) && customIconFiles.ContainsKey(m.Marker)
+            ? $"{typeClass} zk-custom-{CssSafe(m.Marker)}"
+            : $"{typeClass} zk-icon-{CssSafe(MarkerIconLibrary.Resolve(m).Name)}";
+    }
+
+    /// <summary>
+    /// What a bookmark is called in the Scenes panel: the marker's own text or label
+    /// (first line), else what it leads to, else its kind.
+    /// </summary>
+    internal static string BookmarkLabel(MarkerBase m, TourDocument doc)
+    {
+        string? text = m switch
+        {
+            InfoMarker im       => im.Text,
+            SceneMarker sm      => !string.IsNullOrWhiteSpace(sm.Text) ? sm.Text
+                                 : doc.Scenes.TryGetValue(sm.TargetScene ?? "", out var target)
+                                       ? (string.IsNullOrWhiteSpace(target.Title) ? target.Id : target.Title)
+                                       : sm.TargetScene,
+            LinkMarker lm       => LinkLabel(lm),
+            AttachmentMarker am => !string.IsNullOrWhiteSpace(am.Text) ? am.Text : am.FileName,
+            _                   => null,
+        };
+
+        var line = (text ?? "").Split('\n', '\r')[0].Trim();
+        if (line.Length > 60) line = line[..59] + "…";
+        if (line.Length > 0) return line;
+
+        return m switch
+        {
+            SceneMarker      => "Scene link",
+            LinkMarker       => "Link",
+            AttachmentMarker => "Attachment",
+            _                => "Point of interest",
+        };
     }
 
     /// <summary>
