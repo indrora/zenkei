@@ -35,6 +35,13 @@ public class ZenkeiPropertyGrid : PGControl
     /// <summary>Lets the user choose a file for an attachment marker; set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.AttachmentMarker, Task>? AttachmentPicker { get; set; }
 
+    /// <summary>
+    /// The value an unset property of the edited object falls back to — (object,
+    /// property name) → value, or null when unknown.  Cells for settings with a
+    /// default show it as their placeholder; set by PropertiesView.
+    /// </summary>
+    public Func<object, string, object?>? InheritedValueProvider { get; set; }
+
     public ZenkeiPropertyGrid()
     {
         // Factories is initialised in PropertyGrid() before InitializeComponent,
@@ -42,7 +49,11 @@ public class ZenkeiPropertyGrid : PGControl
         // YawPitchCellFactory (priority 2000) must be registered before
         // DegreeCellFactory (priority 1000) so it wins for YawPitch properties.
         Factories.AddFactory(new YawPitchCellFactory());
-        Factories.AddFactory(new DegreeCellFactory());
+        Factories.AddFactory(new DegreeCellFactory(
+            (target, property) => InheritedValueProvider?.Invoke(target, property)));
+        // InheritableBoolCellFactory renders bool? (follow the default / on / off).
+        Factories.AddFactory(new InheritableBoolCellFactory(
+            (target, property) => InheritedValueProvider?.Invoke(target, property)));
         Factories.AddFactory(new MultilineTextCellFactory());
         // SceneIdCellFactory calls SceneNamesFactory each time the dropdown opens so it
         // always reflects the current document even after a new/open replaces it.

@@ -53,6 +53,32 @@ public partial class PropertiesViewModel : Tool
     // subjects must never merge, however quickly they follow each other.
     partial void OnSubjectChanged(object? value) => _main.UndoStack.Seal();
 
+    // ── Tour defaults (used by the grid's cells for settings with a default) ──
+
+    /// <summary>
+    /// What an unset property of <paramref name="target"/> falls back to: for a scene,
+    /// the tour default of the same name (null if the tour does not set one either).
+    /// </summary>
+    public object? InheritedValue(object target, string propertyName)
+    {
+        if (target is not Scene || string.IsNullOrEmpty(propertyName)) return null;
+        // Scene overrides and tour defaults share their property names.
+        var property = typeof(TourDefaults).GetProperty(propertyName);
+        return property is { CanRead: true } ? property.GetValue(_main.Document.Default) : null;
+    }
+
+    /// <summary>
+    /// Rebuilds the grid for the current subject.  Called when a tour default changed,
+    /// so placeholders and mini-maps that show inherited values catch up.
+    /// </summary>
+    public void RefreshInherited()
+    {
+        var subject = Subject;
+        if (subject is not (Scene or MarkerBase)) return;
+        Subject = null;
+        Subject = subject;
+    }
+
     // ── Scene previews (used by the grid's scene picker) ──────────────────────
 
     /// <summary>

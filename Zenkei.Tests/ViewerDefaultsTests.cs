@@ -21,11 +21,13 @@ using Zenkei.Views;
 namespace Zenkei.Tests;
 
 /// <summary>
-/// Tour-wide viewer defaults: the settings themselves, and how scenes inherit and
-/// override them.
+/// Tour-wide viewer defaults: the settings themselves, how scenes inherit and override
+/// them, and the reset-to-default cells.
 /// </summary>
 public class ViewerDefaultsTests
 {
+    private const string ResetClass = "resetToDefault";
+
     // ── The defaults themselves ───────────────────────────────────────────────
 
     [Fact]
@@ -160,6 +162,53 @@ public class ViewerDefaultsTests
     // ── Project Settings ──────────────────────────────────────────────────────
 
     [AvaloniaFact]
+    public void ProjectSettings_ViewerDefaultsTab_EditsACopy_UntilOkIsClicked()
+    {
+        var doc = new TourDocument();
+        doc.Default.MaxHFov = 110;
+        var dialog = new ProjectSettingsDialog(doc, ["lobby"]);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var tabs = dialog.GetVisualDescendants().OfType<TabControl>().Single();
+        Assert.Equal(["General", "Viewer defaults"], tabs.Items.Cast<TabItem>().Select(t => t.Header).ToArray());
+        tabs.SelectedIndex = 1;
+        Dispatcher.UIThread.RunJobs();
+
+        // One box per setting, in the same grid the Properties panel uses.
+        var grid  = dialog.GetVisualDescendants().OfType<ZenkeiPropertyGrid>().Single();
+        var boxes = grid.GetVisualDescendants().OfType<NumericUpDown>().ToArray();
+        Assert.Equal(12, boxes.Length); // field of view + the eleven optional numbers
+        Assert.Single(grid.GetVisualDescendants().OfType<CheckBox>()); // show compass
+
+        // The one that is set (Widest View) offers a reset; the unset ones do not.
+        Button[] Resets() => grid.GetVisualDescendants().OfType<Button>()
+            .Where(b => b.Classes.Contains(ResetClass) && b.IsVisible).ToArray();
+        Assert.Single(Resets());
+
+        var widest = boxes.Single(b => b.Value == 110);
+        widest.Value = 100;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(100, dialog.WorkingDefaults.MaxHFov);
+        Assert.Equal(110, doc.Default.MaxHFov); // the document is untouched so far
+
+        Resets().Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(dialog.WorkingDefaults.MaxHFov);
+        Assert.Null(widest.Value);
+        Assert.Empty(Resets());
+
+        dialog.WorkingDefaults.MinPitch = -35; // as typing in its box does
+        SaveFrame(dialog, "project-settings-viewer-defaults.png");
+
+        var ok = dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "OK"));
+        ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+        Assert.Null(doc.Default.MaxHFov);
+        Assert.Equal(-35, doc.Default.MinPitch);
+    }
+
+    [AvaloniaFact]
     public void ProjectSettings_Cancelled_ChangesNothing()
     {
         var doc = new TourDocument();
@@ -178,6 +227,109 @@ public class ViewerDefaultsTests
         Assert.Equal(110, doc.Default.MaxHFov);
         Assert.False(doc.Default.Compass);
         Assert.Equal(0, changed);
+    }
+
+    // ── Reset to default in the Properties panel ──────────────────────────────
+
+    private static async Task<(MainWindow Window, MainWindowViewModel Vm, Scene Scene)> ShowEditorAsync()
+    {
+        var vm = new MainWindowViewModel();
+        var window = new MainWindow { DataContext = vm, Width = 1280, Height = 1700 };
+        vm.FilePickerDelegate    = (_, _) => Task.FromResult<IEnumerable<string>>([TestData.File("pano_sunset.jpg")]);
+        vm.ConfirmDialogDelegate = (_, _) => Task.FromResult(true);
+        window.Show();
+        await vm.SceneList.AddImageCommand.ExecuteAsync(null);
+        Dispatcher.UIThread.RunJobs();
+        return (window, vm, vm.Document.Scenes["pano_sunset"]);
+    }
+
+    private static T[] InProperties<T>(Window window) where T : Control =>
+        window.GetVisualDescendants().OfType<PropertiesView>().Single()
+            .GetVisualDescendants().OfType<T>().ToArray();
+
+    private static Button[] VisibleResets(Window window) =>
+        InProperties<Button>(window).Where(b => b.Classes.Contains(ResetClass) && b.IsVisible).ToArray();
+
+    [AvaloniaFact]
+    public async Task SceneSetting_ShowsTheTourDefaultWhileUnset_AndAResetButtonOnceChanged()
+    {
+        var (window, vm, scene) = await ShowEditorAsync();
+
+        // Nothing overridden: no reset buttons, and boxes whose default is known say so.
+        Assert.Empty(VisibleResets(window));
+        Assert.Single(InProperties<NumericUpDown>(window), n => n.PlaceholderText == "120"); // field of view
+
+        // A tour default set later shows up in the scene's (still empty) box.
+        vm.Document.Default.MinPitch = -40;
+        Dispatcher.UIThread.RunJobs();
+        var lowest = InProperties<NumericUpDown>(window).Single(n => n.PlaceholderText == "-40");
+        Assert.Null(lowest.Value);
+        Assert.Empty(VisibleResets(window));
+
+        // Override it: the reset button appears, naming what it goes back to.
+        lowest.Value = -10;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(-10, scene.MinPitch);
+        var reset = VisibleResets(window).Single();
+        Assert.Equal("Reset to the default (-40°)", ToolTip.GetTip(reset));
+        SaveFrame(window, "properties-reset-to-default.png");
+        vm.UndoStack.Seal();
+
+        reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(scene.MinPitch);
+        Assert.Null(lowest.Value);
+        Assert.Empty(VisibleResets(window));
+
+        // Resetting is an ordinary edit: undo brings the override back, button and all.
+        vm.UndoCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(-10, scene.MinPitch);
+        Assert.Single(VisibleResets(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task SceneCompass_FollowsTheTourUntilSetHere_AndCanBeReset()
+    {
+        var (window, vm, scene) = await ShowEditorAsync();
+        vm.Document.Default.Compass = true;
+        Dispatcher.UIThread.RunJobs();
+
+        // Unset: the box shows what is in effect (the tour's "on"), marked as the default.
+        var box = InProperties<CheckBox>(window).Single();
+        Assert.Null(scene.Compass);
+        Assert.True(box.IsChecked);
+        Assert.Equal("default", box.Content);
+        Assert.Empty(VisibleResets(window));
+
+        box.IsChecked = false; // this scene: no compass
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(scene.Compass);
+        Assert.Null(box.Content);
+        Assert.Equal("_Undo Change Compass", vm.UndoMenuHeader);
+
+        VisibleResets(window).Single().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(scene.Compass);
+        Assert.True(box.IsChecked); // back to showing the tour's setting
+        Assert.Empty(VisibleResets(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task InheritedValue_IsTheTourDefaultOfTheSameName_ForScenesOnly()
+    {
+        var (window, vm, scene) = await ShowEditorAsync();
+        vm.Document.Default.MaxYaw = 100;
+
+        Assert.Equal(120.0, vm.Properties.InheritedValue(scene, nameof(Scene.HFov)));
+        Assert.Equal(100.0, vm.Properties.InheritedValue(scene, nameof(Scene.MaxYaw)));
+        Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.MinYaw)));      // the tour sets none
+        Assert.Equal(false, vm.Properties.InheritedValue(scene, nameof(Scene.Compass)));
+        Assert.Null(vm.Properties.InheritedValue(scene, nameof(Scene.Title)));       // not an inherited setting
+        Assert.Null(vm.Properties.InheritedValue(new InfoMarker(), nameof(Scene.HFov)));
+        window.Close();
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

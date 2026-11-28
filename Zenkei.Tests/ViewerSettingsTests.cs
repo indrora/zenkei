@@ -136,10 +136,11 @@ public class ViewerSettingsTests
         Dispatcher.UIThread.RunJobs();
         var scene = vm.Document.Scenes["pano_sunset"];
 
-        // The override is the only degrees cell with the default 0–360 range.
+        // The override is the only degrees cell with the default 0–360 range.  Unset, it
+        // shows the tour's field of view (120°) as its placeholder.
         var cell = window.GetVisualDescendants().OfType<PropertiesView>().Single()
             .GetVisualDescendants().OfType<NumericUpDown>()
-            .Single(n => n.Minimum == 0 && n.Maximum == 360 && n.PlaceholderText == "default");
+            .Single(n => n.Minimum == 0 && n.Maximum == 360 && n.PlaceholderText == "120");
         Assert.Null(cell.Value);
 
         cell.Value = 95;

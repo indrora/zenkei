@@ -16,8 +16,10 @@ namespace Zenkei.PropertyGrid;
 /// inside the box.  Min/max come from a <see cref="RangeAttribute"/> on the property;
 /// without one, degrees default to 0–360 and other units are unbounded.
 ///
-/// Nullable properties (<c>double?</c>) are supported: an empty box means "not set",
-/// and clearing the box writes null.
+/// Nullable properties (<c>double?</c>) are settings that can be left on a default: an
+/// empty box means "not set" and shows the default as its placeholder (the inherited
+/// value when the grid can supply one, else the word "default"); while a value is set,
+/// a reset button beside the box puts it back to the default.
 /// Registered by <see cref="Zenkei.Controls.ZenkeiPropertyGrid"/>.
 /// </summary>
 public class DegreeCellFactory : AbstractCellEditFactory
@@ -25,11 +27,24 @@ public class DegreeCellFactory : AbstractCellEditFactory
     // Higher = earlier. NumericCellEditFactory is −9 999 900.
     public override int ImportPriority => 1000;
 
+    // (edited object, property name) → the value the property has when left unset.
+    private readonly Func<object, string, object?>? _inherited;
+
+    public DegreeCellFactory(Func<object, string, object?>? inherited = null) => _inherited = inherited;
+
     /// <summary>NumericUpDown that can tell the factory's refreshes from user edits.</summary>
     private sealed class CellNumericUpDown : NumericUpDown
     {
         public bool IsRefreshing { get; set; }
         protected override Type StyleKeyOverride => typeof(NumericUpDown);
+    }
+
+    /// <summary>The whole cell: the box, and for nullable properties the reset button.</summary>
+    private sealed class DegreeCell : Grid
+    {
+        public required CellNumericUpDown Box { get; init; }
+        public Button? Reset { get; init; }
+        public required string Suffix { get; init; }
     }
 
     private static string? SuffixFor(PropertyCellContext context)
@@ -67,8 +82,8 @@ public class DegreeCellFactory : AbstractCellEditFactory
             Increment       = 1,
             FormatString    = "0.##",
             AllowSpin       = true,
-            // Shown while a nullable value is unset.
-            PlaceholderText = isNullable ? "default" : null,
+            // Shown while a nullable value is unset; refined in Refresh.
+            PlaceholderText = isNullable ? ResetToDefault.Placeholder : null,
         };
 
         nud.SetValue(TextBox.InnerRightContentProperty, new TextBlock
@@ -79,6 +94,28 @@ public class DegreeCellFactory : AbstractCellEditFactory
             VerticalAlignment = VerticalAlignment.Center,
         });
 
+        var reset = isNullable ? ResetToDefault.CreateButton() : null;
+        var cell  = new DegreeCell
+        {
+            Box               = nud,
+            Reset             = reset,
+            Suffix            = suffix,
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+        };
+        cell.Children.Add(nud);
+        if (reset != null)
+        {
+            Grid.SetColumn(reset, 1);
+            cell.Children.Add(reset);
+            reset.Click += (_, _) =>
+            {
+                SetAndRaise(context, cell, null, context.GetValue());
+                // The model normally notifies and the grid refreshes the cell; do it
+                // here as well for objects that do not raise change notifications.
+                Refresh(cell, context);
+            };
+        }
+
         nud.ValueChanged += (_, _) =>
         {
             if (nud.IsRefreshing) return; // our own update from the model, not an edit
@@ -87,7 +124,11 @@ public class DegreeCellFactory : AbstractCellEditFactory
             {
                 // Box cleared: "not set" for a nullable property; otherwise ignore and
                 // keep the current value (a plain number cannot be empty).
-                if (isNullable) SetAndRaise(context, nud, null, context.GetValue());
+                if (isNullable)
+                {
+                    SetAndRaise(context, cell, null, context.GetValue());
+                    UpdateResetButton(cell, context);
+                }
                 return;
             }
 
@@ -96,28 +137,51 @@ public class DegreeCellFactory : AbstractCellEditFactory
             object newValue;
             try { newValue = Convert.ChangeType((double)v, valueType); }
             catch { return; }
-            SetAndRaise(context, nud, newValue, context.GetValue());
+            SetAndRaise(context, cell, newValue, context.GetValue());
+            UpdateResetButton(cell, context);
         };
 
-        return nud;
+        return cell;
     }
 
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.CellEdit is not CellNumericUpDown nud) return false;
+        if (context.CellEdit is not DegreeCell cell) return false;
         if (SuffixFor(context) == null) return false;
 
-        ValidateProperty(nud, context.Property, context.Target);
+        ValidateProperty(cell, context.Property, context.Target);
+        Refresh(cell, context);
+        return true;
+    }
 
+    /// <summary>Shows the model's current value, the default it falls back to, and the reset button.</summary>
+    private void Refresh(DegreeCell cell, PropertyCellContext context)
+    {
         var raw = context.Property.GetValue(context.Target);
         decimal? value;
         try { value = raw == null ? null : Convert.ToDecimal(raw); }
         catch { value = null; }
 
+        var nud = cell.Box;
         nud.IsRefreshing = true;
         try { nud.Value = value; }
         finally { nud.IsRefreshing = false; }
-        return true;
+
+        UpdateResetButton(cell, context);
+    }
+
+    /// <summary>The reset button shows only while the value is set; the placeholder names the default.</summary>
+    private void UpdateResetButton(DegreeCell cell, PropertyCellContext context)
+    {
+        if (cell.Reset == null) return; // not a setting with a default
+
+        object? inherited = null;
+        try { inherited = context.Target == null ? null : _inherited?.Invoke(context.Target, context.Property.Name); }
+        catch { /* a provider problem must not break the cell */ }
+
+        cell.Box.PlaceholderText = ResetToDefault.Describe(inherited) ?? ResetToDefault.Placeholder;
+        cell.Reset.IsVisible     = context.Property.GetValue(context.Target) != null;
+        ToolTip.SetTip(cell.Reset, ResetToDefault.ToolTipFor(inherited, cell.Suffix));
     }
 
     /// <summary>

@@ -949,8 +949,18 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnThemeSourceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TourDefaults.MarkerTheme) && ReferenceEquals(sender, Document.Default))
+        if (!ReferenceEquals(sender, Document.Default)) return;
+
+        if (e.PropertyName == nameof(TourDefaults.MarkerTheme))
+        {
             MarkerIconRenderer.Theme = Document.Default.MarkerTheme;
+        }
+        else if (e.PropertyName != nameof(TourDefaults.FirstScene))
+        {
+            // A viewer default changed (Project Settings, or undo of it): whatever shows
+            // inherited values — placeholders, mini-maps, the canvases — must catch up.
+            Properties.RefreshInherited();
+        }
     }
 
     /// <summary>The image of the project's custom icon called <paramref name="name"/>, or null.</summary>
