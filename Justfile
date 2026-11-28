@@ -40,6 +40,10 @@ build:
 run *args:
     dotnet run --project {{ project }} -c {{ config }} -- {{ args }}
 
+# Run the unit and headless UI tests.
+test:
+    dotnet test {{ solution }} -c {{ config }}
+
 # Open a project, save a PNG of the main window, and exit.
 screenshot file out="zenkei-preview.png":
     dotnet run --project {{ project }} -c {{ config }} -- "{{ file }}" --screenshot "{{ out }}"

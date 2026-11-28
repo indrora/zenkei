@@ -17,6 +17,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Lets the test project drive internal view-model entry points (tree node actions). -->
+    <InternalsVisibleTo Include="Zenkei.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
     <!-- Pannellum viewer assets shipped alongside the binary -->
     <Content Include="Assets\Viewer\**" CopyToOutputDirectory="PreserveNewest" />
