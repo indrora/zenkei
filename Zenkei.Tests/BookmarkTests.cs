@@ -1,5 +1,8 @@
 using System.Text.Json;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using Zenkei.Editing;
 using Zenkei.Models;
@@ -7,6 +10,7 @@ using Zenkei.Models.Markers;
 using Zenkei.Serialization;
 using Zenkei.Storage;
 using Zenkei.ViewModels;
+using Zenkei.Views;
 
 namespace Zenkei.Tests;
 
@@ -74,6 +78,38 @@ public class BookmarkTests
 
         Assert.True(row.IsBookmark);
         Assert.Contains(nameof(MarkerItemNode.IsBookmark), changed);
+    }
+
+    [AvaloniaFact]
+    public async Task PropertiesPanel_OffersBookmarkAsACheckBox_AndTickingItIsOneUndoStep()
+    {
+        var vm = new MainWindowViewModel();
+        var window = new MainWindow { DataContext = vm, Width = 1280, Height = 900 };
+        vm.FilePickerDelegate    = (_, _) => Task.FromResult<IEnumerable<string>>([TestData.File("pano_sunset.jpg")]);
+        vm.ConfirmDialogDelegate = (_, _) => Task.FromResult(true);
+        window.Show();
+        await vm.SceneList.AddImageCommand.ExecuteAsync(null);
+        var scene = vm.Document.Scenes["pano_sunset"];
+        vm.GetOrCreateEditor(scene).AddInfoMarkerCommand.Execute(null); // Properties now shows the marker
+        Dispatcher.UIThread.RunJobs();
+        var marker = scene.Markers.Single();
+
+        // Bookmark is the info marker's only yes/no property.
+        var box = window.GetVisualDescendants().OfType<PropertiesView>().Single()
+            .GetVisualDescendants().OfType<CheckBox>().Single();
+        Assert.False(box.IsChecked);
+
+        box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(marker.Bookmark);
+        Assert.Equal("_Undo Change Bookmark", vm.UndoMenuHeader);
+
+        vm.UndoCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(marker.Bookmark);
+        Assert.False(box.IsChecked); // the cell follows the model
+        window.Close();
     }
 
     // ── Labels ────────────────────────────────────────────────────────────────
