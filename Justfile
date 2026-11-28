@@ -67,7 +67,7 @@ publish:
 # Publish, then archive the result as dist/zenkei-<version>-<rid>.zip (tar.gz on Linux/macOS).
 [windows]
 package: publish
-    $v = git describe --tags --always --dirty 2>$null; if (-not $v) { $v = 'dev' }; \
+    @$v = git describe --tags --always --dirty 2>$null; if (-not $v) { $v = 'dev' }; \
     $zip = "{{ dist }}/zenkei-$v-{{ rid }}.zip"; \
     if (Test-Path $zip) { Remove-Item $zip }; \
     Compress-Archive -Path "{{ dist }}/{{ rid }}/*" -DestinationPath $zip; \
