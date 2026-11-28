@@ -7,6 +7,8 @@
   back to the English here.  The names become compile-checked keys (StringsKeys.<Name>,
   "S.<Name>" in code), so renaming or removing one is a build error where it is used.
 
+  LOCALIZING.md at the top of the repository has the full guide.
+
   A translation built into the program appears by itself under Preferences ▸ Language.
   To see what a translation cannot reach, start the program with the environment
   variable ZENKEI_PSEUDO set: every text from this file is then shown ⟦in brackets⟧.

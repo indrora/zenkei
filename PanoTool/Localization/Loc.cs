@@ -24,7 +24,7 @@ public sealed record LanguageInfo(string Code, string Name);
 /// Title = T(S.OpenFailed);                          // plain text
 /// Text  = T(S.ExportingScenes, done, total);        // "Exporting {0}/{1} scenes…"
 /// Text  = T(S.SceneCount, n);                       // "{0, plural, one {# scene} other {# scenes}}"
-/// Text  = T(S.CacheSize, Fmt(bytes / Mb, "F1"));    // numbers with a fixed format
+/// Text  = T(S.DecodedBitmapsMB, live, Fmt(bytes / Mb, "F1")); // numbers with a fixed format
 /// </code>
 /// XAML uses the library directly: <c>{l:Localize {x:Static res:StringsKeys.Open}}</c>.
 ///
