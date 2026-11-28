@@ -18,6 +18,18 @@ namespace Zenkei.ViewModels;
 /// <summary>A single scene entry collected by the New Project dialog.</summary>
 public record SceneImageSpec(string Id, string FilePath);
 
+/// <summary>A custom marker icon in the project, as listed by the Marker Icons dialog.</summary>
+/// <param name="UsageCount">Number of markers currently using it.</param>
+public record CustomIconInfo(string Name, int UsageCount)
+{
+    public string UsageText => UsageCount switch
+    {
+        0 => "Not used",
+        1 => "Used by 1 marker",
+        _ => $"Used by {UsageCount} markers",
+    };
+}
+
 /// <summary>Options returned by the New Project dialog.</summary>
 public record NewProjectOptions(string Title, string Author, double HFov, IReadOnlyList<SceneImageSpec> Scenes);
 
@@ -119,6 +131,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public Func<Task>?                                        AboutDialogDelegate     { get; set; }
     /// suggested request, scene count → confirmed request, or null if the user cancelled
     public Func<ExportRequest, int, Task<ExportRequest?>>?    ExportDialogDelegate    { get; set; }
+    /// Opens the Marker Icons dialog.
+    public Func<Task>?                                        MarkerIconsDialogDelegate { get; set; }
     /// Shows a folder in the system file manager.
     public Action<string>?                                    RevealFolderDelegate    { get; set; }
     /// Asks the window to close (it confirms unsaved changes itself).
@@ -966,14 +980,23 @@ public partial class MainWindowViewModel : ViewModelBase
     /// Lets the user pick an image, stores it in the project as a custom marker icon
     /// and assigns it to <paramref name="marker"/>.  One undo step.
     /// </summary>
-    internal async Task ImportMarkerIconAsync(MarkerBase marker)
+    internal Task ImportMarkerIconAsync(MarkerBase marker) =>
+        marker == null ? Task.CompletedTask : ImportIconAsync(marker);
+
+    /// <summary>
+    /// Lets the user pick an image and adds it to the project's custom icons without
+    /// assigning it to anything.  Returns the new icon's name, or null if nothing was imported.
+    /// </summary>
+    public Task<string?> ImportCustomIconAsync() => ImportIconAsync(marker: null);
+
+    private async Task<string?> ImportIconAsync(MarkerBase? marker)
     {
         var store = Document.Store;
-        if (marker == null || store == null) return;
+        if (store == null) return null;
 
         var path = (await PickFilesAsync("Choose an icon image",
             ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"])).FirstOrDefault();
-        if (string.IsNullOrEmpty(path)) return;
+        if (string.IsNullOrEmpty(path)) return null;
 
         byte[] bytes;
         try
@@ -987,7 +1010,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             await ShowError("Could not import icon",
                 $"{Path.GetFileName(path)} is not an image this program can read.{Environment.NewLine}{ex.Message}");
-            return;
+            return null;
         }
 
         var doc  = Document;
@@ -1010,8 +1033,91 @@ public partial class MainWindowViewModel : ViewModelBase
                     doc.Icons.Remove(name);
                     MarkerIconRenderer.NotifyAppearanceChanged();
                 }));
-            marker.Marker = name;
+            if (marker != null) marker.Marker = name;
         }
+        return name;
+    }
+
+    // ── Managing custom icons (Project ▸ Marker Icons) ────────────────────────
+
+    [RelayCommand]
+    private async Task ManageMarkerIcons() =>
+        await (MarkerIconsDialogDelegate?.Invoke() ?? Task.CompletedTask);
+
+    /// <summary>The project's custom icons, by name, with how many markers use each.</summary>
+    public IReadOnlyList<CustomIconInfo> CustomIcons =>
+        Document.Icons.Keys
+            .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Select(name => new CustomIconInfo(name, MarkersUsingIcon(name).Count))
+            .ToList();
+
+    private List<MarkerBase> MarkersUsingIcon(string name) =>
+        Document.Scenes.Values
+            .SelectMany(s => s.Markers)
+            .Where(m => string.Equals(m.Marker, name, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+    /// <summary>
+    /// Renames a custom icon and every marker that uses it; one undo step.  Returns
+    /// null on success (with the tidied <paramref name="newName"/>), else why not.
+    /// </summary>
+    public string? TryRenameCustomIcon(string oldName, string? requestedName, out string newName)
+    {
+        newName = NormalizeIconName(requestedName);
+        var doc = Document;
+        if (string.IsNullOrEmpty(oldName) || !doc.Icons.TryGetValue(oldName, out var key))
+            return $"There is no custom icon called '{oldName}'.";
+        if (newName.Length == 0)
+            return "The name needs at least one letter or digit.";
+        if (string.Equals(newName, oldName, StringComparison.OrdinalIgnoreCase))
+            return null; // nothing to do
+        if (doc.Icons.ContainsKey(newName))
+            return $"A custom icon called '{newName}' already exists.";
+        if (MarkerIconLibrary.TryGet(newName, out _))
+            return $"'{newName}' is the name of a built-in icon.";
+
+        var users    = MarkersUsingIcon(oldName);
+        var renamed  = newName;
+        void Apply(string from, string to)
+        {
+            doc.Icons.Remove(from);
+            doc.Icons[to] = key; // same file in the archive, new name
+            foreach (var marker in users) marker.Marker = to;
+            MarkerIconRenderer.NotifyAppearanceChanged();
+        }
+
+        UndoStack.Execute(new DelegateAction("Rename Marker Icon",
+            redo: () => Apply(oldName, renamed),
+            undo: () => Apply(renamed, oldName)));
+        return null;
+    }
+
+    /// <summary>
+    /// Removes a custom icon from the project; markers that used it go back to their
+    /// type's default icon.  One undo step (the image stays in memory until then; a
+    /// save leaves it out of the file).
+    /// </summary>
+    public void RemoveCustomIcon(string name)
+    {
+        var doc = Document;
+        if (string.IsNullOrEmpty(name) || !doc.Icons.TryGetValue(name, out var key)) return;
+
+        // Remember each marker's exact value so undo restores it as written.
+        var users = MarkersUsingIcon(name).Select(m => (Marker: m, Value: m.Marker)).ToList();
+
+        UndoStack.Execute(new DelegateAction("Remove Marker Icon",
+            redo: () =>
+            {
+                doc.Icons.Remove(name);
+                foreach (var (marker, _) in users) marker.Marker = null;
+                MarkerIconRenderer.NotifyAppearanceChanged();
+            },
+            undo: () =>
+            {
+                doc.Icons[name] = key;
+                foreach (var (marker, value) in users) marker.Marker = value;
+                MarkerIconRenderer.NotifyAppearanceChanged();
+            }));
     }
 
     /// <summary>
@@ -1020,9 +1126,7 @@ public partial class MainWindowViewModel : ViewModelBase
     /// </summary>
     internal static string UniqueIconName(string? baseName, IEnumerable<string> existing)
     {
-        var chars = (baseName ?? "").Trim().ToLowerInvariant()
-            .Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
-        var name = string.Join('-', new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
+        var name = NormalizeIconName(baseName);
         if (name.Length == 0) name = "icon";
 
         var taken = new HashSet<string>(existing ?? [], StringComparer.OrdinalIgnoreCase);
@@ -1031,6 +1135,17 @@ public partial class MainWindowViewModel : ViewModelBase
         if (Free(name)) return name;
         for (var i = 2; ; i++)
             if (Free($"{name}-{i}")) return $"{name}-{i}";
+    }
+
+    /// <summary>
+    /// Reduces free text to an icon name: lower-case letters and digits, words joined
+    /// by single hyphens ("My Door!" → "my-door").  Empty if nothing usable is left.
+    /// </summary>
+    internal static string NormalizeIconName(string? text)
+    {
+        var chars = (text ?? "").Trim().ToLowerInvariant()
+            .Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-').ToArray();
+        return string.Join('-', new string(chars).Split('-', StringSplitOptions.RemoveEmptyEntries));
     }
 
     // ── Modified state ────────────────────────────────────────────────────────

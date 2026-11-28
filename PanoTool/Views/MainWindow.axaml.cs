@@ -35,6 +35,9 @@ public partial class MainWindow : Window
 
         vm.RevealFolderDelegate = RevealFolder;
 
+        vm.MarkerIconsDialogDelegate = async () =>
+            await new MarkerIconsDialog(vm).ShowAsync(this);
+
         vm.FilePickerDelegate = async (title, filters) =>
         {
             var opts = new FilePickerOpenOptions

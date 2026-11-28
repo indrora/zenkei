@@ -248,6 +248,10 @@
           Command="{Binding ProjectSettingsCommand}"
           Icon="{icx:SymbolIcon Symbol=Options}"
           InputGesture="Ctrl+Shift+P"/>
+        <MenuItem Header="Marker _Icons…"
+          Command="{Binding ManageMarkerIconsCommand}"
+          Icon="{icx:SymbolIcon Symbol=ImageMultiple}"/>
+        <Separator/>
         <MenuItem Header="_Export to HTML…"
           Command="{Binding ExportCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowExportUp}"
