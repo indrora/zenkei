@@ -16,7 +16,7 @@ internal static class ResetToDefault
     public const string ButtonClass = "resetToDefault";
 
     /// <summary>Placeholder shown in a cell whose value is not set and whose default is not known.</summary>
-    public const string Placeholder = "default";
+    public static string Placeholder => T(S.ValueDefault);
 
     /// <summary>A flat icon button; hidden until the cell says its value is set.</summary>
     public static Button CreateButton()
@@ -43,7 +43,7 @@ internal static class ResetToDefault
     public static string? Describe(object? inherited) => inherited switch
     {
         null   => null,
-        bool b => b ? "on" : "off",
+        bool b => b ? T(S.ValueOn) : T(S.ValueOff),
         IConvertible number when IsNumber(number) =>
             Convert.ToDouble(number, CultureInfo.InvariantCulture).ToString("0.##", CultureInfo.InvariantCulture),
         _ => inherited.ToString(),
@@ -52,8 +52,8 @@ internal static class ResetToDefault
     /// <summary>Tooltip for the reset button, naming the default when it is known.</summary>
     public static string ToolTipFor(object? inherited, string? suffix = null) =>
         Describe(inherited) is { } text
-            ? $"Reset to the default ({text}{suffix})"
-            : "Reset to the default";
+            ? T(S.ResetToTheDefaultValue, text, suffix)
+            : T(S.ResetToTheDefault);
 
     private static bool IsNumber(IConvertible value) => value.GetTypeCode() is
         TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32

@@ -29,7 +29,7 @@ public sealed class InputDialog : DialogWindow
 
         var ok = new Button
         {
-            Content = "OK",
+            Content = T(S.Ok),
             IsDefault = true,
             MinWidth = 80,
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -39,7 +39,7 @@ public sealed class InputDialog : DialogWindow
 
         var cancel = new Button
         {
-            Content = "Cancel",
+            Content = T(S.Cancel),
             IsCancel = true,
             MinWidth = 80
         };

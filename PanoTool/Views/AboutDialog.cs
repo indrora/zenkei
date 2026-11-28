@@ -13,14 +13,14 @@ public sealed class AboutDialog : DialogWindow
 {
     public AboutDialog()
     {
-        Title                 = "About Zenkei";
+        Title                 = T(S.AboutZenkei);
         Width                 = 360;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
 
         var close = new Button
         {
-            Content             = "Close",
+            Content             = T(S.Close),
             IsDefault           = true,
             IsCancel            = true,
             MinWidth            = 80,
@@ -43,20 +43,20 @@ public sealed class AboutDialog : DialogWindow
 
         panel.Children.Add(new TextBlock
         {
-            Text                = "Zenkei",
+            Text                = T(S.Zenkei),
             FontSize            = 22,
             FontWeight          = FontWeight.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
         panel.Children.Add(new TextBlock
         {
-            Text                = $"Version {VersionText()}",
+            Text                = T(S.Version, VersionText()),
             Opacity             = 0.7,
             HorizontalAlignment = HorizontalAlignment.Center,
         });
         panel.Children.Add(new TextBlock
         {
-            Text                = "An editor for panoramic virtual tours.\nTours are exported for the Pannellum web viewer.",
+            Text                = T(S.AnEditorForPanoramicVirtualToursTours),
             TextAlignment       = TextAlignment.Center,
             TextWrapping        = TextWrapping.Wrap,
             HorizontalAlignment = HorizontalAlignment.Center,

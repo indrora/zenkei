@@ -20,7 +20,7 @@ public abstract class MarkerBase : INotifyPropertyChanged
     // follow a move no matter who made it (drag, typed value, undo).
     private YawPitch? _coords;
     [Browsable(false)]
-    [Undoable("Move Marker")]
+    [Undoable(nameof(S.Undo_MoveMarker))]
     public YawPitch? Coords
     {
         get => _coords;
@@ -37,7 +37,8 @@ public abstract class MarkerBase : INotifyPropertyChanged
     // Rendered by YawPitchCellFactory + YawPitchControl in the PropertyGrid.
 
     [UndoIgnored] // degrees view over Coords, which is what gets recorded
-    [Category("Position"), Description("Yaw and pitch in degrees")]
+    [LocalizedCategory(nameof(S.Category_Position)), LocalizedDescription(nameof(S.Desc_YawAndPitchInDegrees))]
+    [LocalizedDisplayName(nameof(S.Prop_Position))]
     public YawPitch Position
     {
         get => Coords.HasValue
@@ -54,16 +55,16 @@ public abstract class MarkerBase : INotifyPropertyChanged
     // null/empty means "use the default icon for this marker type".
     private string? _marker;
     [MarkerIcon]
-    [Undoable("Change Marker Icon", Coalesce = false)]
-    [DisplayName("Icon")]
-    [Category("Appearance"), Description("Icon shown for this marker; Default follows the marker type")]
+    [Undoable(nameof(S.Undo_ChangeMarkerIcon), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_Icon))]
+    [LocalizedCategory(nameof(S.Category_Appearance)), LocalizedDescription(nameof(S.Desc_IconShownForThisMarkerDefaultFollows))]
     public string? Marker { get => _marker; set { _marker = value; OnPropertyChanged(); } }
 
     // A bookmarked marker is listed under its scene in the exported tour's Scenes
     // panel, so visitors can jump straight to it.
     private bool _bookmark;
-    [Undoable("Change Bookmark", Coalesce = false)]
-    [DisplayName("Bookmark")]
-    [Category("Appearance"), Description("List this marker under its scene in the tour's Scenes panel, so visitors can jump straight to it")]
+    [Undoable(nameof(S.Undo_ChangeBookmark), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_Bookmark))]
+    [LocalizedCategory(nameof(S.Category_Appearance)), LocalizedDescription(nameof(S.Desc_ListThisMarkerUnderItsSceneIn))]
     public bool Bookmark { get => _bookmark; set { _bookmark = value; OnPropertyChanged(); } }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Zenkei.Localization;
 using Zenkei.Services;
 
 namespace Zenkei.ViewModels;
@@ -10,6 +11,12 @@ namespace Zenkei.ViewModels;
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
+    // ── Language ──────────────────────────────────────────────────────────────
+    /// <summary>The languages on offer; the first entry (empty code) follows the system.</summary>
+    public IReadOnlyList<LanguageInfo> Languages { get; }
+
+    [ObservableProperty] private LanguageInfo _language;
+
     // ── Appearance ────────────────────────────────────────────────────────────
     [ObservableProperty] private ThemeVariantSetting _themeVariant;
     [ObservableProperty] private LookAndFeel _lookAndFeel;
@@ -52,6 +59,9 @@ public partial class SettingsViewModel : ObservableObject
     public SettingsViewModel()
     {
         var s = SettingsService.Current;
+        Languages = [new LanguageInfo("", T(S.SystemDefault)), .. Localization.Loc.Available()];
+        _language = Languages.FirstOrDefault(l => l.Code.Equals(s.Language ?? "", StringComparison.OrdinalIgnoreCase))
+                    ?? Languages[0];
         _themeVariant       = s.ThemeVariant;
         _lookAndFeel        = s.LookAndFeel;
         _dockTheme          = s.DockTheme;
@@ -67,6 +77,7 @@ public partial class SettingsViewModel : ObservableObject
     public void Commit()
     {
         var s = SettingsService.Current;
+        s.Language            = Language?.Code ?? "";
         s.ThemeVariant        = ThemeVariant;
         s.LookAndFeel         = LookAndFeel;
         s.DockTheme           = DockTheme;

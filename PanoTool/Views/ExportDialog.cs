@@ -14,13 +14,16 @@ namespace Zenkei.Views;
 /// </summary>
 public sealed class ExportDialog : DialogWindow
 {
-    /// <summary>Image-size choices: label and the width limit it stands for (null = untouched).</summary>
-    private static readonly (string Label, int? MaxWidth)[] SizeChoices =
+    /// <summary>
+    /// Image-size choices: label (looked up when the list is built) and the width
+    /// limit it stands for (null = untouched).
+    /// </summary>
+    private static readonly (RentADeveloper.ResXLocalization.ResourceKey Label, int? MaxWidth)[] SizeChoices =
     [
-        ("Original size (no re-encoding)", null),
-        ("Up to 8192 px wide",             8192),
-        ("Up to 4096 px wide",             4096),
-        ("Up to 2048 px wide",             2048),
+        (S.OriginalSizeNoReEncoding, null),
+        (S.UpTo8192PxWide,             8192),
+        (S.UpTo4096PxWide,             4096),
+        (S.UpTo2048PxWide,             2048),
     ];
 
     private readonly TextBox       _folder;
@@ -44,7 +47,7 @@ public sealed class ExportDialog : DialogWindow
         ArgumentNullException.ThrowIfNull(initial);
         var options = initial.Options.Normalized();
 
-        Title                 = "Export to HTML";
+        Title                 = T(S.ExportToHTML);
         Width                 = 460;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
@@ -52,14 +55,14 @@ public sealed class ExportDialog : DialogWindow
         _folder = new TextBox
         {
             Text      = initial.OutputDirectory ?? "",
-            PlaceholderText = "Choose a folder for the exported tour",
+            PlaceholderText = T(S.ChooseAFolderForTheExportedTour),
         };
         _folder.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty) RefreshFolderState();
         };
 
-        var browse = new Button { Content = "Browse…", Margin = new Thickness(8, 0, 0, 0) };
+        var browse = new Button { Content = T(S.Browse), Margin = new Thickness(8, 0, 0, 0) };
         browse.Click += async (_, _) => await BrowseAsync();
 
         var folderRow = new DockPanel();
@@ -77,7 +80,7 @@ public sealed class ExportDialog : DialogWindow
 
         _size = new ComboBox
         {
-            ItemsSource         = SizeChoices.Select(c => c.Label).ToList(),
+            ItemsSource         = SizeChoices.Select(c => T(c.Label)).ToList(),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         // An unlisted limit from settings maps to the closest choice that is not larger.
@@ -100,44 +103,42 @@ public sealed class ExportDialog : DialogWindow
 
         _autoLoad = new CheckBox
         {
-            Content   = "Load the first scene automatically",
+            Content   = T(S.LoadTheFirstSceneAutomatically),
             IsChecked = options.AutoLoad,
         };
-        ToolTip.SetTip(_autoLoad, "Otherwise visitors see a \"Click to Load Panorama\" button first.");
+        ToolTip.SetTip(_autoLoad, T(S.OtherwiseVisitorsSeeAClickToLoad));
 
         _sceneList = new CheckBox
         {
-            Content   = "Include a scene list",
+            Content   = T(S.IncludeASceneList),
             IsChecked = options.SceneList,
         };
-        ToolTip.SetTip(_sceneList, "A panel with a thumbnail of every scene, so visitors can jump straight to one.");
+        ToolTip.SetTip(_sceneList, T(S.APanelWithAThumbnailOfEvery));
 
         _tiles = new CheckBox
         {
-            Content   = "Split panoramas into tiles",
+            Content   = T(S.SplitPanoramasIntoTiles),
             IsChecked = options.Tiles,
         };
-        ToolTip.SetTip(_tiles,
-            "Visitors download only the part they look at, at the detail they need. " +
-            "Much faster for large panoramas; the export takes longer and writes many small files.");
+        ToolTip.SetTip(_tiles, T(S.VisitorsDownloadOnlyThePartTheyLook));
         _tiles.IsCheckedChanged += (_, _) => RefreshQualityState();
 
         _scenePreviews = new CheckBox
         {
-            Content   = "Preview the destination when hovering a scene link",
+            Content   = T(S.PreviewTheDestinationWhenHoveringAScene),
             IsChecked = options.ScenePreviews,
         };
 
         _openFolder = new CheckBox
         {
-            Content   = "Open the folder when finished",
+            Content   = T(S.OpenTheFolderWhenFinished),
             IsChecked = initial.OpenFolderWhenDone,
         };
 
-        _export = new Button { Content = "Export", IsDefault = true, MinWidth = 90 };
+        _export = new Button { Content = T(S.Export), IsDefault = true, MinWidth = 90 };
         _export.Click += (_, _) => Confirm();
 
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        var cancel = new Button { Content = T(S.Cancel), IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
 
         Content = new StackPanel
@@ -146,17 +147,17 @@ public sealed class ExportDialog : DialogWindow
             Spacing = 4,
             Children =
             {
-                Label("Export to"),
+                Label(T(S.ExportTo)),
                 folderRow,
                 _folderNote,
 
-                Label("Panorama images", top: 12),
+                Label(T(S.PanoramaImages), top: 12),
                 _size,
                 _tiles,
-                Label("JPEG quality for resized or tiled images", top: 8),
+                Label(T(S.JPEGQualityForResizedOrTiledImages), top: 8),
                 _quality,
 
-                Label("In the exported page", top: 12),
+                Label(T(S.InTheExportedPage), top: 12),
                 _autoLoad,
                 _sceneList,
                 _scenePreviews,
@@ -178,7 +179,7 @@ public sealed class ExportDialog : DialogWindow
                         },
                         new TextBlock
                         {
-                            Text              = sceneCount == 1 ? "1 scene" : $"{sceneCount} scenes",
+                            Text              = T(S.SceneCount, sceneCount),
                             Opacity           = 0.6,
                             VerticalAlignment = VerticalAlignment.Center,
                         },
@@ -229,7 +230,7 @@ public sealed class ExportDialog : DialogWindow
 
     private async Task BrowseAsync()
     {
-        var options = new FolderPickerOpenOptions { Title = "Choose export folder", AllowMultiple = false };
+        var options = new FolderPickerOpenOptions { Title = T(S.ChooseExportFolder), AllowMultiple = false };
 
         // Start where the box already points, when that exists.
         var current = (_folder.Text ?? "").Trim();
@@ -257,10 +258,10 @@ public sealed class ExportDialog : DialogWindow
         catch { hasFiles = false; } // unreadable folder: the export itself will report it
 
         _folderNote.Text = folder.Length == 0
-            ? "The tour is written as index.html plus images; upload the whole folder to a web host."
+            ? T(S.TheTourIsWrittenAsIndexHtml)
             : hasFiles
-                ? "This folder is not empty. Files from an earlier export will be replaced."
-                : "The folder will be created if it does not exist.";
+                ? T(S.ThisFolderIsNotEmptyFilesFrom)
+                : T(S.TheFolderWillBeCreatedIfIt);
     }
 
     // Quality only matters when something is re-encoded: resized images, or tiles.

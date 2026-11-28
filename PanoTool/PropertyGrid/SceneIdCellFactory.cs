@@ -42,7 +42,7 @@ public class SceneIdCellFactory : AbstractCellEditFactory
 
         var combo = new ComboBox
         {
-            PlaceholderText = "— select scene —",
+            PlaceholderText = T(S.SelectScene),
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
@@ -107,7 +107,7 @@ public class SceneIdCellFactory : AbstractCellEditFactory
             }
             preview.Source  = picture;
             frame.IsVisible = picture != null;
-            ToolTip.SetTip(frame, picture != null ? $"Scene '{current}'" : null);
+            ToolTip.SetTip(frame, picture != null ? T(S.Scene, current) : null);
         }
         return true;
     }

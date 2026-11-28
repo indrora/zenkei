@@ -1,11 +1,13 @@
 <views:DialogWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:l="clr-namespace:RentADeveloper.ResXLocalization.Avalonia;assembly=ResXLocalization.Avalonia"
+        xmlns:res="using:Zenkei.Resources"
         xmlns:vm="using:Zenkei.ViewModels"
         xmlns:svc="using:Zenkei.Services"
         xmlns:views="using:Zenkei.Views"
         x:Class="Zenkei.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
-        Title="Preferences"
+        Title="{l:Localize {x:Static res:StringsKeys.Preferences}}"
         Width="440"
         SizeToContent="Height"
         CanResize="False">
@@ -20,9 +22,9 @@
   <StackPanel Spacing="4" Margin="24,20,24,20">
 
     <!-- Appearance -->
-    <TextBlock Text="Appearance" Classes="SectionHeader"/>
-    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto">
-      <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme:" VerticalAlignment="Center"/>
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Appearance}}" Classes="SectionHeader"/>
+    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto,8,Auto,Auto">
+      <TextBlock Grid.Row="0" Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.Theme}}" VerticalAlignment="Center"/>
       <ComboBox Grid.Row="0" Grid.Column="1"
                 ItemsSource="{Binding ThemeVariants}"
                 SelectedItem="{Binding ThemeVariant}"
@@ -33,7 +35,7 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <TextBlock Grid.Row="2" Grid.Column="0" Text="Look &amp; Feel:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Row="2" Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.LookAndFeel}}" VerticalAlignment="Center"/>
       <ComboBox Grid.Row="2" Grid.Column="1"
                 ItemsSource="{Binding LookAndFeels}"
                 SelectedItem="{Binding LookAndFeel}"
@@ -44,7 +46,7 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <TextBlock Grid.Row="4" Grid.Column="0" Text="Dock panels:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Row="4" Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.DockPanels}}" VerticalAlignment="Center"/>
       <ComboBox Grid.Row="4" Grid.Column="1" x:Name="DockThemeBox"
                 ItemsSource="{Binding DockThemes}"
                 SelectedItem="{Binding DockTheme}"
@@ -56,41 +58,50 @@
         </ComboBox.ItemTemplate>
       </ComboBox>
       <TextBlock Grid.Row="5" Grid.Column="1"
-                 Text="Colours of the Explorer, Properties and Output panels. Follows the light or dark theme."
+                 Text="{l:Localize {x:Static res:StringsKeys.ColoursOfTheExplorerPropertiesAndOutput}}"
+                 FontSize="11" Opacity="0.6" Margin="0,2,0,0" TextWrapping="Wrap"/>
+      <TextBlock Grid.Row="7" Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.Language}}" VerticalAlignment="Center"/>
+      <ComboBox Grid.Row="7" Grid.Column="1" x:Name="LanguageBox"
+                ItemsSource="{Binding Languages}"
+                SelectedItem="{Binding Language}"
+                DisplayMemberBinding="{Binding Name}"
+                HorizontalAlignment="Stretch"/>
+      <TextBlock Grid.Row="8" Grid.Column="1"
+                 Text="{l:Localize {x:Static res:StringsKeys.TakesEffectAfterARestart}}"
                  FontSize="11" Opacity="0.6" Margin="0,2,0,0" TextWrapping="Wrap"/>
     </Grid>
 
     <!-- Performance -->
-    <TextBlock Text="Performance" Classes="SectionHeader"/>
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Performance}}" Classes="SectionHeader"/>
     <Grid ColumnDefinitions="160,*">
-      <TextBlock Grid.Column="0" Text="Thumbnail max height:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.ThumbnailMaxHeight}}" VerticalAlignment="Center"/>
       <NumericUpDown Grid.Column="1"
                      Value="{Binding BitmapCacheMaxHeight}"
                      Minimum="256" Maximum="8192" Increment="256"
                      FormatString="0"
                      HorizontalAlignment="Stretch"/>
     </Grid>
-    <TextBlock Text="Applies to images opened after changing this value."
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.AppliesToImagesOpenedAfterChangingThis}}"
                FontSize="11" Opacity="0.6" Margin="0,2,0,0"/>
 
-    <CheckBox Content="Pre-cache scene images when a project opens"
+    <CheckBox Content="{l:Localize {x:Static res:StringsKeys.PreCacheSceneImagesWhenAProject}}"
               IsChecked="{Binding PreCacheOnOpen}" Margin="0,6,0,0"/>
     <Grid ColumnDefinitions="160,*" Margin="20,4,0,0"
           IsEnabled="{Binding PreCacheThresholdEnabled}">
-      <TextBlock Grid.Column="0" Text="Only images of at least:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.OnlyImagesOfAtLeast}}" VerticalAlignment="Center"/>
       <NumericUpDown Grid.Column="1"
                      Value="{Binding PreCacheMinMegapixels}"
                      Minimum="0" Maximum="1000" Increment="5"
                      FormatString="0 MP"
                      HorizontalAlignment="Stretch"/>
     </Grid>
-    <TextBlock Text="Megapixels. 0 pre-caches every image; smaller images are decoded when first shown."
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Megapixels0PreCachesEveryImageSmaller}}"
                FontSize="11" Opacity="0.6" Margin="20,2,0,0" TextWrapping="Wrap"/>
 
     <!-- Scene info display -->
-    <TextBlock Text="Scene Info Display" Classes="SectionHeader"/>
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.SceneInfoDisplay}}" Classes="SectionHeader"/>
     <Grid ColumnDefinitions="160,*">
-      <TextBlock Grid.Column="0" Text="Image info format:" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.ImageInfoFormat}}" VerticalAlignment="Center"/>
       <ComboBox Grid.Column="1"
                 ItemsSource="{Binding ImageInfoStyles}"
                 SelectedItem="{Binding ImageInfoStyle}"
@@ -104,26 +115,26 @@
     </Grid>
 
     <!-- Import transcoding -->
-    <TextBlock Text="Import" Classes="SectionHeader"/>
-    <CheckBox Content="Transcode non-JPEG images to JPEG on import"
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Import}}" Classes="SectionHeader"/>
+    <CheckBox Content="{l:Localize {x:Static res:StringsKeys.TranscodeNonJPEGImagesToJPEGOn}}"
               IsChecked="{Binding TranscodeToJpeg}"/>
     <Grid ColumnDefinitions="160,*" Margin="20,4,0,0"
           IsEnabled="{Binding JpegQualityEnabled}">
-      <TextBlock Grid.Column="0" Text="JPEG quality (1–100):" VerticalAlignment="Center"/>
+      <TextBlock Grid.Column="0" Text="{l:Localize {x:Static res:StringsKeys.JpegQualityLabel}}" VerticalAlignment="Center"/>
       <NumericUpDown Grid.Column="1"
                      Value="{Binding JpegQuality}"
                      Minimum="1" Maximum="100" Increment="5"
                      FormatString="0"
                      HorizontalAlignment="Stretch"/>
     </Grid>
-    <TextBlock Text="Lossy. Does not re-compress existing JPEG images."
+    <TextBlock Text="{l:Localize {x:Static res:StringsKeys.LossyDoesNotReCompressExistingJPEG}}"
                FontSize="11" Opacity="0.6" Margin="20,2,0,0"/>
 
     <!-- Buttons -->
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
                 Spacing="8" Margin="0,16,0,0">
-      <Button Content="OK" IsDefault="True" MinWidth="80" Click="OnOkClick"/>
-      <Button Content="Cancel" IsCancel="True" MinWidth="80" Click="OnCancelClick"/>
+      <Button Content="{l:Localize {x:Static res:StringsKeys.Ok}}" IsDefault="True" MinWidth="80" Click="OnOkClick"/>
+      <Button Content="{l:Localize {x:Static res:StringsKeys.Cancel}}" IsCancel="True" MinWidth="80" Click="OnCancelClick"/>
     </StackPanel>
 
   </StackPanel>

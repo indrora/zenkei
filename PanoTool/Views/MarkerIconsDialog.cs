@@ -25,7 +25,7 @@ public sealed class MarkerIconsDialog : DialogWindow
     {
         _vm = vm ?? throw new ArgumentNullException(nameof(vm));
 
-        Title                 = "Marker Icons";
+        Title                 = T(S.MarkerIcons);
         Width                 = 460;
         Height                = 400;
         MinWidth              = 340;
@@ -57,7 +57,7 @@ public sealed class MarkerIconsDialog : DialogWindow
 
         _empty = new TextBlock
         {
-            Text                = "This project has no custom icons yet.\nAdd one from an icon set, or import an image of your own.",
+            Text                = T(S.ThisProjectHasNoCustomIconsYet),
             TextAlignment       = TextAlignment.Center,
             TextWrapping        = TextWrapping.Wrap,
             Opacity             = 0.6,
@@ -66,25 +66,25 @@ public sealed class MarkerIconsDialog : DialogWindow
             Margin              = new Thickness(24),
         };
 
-        var import = new Button { Content = "Import…", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var import = new Button { Content = T(S.ImportEllipsis), MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
         import.Click += async (_, _) =>
         {
             var name = await _vm.ImportCustomIconAsync();
             Reload(select: name);
         };
 
-        var fromSet = new Button { Content = "From Icon Set…", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
-        ToolTip.SetTip(fromSet, "Add any icon from the Fluent, Material, Tabler or Iconoir sets");
+        var fromSet = new Button { Content = T(S.FromIconSet), MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(fromSet, T(S.AddAnyIconFromTheFluentMaterial));
         fromSet.Click += async (_, _) =>
         {
             var name = await _vm.AddIconFromSetAsync();
             Reload(select: name);
         };
 
-        _rename = new Button { Content = "Rename…", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _rename = new Button { Content = T(S.Rename), MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
         _rename.Click += async (_, _) => await RenameSelectedAsync();
 
-        _remove = new Button { Content = "Remove", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _remove = new Button { Content = T(S.Remove), MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
         _remove.Click += (_, _) =>
         {
             if (_list.SelectedItem is not CustomIconInfo icon) return;
@@ -94,7 +94,7 @@ public sealed class MarkerIconsDialog : DialogWindow
 
         var close = new Button
         {
-            Content = "Close", IsDefault = true, IsCancel = true, MinWidth = 90,
+            Content = T(S.Close), IsDefault = true, IsCancel = true, MinWidth = 90,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         close.Click += (_, _) => Close();
@@ -108,7 +108,7 @@ public sealed class MarkerIconsDialog : DialogWindow
 
         var note = new TextBlock
         {
-            Text         = "Removing an icon puts the markers that use it back on their default icon. Rename and Remove can be undone from the main window.",
+            Text         = T(S.RemovingAnIconPutsTheMarkersThat),
             FontSize     = 11,
             Opacity      = 0.6,
             TextWrapping = TextWrapping.Wrap,
@@ -132,13 +132,13 @@ public sealed class MarkerIconsDialog : DialogWindow
     {
         if (_list.SelectedItem is not CustomIconInfo icon) return;
 
-        var entered = await new InputDialog("Rename Icon", "New icon name:", icon.Name).ShowAsync(this);
+        var entered = await new InputDialog(T(S.RenameIcon), T(S.NewIconName), icon.Name).ShowAsync(this);
         if (entered == null) return;
 
         var error = _vm.TryRenameCustomIcon(icon.Name, entered, out var newName);
         if (error != null)
         {
-            await _vm.ShowErrorAsync("Rename failed", error);
+            await _vm.ShowErrorAsync(T(S.RenameFailed), error);
             return;
         }
         Reload(select: newName);

@@ -61,7 +61,7 @@ public partial class PanoramaEditorViewModel : Document
     [ObservableProperty] private float _panZoomOffY;
 
     /// <summary>"Fit" when in fit-to-window mode; "×N.NN" while zoomed.</summary>
-    public string ZoomLabel => PanZoomScale.HasValue ? $"×{PanZoomScale.Value:F2}" : "Fit";
+    public string ZoomLabel => PanZoomScale.HasValue ? T(S.ZoomFactor, Fmt(PanZoomScale.Value, "F2")) : T(S.ZoomFit);
 
     /// Fit to window.  Clearing the saved scale puts the canvas back in fit mode.
     [RelayCommand(CanExecute = nameof(IsZoomed))]
@@ -286,24 +286,29 @@ public partial class PanoramaEditorViewModel : Document
         {
             if (ImageSize is not { } size || PanoramaCoverage.LooksFull(size.Width, size.Height)) return null;
             var cover = Coverage;
+            // Width × height in pixels: a measurement, the same in every language.
             var shape = $"{size.Width} × {size.Height}";
 
             if (!PanoramaCoverage.IsSetFor(Scene, _main.Document.Default))
             {
                 var guess = PanoramaCoverage.Suggest(size.Width, size.Height);
-                return $"This image is {shape}, not 2:1, so it is not a full 360° × 180° panorama. "
-                     + "Until its coverage is set (Properties ▸ Panorama Coverage) it is shown and exported "
-                     + "stretched over the whole sphere. "
-                     + $"A first guess from its shape: {guess.Haov:0.#}° wide by {guess.Vaov:0.#}° tall.";
+                return T(S.PartialPanoramaBanner,
+                         shape, Fmt(guess.Haov, "0.#"), Fmt(guess.Vaov, "0.#"));
             }
             if (!cover.Fits(size.Width, size.Height))
             {
-                return $"This image is {shape}, but its coverage is set to {cover.Haov:0.#}° × {cover.Vaov:0.#}°, "
-                     + "which is a different shape: it will look stretched in the tour.";
+                return T(S.ThisImageIsButItsCoverageIs,
+                         shape, Fmt(cover.Haov, "0.#"), Fmt(cover.Vaov, "0.#"));
             }
-            var offset = Math.Abs(cover.VOffset) < 0.05 ? "" :
-                $", centred {Math.Abs(cover.VOffset):0.#}° {(cover.VOffset > 0 ? "above" : "below")} the horizon";
-            return $"Partial panorama: {cover.Haov:0.#}° wide by {cover.Vaov:0.#}° tall{offset}.";
+            // Three whole sentences rather than one with an optional clause glued in, so
+            // each can be translated as a sentence.
+            if (Math.Abs(cover.VOffset) < 0.05)
+                return T(S.PartialPanoramaWideByTall, Fmt(cover.Haov, "0.#"), Fmt(cover.Vaov, "0.#"));
+            return cover.VOffset > 0
+                ? T(S.PartialPanoramaWideByTallCentredAbove,
+                    Fmt(cover.Haov, "0.#"), Fmt(cover.Vaov, "0.#"), Fmt(Math.Abs(cover.VOffset), "0.#"))
+                : T(S.PartialPanoramaWideByTallCentredBelow,
+                    Fmt(cover.Haov, "0.#"), Fmt(cover.Vaov, "0.#"), Fmt(Math.Abs(cover.VOffset), "0.#"));
         }
     }
 

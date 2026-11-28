@@ -15,12 +15,17 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+        // The property grid asks this for the names, categories and descriptions it
+        // shows, so they come from the application's translations.
+        Localization.GridLocalization.Install();
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // Load and apply user preferences before creating any windows.
+        // Load and apply user preferences before creating any windows.  The language
+        // first: text is translated when a window is built, and stays as it was built.
         SettingsService.Load();
+        Localization.Loc.Apply(SettingsService.Current.Language);
         SettingsService.Apply();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

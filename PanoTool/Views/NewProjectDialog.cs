@@ -28,13 +28,13 @@ public sealed class NewProjectDialog : DialogWindow
 
     public NewProjectDialog()
     {
-        Title                 = "New Project";
+        Title                 = T(S.NewProject);
         Width                 = 500;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
 
-        _title  = new TextBox { PlaceholderText = "e.g. Museum Walkthrough", Margin = new Thickness(0, 0, 0, 10) };
-        _author = new TextBox { PlaceholderText = "e.g. Jane Smith",         Margin = new Thickness(0, 0, 0, 10) };
+        _title  = new TextBox { PlaceholderText = T(S.EGMuseumWalkthrough), Margin = new Thickness(0, 0, 0, 10) };
+        _author = new TextBox { PlaceholderText = T(S.EGJaneSmith),         Margin = new Thickness(0, 0, 0, 10) };
         _hfov   = new NumericUpDown
         {
             Value        = 120, Minimum = 10, Maximum = 360, Increment = 10,
@@ -45,24 +45,24 @@ public sealed class NewProjectDialog : DialogWindow
 
         _hint = new TextBlock
         {
-            Text     = "Add at least one panorama image to create the project.",
+            Text     = T(S.AddAtLeastOnePanoramaImageTo),
             FontSize = 11,
             Opacity  = 0.55,
             Margin   = new Thickness(0, 4, 0, 0),
         };
 
-        var addBtn = new Button { Content = "+ Add Images…", Margin = new Thickness(0, 8, 0, 0) };
+        var addBtn = new Button { Content = T(S.AddImages), Margin = new Thickness(0, 8, 0, 0) };
         addBtn.Click += OnAddImagesAsync;
 
         _createBtn = new Button
         {
-            Content  = "Create", IsDefault = true,
+            Content  = T(S.Create), IsDefault = true,
             MinWidth = 80,       IsEnabled = false,
             Margin   = new Thickness(0, 0, 8, 0),
         };
         _createBtn.Click += OnCreateClick;
 
-        var cancelBtn = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        var cancelBtn = new Button { Content = T(S.Cancel), IsCancel = true, MinWidth = 80 };
         cancelBtn.Click += (_, _) => Close();
 
         Content = new StackPanel
@@ -71,12 +71,12 @@ public sealed class NewProjectDialog : DialogWindow
             Spacing = 0,
             Children =
             {
-                FieldLabel("Title"),  _title,
-                FieldLabel("Author"), _author,
-                FieldLabel("Default field of view (°)"), _hfov,
+                FieldLabel(T(S.Title)),  _title,
+                FieldLabel(T(S.Author)), _author,
+                FieldLabel(T(S.DefaultFieldOfView)), _hfov,
                 new TextBlock
                 {
-                    Text       = "Scenes",
+                    Text       = T(S.Scenes),
                     FontSize   = 12,
                     FontWeight = Avalonia.Media.FontWeight.SemiBold,
                     Margin     = new Thickness(0, 0, 0, 6),
@@ -108,11 +108,11 @@ public sealed class NewProjectDialog : DialogWindow
     {
         var opts = new FilePickerOpenOptions
         {
-            Title         = "Select panorama image(s)",
+            Title         = T(S.SelectPanoramaImageS),
             AllowMultiple = true,
             FileTypeFilter =
             [
-                new FilePickerFileType("Images")
+                new FilePickerFileType(T(S.Images))
                 {
                     Patterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"],
                 },

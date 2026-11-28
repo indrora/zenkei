@@ -72,7 +72,7 @@ public sealed class MarkerListAction : IUndoableAction
     Scene? IUndoableAction.Scene       => Scene;
     MarkerBase? IUndoableAction.Marker => Marker;
 
-    public string Description => _isAdd ? "Add Marker" : "Delete Marker";
+    public string Description => _isAdd ? T(S.Undo_AddMarker) : T(S.Undo_DeleteMarker);
 
     /// <param name="index">Position of the marker in <c>scene.Markers</c> while it is present.</param>
     /// <param name="isAdd">True if the recorded edit added the marker, false if it removed it.</param>

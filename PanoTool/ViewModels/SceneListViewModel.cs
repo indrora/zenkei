@@ -60,7 +60,7 @@ public partial class SceneListViewModel : Tool
     {
         _main = main;
         Id = "SceneList";
-        Title = "Explorer";
+        Title = T(S.Explorer);
         CanClose = false;
         CanPin = true;
         CanFloat = true;
@@ -76,14 +76,13 @@ public partial class SceneListViewModel : Tool
 
     /// Tour title for the panel header.
     public string TourTitle =>
-        _main.Document.Information.Title is { Length: > 0 } title ? title : "Untitled Tour";
+        _main.Document.Information.Title is { Length: > 0 } title ? title : T(S.UntitledTour);
 
     /// "3 scenes" caption under the title.
     public string SceneSummary => Scenes.Count switch
     {
-        0 => "No scenes",
-        1 => "1 scene",
-        var n => $"{n} scenes",
+        0 => T(S.NoScenes),
+        var n => T(S.SceneCount, n),
     };
 
     public bool HasScenes => Scenes.Count > 0;
@@ -169,7 +168,7 @@ public partial class SceneListViewModel : Tool
     [RelayCommand]
     private async Task AddImageAsync()
     {
-        var files = (await _main.PickFilesAsync("Select panorama image(s)", ImagePatterns)).ToList();
+        var files = (await _main.PickFilesAsync(T(S.SelectPanoramaImageS), ImagePatterns)).ToList();
         if (files.Count == 0) return;
         if (_main.Document.Store == null) return; // defensive: NewDocument and Open* always set a store
 
@@ -177,7 +176,7 @@ public partial class SceneListViewModel : Tool
         var partial = new List<string>(); // images that are not full panoramas
 
         // Several files picked at once are one undo step.
-        using (files.Count > 1 ? _main.UndoStack.BeginGroup($"Add {files.Count} Scenes") : null)
+        using (files.Count > 1 ? _main.UndoStack.BeginGroup(T(S.AddSceneCount, files.Count)) : null)
         {
             foreach (var path in files)
             {
@@ -190,7 +189,7 @@ public partial class SceneListViewModel : Tool
 
                 if (!TryReadImage(path, out var bytes, out var ext, out var error))
                 {
-                    errors.Add($"{Path.GetFileName(path)}: {error}");
+                    errors.Add(T(S.NameColonDetail, Path.GetFileName(path), error));
                     continue;
                 }
 
@@ -205,7 +204,7 @@ public partial class SceneListViewModel : Tool
                 };
                 var index = Scenes.Count;
 
-                _main.UndoStack.Execute(new DelegateAction("Add Scene",
+                _main.UndoStack.Execute(new DelegateAction(T(S.Undo_AddScene),
                     redo: () => { InsertScene(scene, index, bytes); SelectedScene = scene; },
                     undo: () => DetachScene(scene),
                     scene));
@@ -213,7 +212,7 @@ public partial class SceneListViewModel : Tool
         }
 
         if (errors.Count > 0)
-            await _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
+            await _main.ShowErrorAsync(T(S.SomeImagesCouldNotBeAdded), string.Join(Environment.NewLine, errors));
         await WarnAboutPartialPanoramasAsync(partial);
     }
 
@@ -241,7 +240,7 @@ public partial class SceneListViewModel : Tool
             }
 
             var guess = PanoramaCoverage.Suggest(size.width, size.height);
-            return $"{fileName} — {size.width} × {size.height} (perhaps {guess.Haov:0.#}° × {guess.Vaov:0.#}°)";
+            return T(S.Perhaps, fileName, size.width, size.height, Fmt(guess.Haov, "0.#"), Fmt(guess.Vaov, "0.#"));
         }
         catch
         {
@@ -257,18 +256,14 @@ public partial class SceneListViewModel : Tool
     {
         if (notes == null || notes.Count == 0) return Task.CompletedTask;
 
-        var one = notes.Count == 1;
-        var message =
-            (one ? "This image is not 2:1, so it is not a full 360° × 180° panorama:"
-                 : "These images are not 2:1, so they are not full 360° × 180° panoramas:")
-            + Environment.NewLine + Environment.NewLine
-            + string.Join(Environment.NewLine, notes)
-            + Environment.NewLine + Environment.NewLine
-            + (one ? "It was added, but it will look stretched until its coverage is set under "
-                   : "They were added, but they will look stretched until their coverage is set under ")
-            + "Panorama Coverage in the scene's properties (or once for the whole tour in Project Settings). "
-            + "The sizes in brackets are only a guess from each image's shape.";
-        return _main.ShowWarningAsync(one ? "Not a full panorama" : "Not full panoramas", message);
+        // {0} is the list of images, one per line.  Whole messages for one and for
+        // several, so neither is assembled from fragments.
+        var list = string.Join(Environment.NewLine, notes);
+        var gap  = Environment.NewLine + Environment.NewLine;
+        var message = notes.Count == 1
+            ? T(S.PartialPanoramaImportWarning, list, gap)
+            : T(S.PartialPanoramasImportWarning, list, gap);
+        return _main.ShowWarningAsync(T(S.NotAFullPanorama, notes.Count), message);
     }
 
     [RelayCommand(CanExecute = nameof(HasSelectedScene))]
@@ -300,7 +295,7 @@ public partial class SceneListViewModel : Tool
         var to   = from + direction;
         if (from < 0 || to < 0 || to >= Scenes.Count) return;
 
-        _main.UndoStack.Execute(new DelegateAction("Move Scene",
+        _main.UndoStack.Execute(new DelegateAction(T(S.Undo_MoveScene),
             redo: () => MoveScene(scene, to),
             undo: () => MoveScene(scene, from),
             scene));
@@ -334,17 +329,17 @@ public partial class SceneListViewModel : Tool
     /// <summary>Prompts for a new ID and renames the scene if valid.</summary>
     internal async Task RenameSceneAsync(Scene scene)
     {
-        var newId = await _main.InputDialogAsync("Rename Scene", "New scene ID:", scene.Id);
+        var newId = await _main.InputDialogAsync(T(S.RenameScene), T(S.NewSceneID), scene.Id);
         if (newId == null) return;
         var err = _main.TryRenameScene(scene, newId);
         if (err != null)
-            await _main.ShowErrorAsync("Rename failed", err);
+            await _main.ShowErrorAsync(T(S.RenameFailed), err);
     }
 
     /// <summary>Opens a file picker and replaces the scene's image.</summary>
     internal async Task ChangeSceneImageAsync(Scene scene)
     {
-        var files = await _main.PickFilesAsync("Select panorama image", ImagePatterns);
+        var files = await _main.PickFilesAsync(T(S.SelectPanoramaImage), ImagePatterns);
         var path = files.FirstOrDefault();
         if (string.IsNullOrEmpty(path)) return;
 
@@ -353,7 +348,7 @@ public partial class SceneListViewModel : Tool
 
         if (!TryReadImage(path, out var newBytes, out var ext, out var error))
         {
-            await _main.ShowErrorAsync("Could not replace image", $"{Path.GetFileName(path)}: {error}");
+            await _main.ShowErrorAsync(T(S.CouldNotReplaceImage), T(S.NameColonDetail, Path.GetFileName(path), error));
             return;
         }
 
@@ -362,7 +357,7 @@ public partial class SceneListViewModel : Tool
         var oldBytes = string.IsNullOrEmpty(oldKey) ? null : store.GetImageBytes(oldKey);
         var newKey   = ZipProjectStore.ImageKeyFor(scene.Id, ext);
 
-        _main.UndoStack.Execute(new DelegateAction("Replace Scene Image",
+        _main.UndoStack.Execute(new DelegateAction(T(S.Undo_ReplaceSceneImage),
             redo: () => SetSceneImage(scene, newKey, newBytes, replacesKey: oldKey),
             undo: () => SetSceneImage(scene, oldKey, oldBytes, replacesKey: newKey),
             scene));
@@ -396,7 +391,7 @@ public partial class SceneListViewModel : Tool
             ? store.GetImageBytes(scene.Image)
             : null;
 
-        _main.UndoStack.Execute(new DelegateAction("Remove Scene",
+        _main.UndoStack.Execute(new DelegateAction(T(S.Undo_RemoveScene),
             redo: () => DetachScene(scene),
             undo: () => { InsertScene(scene, index, bytes); SelectedScene = scene; },
             scene));
@@ -659,7 +654,7 @@ public partial class SceneListViewModel : Tool
             {
                 if (!TryReadImage(spec.FilePath, out var bytes, out var ext, out var error))
                 {
-                    errors.Add($"{Path.GetFileName(spec.FilePath)}: {error}");
+                    errors.Add(T(S.NameColonDetail, Path.GetFileName(spec.FilePath), error));
                     continue;
                 }
 
@@ -683,7 +678,7 @@ public partial class SceneListViewModel : Tool
         }
 
         if (errors.Count > 0)
-            _ = _main.ShowErrorAsync("Some images could not be added", string.Join(Environment.NewLine, errors));
+            _ = _main.ShowErrorAsync(T(S.SomeImagesCouldNotBeAdded), string.Join(Environment.NewLine, errors));
         _ = WarnAboutPartialPanoramasAsync(partial);
     }
 
@@ -711,7 +706,7 @@ public partial class SceneListViewModel : Tool
 
             if (bytes.Length == 0)
             {
-                error = "the file is empty.";
+                error = T(S.TheFileIsEmpty);
                 return false;
             }
 

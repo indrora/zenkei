@@ -34,9 +34,8 @@ public record CustomIconInfo(string Name, int UsageCount)
 {
     public string UsageText => UsageCount switch
     {
-        0 => "Not used",
-        1 => "Used by 1 marker",
-        _ => $"Used by {UsageCount} markers",
+        0 => T(S.NotUsed),
+        _ => T(S.UsedByMarker, UsageCount),
     };
 }
 
@@ -110,8 +109,8 @@ public partial class MainWindowViewModel : ViewModelBase
     private CancellationTokenSource? _preCacheCts;
 
     public string WindowTitle => Document.CurrentPath != null
-        ? $"{Path.GetFileName(Document.CurrentPath)}{(IsDirty ? "*" : "")} — Zenkei"
-        : $"Untitled{(IsDirty ? "*" : "")} — Zenkei";
+        ? T(S.WindowTitle, Path.GetFileName(Document.CurrentPath), IsDirty ? "*" : "")
+        : T(S.WindowTitleUntitled, IsDirty ? "*" : "");
 
     // Maps scene → its editor (so we reuse tabs instead of duplicating).  Keyed by the
     // Scene object rather than its ID: IDs change on rename and can be reused after a
@@ -222,30 +221,31 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // Status bar: total, then what it is mostly made of.
         MemoryUsageText = stats is { } s
-            ? $"{rss / Mb:F0} MB  ·  bitmaps {cacheBytes / Mb:F0} MB  ·  project {s.TotalBytes / Mb:F0} MB"
-            : $"{rss / Mb:F0} MB  ·  bitmaps {cacheBytes / Mb:F0} MB";
+            ? T(S.MBBitmapsMBProjectMB, Fmt(rss / Mb, "F0"), Fmt(cacheBytes / Mb, "F0"), Fmt(s.TotalBytes / Mb, "F0"))
+            : T(S.MBBitmapsMB, Fmt(rss / Mb, "F0"), Fmt(cacheBytes / Mb, "F0"));
 
-        ProcessMemoryText = $"Process working set: {rss / Mb:F0} MB";
-        ManagedMemoryText = $".NET managed heap: {GC.GetTotalMemory(forceFullCollection: false) / Mb:F0} MB";
+        ProcessMemoryText = T(S.ProcessWorkingSetMB, Fmt(rss / Mb, "F0"));
+        ManagedMemoryText = T(S.NETManagedHeapMB, Fmt(GC.GetTotalMemory(forceFullCollection: false) / Mb, "F0"));
 
         CacheMemoryText = dead == 0
-            ? $"Decoded bitmaps: {live} · {cacheBytes / Mb:F1} MB"
-            : $"Decoded bitmaps: {live} live · {dead} evicted · {cacheBytes / Mb:F1} MB";
+            ? T(S.DecodedBitmapsMB, live, Fmt(cacheBytes / Mb, "F1"))
+            : T(S.DecodedBitmapsLiveEvictedMB, live, dead, Fmt(cacheBytes / Mb, "F1"));
 
         if (stats is { } st)
         {
             StoreMemoryText =
-                $"Project images: {st.ImageCount} · {st.ImageBytes / Mb:F1} MB" + Environment.NewLine +
-                $"Other project data: {st.OtherCount} file{(st.OtherCount == 1 ? "" : "s")} · {st.OtherBytes / Mb:F1} MB";
+                T(S.ProjectImagesMB, st.ImageCount, Fmt(st.ImageBytes / Mb, "F1")) + Environment.NewLine +
+                T(S.OtherProjectDataFileMB, st.OtherCount, Fmt(st.OtherBytes / Mb, "F1"));
         }
         else
         {
-            StoreMemoryText = "Project archive: —";
+            StoreMemoryText = T(S.ProjectArchive);
         }
 
         // Undo steps keep removed or replaced images alive until the history is cleared.
-        HistoryMemoryText = $"Undo history: {UndoStack.UndoCount} step{(UndoStack.UndoCount == 1 ? "" : "s")}"
-                            + (UndoStack.RedoCount > 0 ? $" · {UndoStack.RedoCount} to redo" : "");
+        HistoryMemoryText = UndoStack.RedoCount > 0
+            ? T(S.UndoHistoryStepToRedo, UndoStack.UndoCount, UndoStack.RedoCount)
+            : T(S.UndoHistoryStep, UndoStack.UndoCount);
     }
 
     // ── Commands on the current scene's editor (menus, toolbar, shortcuts) ────
@@ -387,10 +387,9 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             var scenes  = Document.Scenes.Count;
             var markers = Document.Scenes.Values.Sum(s => s.Markers.Count);
-            var where   = Document.CurrentPath ?? "Not saved yet";
-            return $"{where}  ·  {Count(scenes, "scene")}, {Count(markers, "marker")}";
-
-            static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+            var where   = Document.CurrentPath ?? T(S.NotSavedYet);
+            return T(S.StatusLine, where,
+                T(S.SceneCount, scenes), T(S.MarkerCount, markers));
         }
     }
 
@@ -419,7 +418,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             // Moved or deleted since it was listed: say so and stop offering it.
             SettingsService.RemoveRecentFile(path);
-            await ShowError("File not found", $"{path}{Environment.NewLine}It has been removed from the recent files list.");
+            await ShowError(T(S.FileNotFound), T(S.ItHasBeenRemovedFromTheRecent, path, Environment.NewLine));
             return;
         }
 
@@ -505,7 +504,7 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (!await ConfirmDiscardAsync()) return;
 
-        var path = await OpenFilePicker("Open Tour File", ["*.zkp", "*.yml", "*.yaml"]);
+        var path = await OpenFilePicker(T(S.OpenTourFile), ["*.zkp", "*.yml", "*.yaml"]);
         if (path == null) return;
 
         await OpenPathAsync(path);
@@ -535,7 +534,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await ShowError("Open failed", ex.Message);
+            await ShowError(T(S.OpenFailed), ex.Message);
         }
     }
 
@@ -571,7 +570,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private async Task SaveDocumentAsAsync()
     {
         // .zkp is the only save format; legacy .yml projects are migrated automatically.
-        var path = await SaveFilePicker("Save Tour File As…", ["*.zkp"]);
+        var path = await SaveFilePicker(T(S.SaveTourFileAs), ["*.zkp"]);
         if (path == null) return;
         if (!path.EndsWith(".zkp", StringComparison.OrdinalIgnoreCase)) path += ".zkp";
 
@@ -588,7 +587,7 @@ public partial class MainWindowViewModel : ViewModelBase
 
         // The dialog writes straight to the document on OK.  Group whatever it changes
         // into one undo step; if nothing changed (or it was cancelled) no step is added.
-        using (UndoStack.BeginGroup("Edit Project Settings"))
+        using (UndoStack.BeginGroup(T(S.Undo_EditProjectSettings)))
             await ProjectSettingsDialogDelegate(Document, Document.Scenes.Keys);
     }
 
@@ -618,7 +617,7 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             // No dialog available (headless use): just ask for a folder.
             var folder = FolderPickerDelegate != null
-                ? await FolderPickerDelegate("Choose export folder")
+                ? await FolderPickerDelegate(T(S.ChooseExportFolder))
                 : null;
             request = folder != null ? suggested with { OutputDirectory = folder, OpenFolderWhenDone = false } : null;
         }
@@ -637,7 +636,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var error = await ExportToAsync(request.OutputDirectory, request.Options);
         if (error != null)
         {
-            await ShowError("Export failed", error);
+            await ShowError(T(S.ExportFailed), error);
             return;
         }
 
@@ -675,19 +674,19 @@ public partial class MainWindowViewModel : ViewModelBase
     /// <param name="options">Null uses <see cref="ExportOptions.Default"/>.</param>
     public async Task<string?> ExportToAsync(string outDir, ExportOptions? options = null)
     {
-        if (string.IsNullOrWhiteSpace(outDir)) return "No export folder was given.";
+        if (string.IsNullOrWhiteSpace(outDir)) return T(S.NoExportFolderWasGiven);
 
         // Capture document ref before leaving the UI thread.
         var doc = Document;
         int total = doc.Scenes.Count(kv => !string.IsNullOrEmpty(kv.Value.Image));
 
-        BeginProgress($"Exporting 0/{total} scenes…");
+        BeginProgress(T(S.ExportingScenes, 0, total));
 
         // Progress callback marshals back to the UI thread.
         var uiProgress = new Progress<(int current, int total2, string msg)>(p =>
         {
             if (p.total2 > 0)
-                UpdateProgress(p.current, p.total2, $"Exporting {p.current}/{p.total2} scenes…");
+                UpdateProgress(p.current, p.total2, T(S.ExportingScenes, p.current, p.total2));
             AppLog.Info(p.msg);
         });
 
@@ -766,7 +765,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await ShowError("Save failed", ex.Message);
+            await ShowError(T(S.SaveFailed), ex.Message);
         }
     }
 
@@ -855,7 +854,7 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         IsPreCaching = true;
-        BeginProgress($"Pre-caching 0/{scenes.Count} scenes…");
+        BeginProgress(T(S.PreCachingScenes, 0, scenes.Count));
 
         for (int i = 0; i < scenes.Count; i++)
         {
@@ -865,7 +864,7 @@ public partial class MainWindowViewModel : ViewModelBase
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (cts.IsCancellationRequested) return;
-                UpdateProgress(i, scenes.Count, $"Pre-caching {i + 1}/{scenes.Count} scenes…");
+                UpdateProgress(i, scenes.Count, T(S.PreCachingScenes, i + 1, scenes.Count));
                 BitmapCache.Get(key, () => store.GetImageStream(scene.Image!));
             }, DispatcherPriority.Background);
         }
@@ -1052,7 +1051,7 @@ public partial class MainWindowViewModel : ViewModelBase
         var store = Document.Store;
         if (store == null) return null;
 
-        var path = (await PickFilesAsync("Choose an icon image",
+        var path = (await PickFilesAsync(T(S.ChooseAnIconImage),
             ["*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif", "*.bmp"])).FirstOrDefault();
         if (string.IsNullOrEmpty(path)) return null;
 
@@ -1066,13 +1065,13 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            await ShowError("Could not import icon",
-                $"{Path.GetFileName(path)} is not an image this program can read.{Environment.NewLine}{ex.Message}");
+            await ShowError(T(S.CouldNotImportIcon),
+                T(S.IsNotAnImageThisProgramCan, Path.GetFileName(path), Environment.NewLine, ex.Message));
             return null;
         }
 
         var name = UniqueIconName(Path.GetFileNameWithoutExtension(path), Document.Icons.Keys);
-        return AddCustomIcon(name, Path.GetExtension(path).ToLowerInvariant(), bytes, marker, "Import Marker Icon");
+        return AddCustomIcon(name, Path.GetExtension(path).ToLowerInvariant(), bytes, marker, T(S.Undo_ImportMarkerIcon));
     }
 
     /// <summary>
@@ -1153,7 +1152,7 @@ public partial class MainWindowViewModel : ViewModelBase
         if (svg == null) return null;
 
         var name = UniqueIconName($"{set.Id}-{resolved}", Document.Icons.Keys);
-        return AddCustomIcon(name, GlyphIconExtension, System.Text.Encoding.UTF8.GetBytes(svg), marker, "Add Marker Icon");
+        return AddCustomIcon(name, GlyphIconExtension, System.Text.Encoding.UTF8.GetBytes(svg), marker, T(S.Undo_AddMarkerIcon));
     }
 
     // ── Managing custom icons (Project ▸ Marker Icons) ────────────────────────
@@ -1184,15 +1183,15 @@ public partial class MainWindowViewModel : ViewModelBase
         newName = NormalizeIconName(requestedName);
         var doc = Document;
         if (string.IsNullOrEmpty(oldName) || !doc.Icons.TryGetValue(oldName, out var key))
-            return $"There is no custom icon called '{oldName}'.";
+            return T(S.ThereIsNoCustomIconCalled, oldName);
         if (newName.Length == 0)
-            return "The name needs at least one letter or digit.";
+            return T(S.TheNameNeedsAtLeastOneLetter);
         if (string.Equals(newName, oldName, StringComparison.OrdinalIgnoreCase))
             return null; // nothing to do
         if (doc.Icons.ContainsKey(newName))
-            return $"A custom icon called '{newName}' already exists.";
+            return T(S.ACustomIconCalledAlreadyExists, newName);
         if (MarkerIconLibrary.TryGet(newName, out _))
-            return $"'{newName}' is the name of a built-in icon.";
+            return T(S.IsTheNameOfABuiltIn, newName);
 
         var users    = MarkersUsingIcon(oldName);
         var renamed  = newName;
@@ -1204,7 +1203,7 @@ public partial class MainWindowViewModel : ViewModelBase
             MarkerIconRenderer.NotifyAppearanceChanged();
         }
 
-        UndoStack.Execute(new DelegateAction("Rename Marker Icon",
+        UndoStack.Execute(new DelegateAction(T(S.Undo_RenameMarkerIcon),
             redo: () => Apply(oldName, renamed),
             undo: () => Apply(renamed, oldName)));
         return null;
@@ -1223,7 +1222,7 @@ public partial class MainWindowViewModel : ViewModelBase
         // Remember each marker's exact value so undo restores it as written.
         var users = MarkersUsingIcon(name).Select(m => (Marker: m, Value: m.Marker)).ToList();
 
-        UndoStack.Execute(new DelegateAction("Remove Marker Icon",
+        UndoStack.Execute(new DelegateAction(T(S.Undo_RemoveMarkerIcon),
             redo: () =>
             {
                 doc.Icons.Remove(name);
@@ -1288,12 +1287,13 @@ public partial class MainWindowViewModel : ViewModelBase
     // ── Undo / redo ───────────────────────────────────────────────────────────
 
     /// Menu captions that name the step, e.g. "Undo Move Marker".
-    public string UndoMenuHeader => UndoStack.UndoDescription is { } d ? $"_Undo {d}" : "_Undo";
-    public string RedoMenuHeader => UndoStack.RedoDescription is { } d ? $"_Redo {d}" : "_Redo";
+    // A step is named, in the user's language, when it is made (see UndoableAttribute).
+    public string UndoMenuHeader => UndoStack.UndoDescription is { } d ? T(S.Menu_UndoStep, d) : T(S.Menu_Undo);
+    public string RedoMenuHeader => UndoStack.RedoDescription is { } d ? T(S.Menu_RedoStep, d) : T(S.Menu_Redo);
 
     /// Toolbar tooltips, with the step and the shortcut.
-    public string UndoToolTip => UndoStack.UndoDescription is { } d ? $"Undo {d} (Ctrl+Z)" : "Undo (Ctrl+Z)";
-    public string RedoToolTip => UndoStack.RedoDescription is { } d ? $"Redo {d} (Ctrl+Y)" : "Redo (Ctrl+Y)";
+    public string UndoToolTip => UndoStack.UndoDescription is { } d ? T(S.Tip_UndoStep, d) : T(S.Tip_Undo);
+    public string RedoToolTip => UndoStack.RedoDescription is { } d ? T(S.Tip_RedoStep, d) : T(S.Tip_Redo);
 
     private bool CanUndo => UndoStack.CanUndo;
     private bool CanRedo => UndoStack.CanRedo;
@@ -1351,8 +1351,8 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         // The stack has already dropped its history; make sure the user can still save.
         MarkDirty();
-        _ = ShowError("Undo failed",
-            $"The change could not be reverted and the undo history was cleared.{Environment.NewLine}{Environment.NewLine}{ex.Message}");
+        _ = ShowError(T(S.UndoFailed),
+            T(S.TheChangeCouldNotBeRevertedAnd, Environment.NewLine, ex.Message));
     }
 
     // ── Dirty-check ───────────────────────────────────────────────────────────
@@ -1362,8 +1362,8 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!IsDirty) return true;
         if (ConfirmDialogDelegate != null)
             return await ConfirmDialogDelegate(
-                "Unsaved changes",
-                "The project has unsaved changes. Discard them?");
+                T(S.UnsavedChanges),
+                T(S.TheProjectHasUnsavedChangesDiscardThem));
         return true; // no delegate (tests / headless) → allow
     }
 
@@ -1372,10 +1372,10 @@ public partial class MainWindowViewModel : ViewModelBase
     public string? TryRenameScene(Scene scene, string newId)
     {
         newId = newId.Trim();
-        if (string.IsNullOrEmpty(newId))                           return "ID cannot be empty.";
-        if (!newId.All(c => char.IsLetterOrDigit(c) || c == '_')) return "ID may only contain letters, digits, and underscores.";
+        if (string.IsNullOrEmpty(newId))                           return T(S.IDCannotBeEmpty);
+        if (!newId.All(c => char.IsLetterOrDigit(c) || c == '_')) return T(S.IDMayOnlyContainLettersDigitsAnd);
         if (newId == scene.Id)                                     return null;
-        if (Document.Scenes.ContainsKey(newId))                   return $"A scene with ID '{newId}' already exists.";
+        if (Document.Scenes.ContainsKey(newId))                   return T(S.ASceneWithIDAlreadyExists, newId);
 
         var oldId = scene.Id;
 
@@ -1387,7 +1387,7 @@ public partial class MainWindowViewModel : ViewModelBase
             .ToList();
         var wasFirstScene = Document.Default.FirstScene == oldId;
 
-        UndoStack.Execute(new DelegateAction("Rename Scene",
+        UndoStack.Execute(new DelegateAction(T(S.Undo_RenameScene),
             redo: () => ApplySceneRename(scene, newId, retargeted, wasFirstScene),
             undo: () => ApplySceneRename(scene, oldId, retargeted, wasFirstScene),
             scene));

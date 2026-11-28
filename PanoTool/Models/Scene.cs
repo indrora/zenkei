@@ -21,7 +21,8 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     // Id and Image carry no [Undoable]: they only change inside the rename / replace-image
     // operations, which the view-models record as whole undo steps.
     private string _id = "";
-    [Category("Scene"), ReadOnly(true), Description("Scene ID — right-click to rename")]
+    [LocalizedCategory(nameof(S.Category_Scene)), ReadOnly(true), LocalizedDescription(nameof(S.Desc_SceneIDRightClickToRename))]
+    [LocalizedDisplayName(nameof(S.Prop_Id))]
     public string Id
     {
         get => _id;
@@ -30,7 +31,8 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
 
     private string _image = "";
     [SceneImage]
-    [Category("Scene"), Description("Panorama image")]
+    [LocalizedCategory(nameof(S.Category_Scene)), LocalizedDescription(nameof(S.Desc_PanoramaImage))]
+    [LocalizedDisplayName(nameof(S.Prop_Image))]
     public string Image { get => _image; set { _image = value; OnPropertyChanged(); } }
 
     // Runtime-only — injected by SceneListViewModel after load; never serialized.
@@ -41,14 +43,16 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     public Func<Task>? RequestImageReplace { get; set; }
 
     private string _title = "";
-    [Undoable("Edit Scene Title")]
-    [Category("Scene"), Description("Display name for this scene")]
+    [Undoable(nameof(S.Undo_EditSceneTitle))]
+    [LocalizedCategory(nameof(S.Category_Scene)), LocalizedDescription(nameof(S.Desc_DisplayNameForThisScene))]
+    [LocalizedDisplayName(nameof(S.Prop_Title))]
     public string Title { get => _title; set { _title = value; OnPropertyChanged(); } }
 
     private string? _description;
     [Multiline]
-    [Undoable("Edit Scene Description")]
-    [Category("Scene"), Description("Optional description text")]
+    [Undoable(nameof(S.Undo_EditSceneDescription))]
+    [LocalizedCategory(nameof(S.Category_Scene)), LocalizedDescription(nameof(S.Desc_OptionalDescriptionText))]
+    [LocalizedDisplayName(nameof(S.Prop_Description))]
     public string? Description { get => _description; set { _description = value; OnPropertyChanged(); } }
 
     // Runtime-only — never written to YAML
@@ -65,7 +69,7 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     // Default is straight ahead at equatorial center (yaw=0°, pitch=90°).
     private YawPitch _initial = new YawPitch(0.0, Math.PI / 2);
     [Browsable(false)]
-    [Undoable("Move Initial View")]
+    [Undoable(nameof(S.Undo_MoveInitialView))]
     public YawPitch Initial
     {
         get => _initial;
@@ -82,7 +86,8 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     /// YawPitchCellFactory. Backed by <see cref="Initial"/> which stores radians.
     /// </summary>
     [UndoIgnored] // degrees view over Initial, which is what gets recorded
-    [Category("View"), Description("Initial camera direction (degrees)")]
+    [LocalizedCategory(nameof(S.Category_View)), LocalizedDescription(nameof(S.Desc_InitialCameraDirectionDegrees))]
+    [LocalizedDisplayName(nameof(S.Prop_InitialPosition))]
     public YawPitch InitialPosition
     {
         get => new(Initial.Yaw   * 180.0 / Math.PI,
@@ -97,9 +102,9 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
 
     private double? _hFov;
     [Degrees]
-    [Undoable("Change Field of View")]
-    [DisplayName("Field of View")]
-    [Category("View"), Description("Horizontal field of view this scene opens with; empty to use the tour's default")]
+    [Undoable(nameof(S.Undo_ChangeFieldOfView))]
+    [LocalizedDisplayName(nameof(S.Prop_FieldOfView))]
+    [LocalizedCategory(nameof(S.Category_View)), LocalizedDescription(nameof(S.Desc_HorizontalFieldOfViewThisSceneOpens))]
     public double? HFov { get => _hFov; set { _hFov = value; OnPropertyChanged(); } }
 
     // ── Viewer behaviour (Pannellum per-scene settings) ────────────────────────
@@ -110,64 +115,65 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
     // … 90 (up).
 
     private string? _author;
-    [Undoable("Edit Scene Author")]
-    [Category("Scene"), Description("Credit shown with the scene title in the tour (e.g. the photographer)")]
+    [Undoable(nameof(S.Undo_EditSceneAuthor))]
+    [LocalizedCategory(nameof(S.Category_Scene)), LocalizedDescription(nameof(S.Desc_CreditShownWithTheSceneTitleIn))]
+    [LocalizedDisplayName(nameof(S.Prop_Author))]
     public string? Author { get => _author; set { _author = value; OnPropertyChanged(); } }
 
     private double? _minHFov;
     [Degrees, Range(1.0, 170.0)]
-    [Undoable("Change Zoom Limit")]
-    [DisplayName("Narrowest View")]
-    [Category("View Limits"), Description("Smallest field of view visitors can zoom in to (viewer default: 50°)")]
+    [Undoable(nameof(S.Undo_ChangeZoomLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_NarrowestView))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_SmallestFieldOfViewVisitorsCanZoom))]
     public double? MinHFov { get => _minHFov; set { _minHFov = value; OnPropertyChanged(); } }
 
     private double? _maxHFov;
     [Degrees, Range(1.0, 170.0)]
-    [Undoable("Change Zoom Limit")]
-    [DisplayName("Widest View")]
-    [Category("View Limits"), Description("Largest field of view visitors can zoom out to (viewer default: 120°)")]
+    [Undoable(nameof(S.Undo_ChangeZoomLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_WidestView))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_LargestFieldOfViewVisitorsCanZoom))]
     public double? MaxHFov { get => _maxHFov; set { _maxHFov = value; OnPropertyChanged(); } }
 
     private double? _minYaw;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Look Limit")]
-    [DisplayName("Leftmost Yaw")]
-    [Category("View Limits"), Description("How far left visitors can turn; empty for a full circle")]
+    [Undoable(nameof(S.Undo_ChangeLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_LeftmostYaw))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarLeftVisitorsCanTurnEmpty))]
     public double? MinYaw { get => _minYaw; set { _minYaw = value; OnPropertyChanged(); } }
 
     private double? _maxYaw;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Look Limit")]
-    [DisplayName("Rightmost Yaw")]
-    [Category("View Limits"), Description("How far right visitors can turn; empty for a full circle")]
+    [Undoable(nameof(S.Undo_ChangeLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_RightmostYaw))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarRightVisitorsCanTurnEmpty))]
     public double? MaxYaw { get => _maxYaw; set { _maxYaw = value; OnPropertyChanged(); } }
 
     private double? _minPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Look Limit")]
-    [DisplayName("Lowest Pitch")]
-    [Category("View Limits"), Description("How far down visitors can look (−90° is straight down)")]
+    [Undoable(nameof(S.Undo_ChangeLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_LowestPitch))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarDownVisitorsCanLook90))]
     public double? MinPitch { get => _minPitch; set { _minPitch = value; OnPropertyChanged(); } }
 
     private double? _maxPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Look Limit")]
-    [DisplayName("Highest Pitch")]
-    [Category("View Limits"), Description("How far up visitors can look (90° is straight up)")]
+    [Undoable(nameof(S.Undo_ChangeLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_HighestPitch))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarUpVisitorsCanLook90))]
     public double? MaxPitch { get => _maxPitch; set { _maxPitch = value; OnPropertyChanged(); } }
 
     private double? _autoRotate;
     [Unit("°/s"), Range(-90.0, 90.0)]
-    [Undoable("Change Auto-Rotate")]
-    [DisplayName("Auto-Rotate Speed")]
-    [Category("Motion"), Description("Turns the view by itself at this speed; positive turns left, negative right, empty for off")]
+    [Undoable(nameof(S.Undo_ChangeAutoRotate))]
+    [LocalizedDisplayName(nameof(S.Prop_AutoRotateSpeed))]
+    [LocalizedCategory(nameof(S.Category_Motion)), LocalizedDescription(nameof(S.Desc_TurnsTheViewByItselfAtThis))]
     public double? AutoRotate { get => _autoRotate; set { _autoRotate = value; OnPropertyChanged(); } }
 
     private double? _autoRotateInactivityDelay;
     [Unit("ms"), Range(0.0, 3_600_000.0)]
-    [Undoable("Change Auto-Rotate")]
-    [DisplayName("Resume After")]
-    [Category("Motion"), Description("Start rotating again this long after the visitor stops interacting; empty = never resume")]
+    [Undoable(nameof(S.Undo_ChangeAutoRotate))]
+    [LocalizedDisplayName(nameof(S.Prop_ResumeAfter))]
+    [LocalizedCategory(nameof(S.Category_Motion)), LocalizedDescription(nameof(S.Desc_StartRotatingAgainThisLongAfterThe))]
     public double? AutoRotateInactivityDelay
     {
         get => _autoRotateInactivityDelay;
@@ -176,30 +182,30 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
 
     // Three states: null follows the tour's default, true / false override it.
     private bool? _compass;
-    [Undoable("Change Compass", Coalesce = false)]
-    [DisplayName("Show Compass")]
-    [Category("Compass"), Description("Show a compass in the viewer; reset to follow the tour's default")]
+    [Undoable(nameof(S.Undo_ChangeCompass), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_ShowCompass))]
+    [LocalizedCategory(nameof(S.Category_Compass)), LocalizedDescription(nameof(S.Desc_ShowACompassInTheViewerReset))]
     public bool? Compass { get => _compass; set { _compass = value; OnPropertyChanged(); } }
 
     private double? _northOffset;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Compass")]
-    [DisplayName("North Offset")]
-    [Category("Compass"), Description("Yaw of the image centre measured from north, so the compass points the right way")]
+    [Undoable(nameof(S.Undo_ChangeCompass))]
+    [LocalizedDisplayName(nameof(S.Prop_NorthOffset))]
+    [LocalizedCategory(nameof(S.Category_Compass)), LocalizedDescription(nameof(S.Desc_YawOfTheImageCentreMeasuredFrom))]
     public double? NorthOffset { get => _northOffset; set { _northOffset = value; OnPropertyChanged(); } }
 
     private double? _horizonPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Horizon Correction")]
-    [DisplayName("Horizon Pitch")]
-    [Category("Horizon"), Description("Corrects a panorama whose horizon is tilted forwards or backwards")]
+    [Undoable(nameof(S.Undo_ChangeHorizonCorrection))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizonPitch))]
+    [LocalizedCategory(nameof(S.Category_Horizon)), LocalizedDescription(nameof(S.Desc_CorrectsAPanoramaWhoseHorizonIsTilted))]
     public double? HorizonPitch { get => _horizonPitch; set { _horizonPitch = value; OnPropertyChanged(); } }
 
     private double? _horizonRoll;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Horizon Correction")]
-    [DisplayName("Horizon Roll")]
-    [Category("Horizon"), Description("Corrects a panorama whose horizon is rolled to one side")]
+    [Undoable(nameof(S.Undo_ChangeHorizonCorrection))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizonRoll))]
+    [LocalizedCategory(nameof(S.Category_Horizon)), LocalizedDescription(nameof(S.Desc_CorrectsAPanoramaWhoseHorizonIsRolled))]
     public double? HorizonRoll { get => _horizonRoll; set { _horizonRoll = value; OnPropertyChanged(); } }
 
     // ── Partial panoramas ──────────────────────────────────────────────────────
@@ -208,23 +214,23 @@ public class Scene : INotifyPropertyChanged, IViewerSettings
 
     private double? _haov;
     [Degrees, Range(1.0, 360.0)]
-    [Undoable("Change Panorama Coverage")]
-    [DisplayName("Horizontal Coverage")]
-    [Category("Panorama Coverage"), Description("How many degrees the image spans left to right; empty for a full circle (360°)")]
+    [Undoable(nameof(S.Undo_ChangePanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizontalCoverage))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_HowManyDegreesTheImageSpansLeft))]
     public double? Haov { get => _haov; set { _haov = value; OnPropertyChanged(); } }
 
     private double? _vaov;
     [Degrees, Range(1.0, 180.0)]
-    [Undoable("Change Panorama Coverage")]
-    [DisplayName("Vertical Coverage")]
-    [Category("Panorama Coverage"), Description("How many degrees the image spans top to bottom; empty for straight up to straight down (180°)")]
+    [Undoable(nameof(S.Undo_ChangePanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_VerticalCoverage))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_HowManyDegreesTheImageSpansTop))]
     public double? Vaov { get => _vaov; set { _vaov = value; OnPropertyChanged(); } }
 
     private double? _vOffset;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Panorama Coverage")]
-    [DisplayName("Vertical Offset")]
-    [Category("Panorama Coverage"), Description("Pitch of the image's centre line, for an image that is not centred on the horizon")]
+    [Undoable(nameof(S.Undo_ChangePanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_VerticalOffset))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_PitchOfTheImagesCentreLineFor))]
     public double? VOffset { get => _vOffset; set { _vOffset = value; OnPropertyChanged(); } }
 
     // Get-only: the tree, the canvas and the undo tracker subscribe to this instance,

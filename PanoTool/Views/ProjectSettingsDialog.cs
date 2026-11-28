@@ -44,7 +44,7 @@ public sealed class ProjectSettingsDialog : DialogWindow
         _working       = doc.Default.Clone();
         _workingViewer = doc.Viewer.Clone();
 
-        Title                 = "Project Settings";
+        Title                 = T(S.ProjectSettings);
         Width                 = 440;
         Height                = 560;
         MinWidth              = 380;
@@ -67,6 +67,9 @@ public sealed class ProjectSettingsDialog : DialogWindow
         _theme = new ComboBox
         {
             ItemsSource         = Enum.GetValues<MarkerIconTheme>(),
+            // Each theme by its label from the resources, not its name in the code.
+            ItemTemplate        = new Avalonia.Controls.Templates.FuncDataTemplate<MarkerIconTheme>(
+                (theme, _) => new TextBlock { Text = T(theme) }),
             SelectedItem        = _working.MarkerTheme,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             Margin              = new Thickness(0, 0, 0, 10),
@@ -77,33 +80,29 @@ public sealed class ProjectSettingsDialog : DialogWindow
             Margin = new Thickness(12, 14, 12, 4),
             Children =
             {
-                Caption("Title"),                 _title,
-                Caption("Author"),                _author,
-                Caption("Default / first scene"), _firstScene,
-                Caption("Marker icon style"),     _theme,
+                Caption(T(S.Title)),                 _title,
+                Caption(T(S.Author)),                _author,
+                Caption(T(S.DefaultFirstScene)), _firstScene,
+                Caption(T(S.MarkerIconStyle)),     _theme,
             },
         };
 
         // ── Scene defaults / Viewer ──────────────────────────────────────────
-        var sceneDefaults = GridTab(_working,
-            "These apply to every scene. A scene can override any of them in its own properties; "
-            + "an empty box leaves the viewer's built-in value, shown in grey.");
-        var viewer = GridTab(_workingViewer,
-            "These apply to the tour as a whole. An untouched setting keeps the viewer's built-in "
-            + "behaviour, shown in grey.");
+        var sceneDefaults = GridTab(_working, T(S.TheseApplyToEverySceneAScene));
+        var viewer = GridTab(_workingViewer, T(S.TheseApplyToTheTourAsA));
 
         var tabs = new TabControl
         {
             Items =
             {
-                new TabItem { Header = "General",        Content = general },
-                new TabItem { Header = "Scene defaults", Content = sceneDefaults },
-                new TabItem { Header = "Viewer",         Content = viewer },
+                new TabItem { Header = T(S.General),        Content = general },
+                new TabItem { Header = T(S.SceneDefaults), Content = sceneDefaults },
+                new TabItem { Header = T(S.Viewer),         Content = viewer },
             },
         };
 
         // ── Buttons ──────────────────────────────────────────────────────────
-        var ok = new Button { Content = "OK", IsDefault = true, MinWidth = 80 };
+        var ok = new Button { Content = T(S.Ok), IsDefault = true, MinWidth = 80 };
         ok.Click += (_, _) =>
         {
             doc.Information.Title  = _title.Text?.Trim()  ?? "";
@@ -121,7 +120,7 @@ public sealed class ProjectSettingsDialog : DialogWindow
             Close();
         };
 
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80 };
+        var cancel = new Button { Content = T(S.Cancel), IsCancel = true, MinWidth = 80 };
         cancel.Click += (_, _) => Close();
 
         var buttons = new StackPanel

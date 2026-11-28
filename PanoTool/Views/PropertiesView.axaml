@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RentADeveloper.ResXLocalization.Avalonia;assembly=ResXLocalization.Avalonia"
+             xmlns:res="using:Zenkei.Resources"
              xmlns:vm="using:Zenkei.ViewModels"
              xmlns:controls="using:Zenkei.Controls"
              x:Class="Zenkei.Views.PropertiesView"
@@ -10,7 +12,7 @@
     <!-- Shown when nothing is selected -->
     <TextBlock Grid.Row="0"
                IsVisible="{Binding Subject, Converter={x:Static ObjectConverters.IsNull}}"
-               Text="No selection"
+               Text="{l:Localize {x:Static res:StringsKeys.NoSelection}}"
                FontStyle="Italic" Opacity="0.5"
                HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
@@ -20,7 +22,7 @@
 
     <!-- Delete button — visible only when a real marker is selected -->
     <Button Grid.Row="1"
-            Content="Delete Marker"
+            Content="{l:Localize {x:Static res:StringsKeys.DeleteMarker}}"
             Command="{Binding DeleteSelectedMarkerCommand}"
             IsVisible="{Binding CanDeleteMarker}"
             Margin="4"

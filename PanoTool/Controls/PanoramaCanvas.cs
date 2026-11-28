@@ -357,8 +357,8 @@ public class PanoramaCanvas : Control
         {
             var vm = DataContext as PanoramaEditorViewModel;
             var label = vm?.IsPreCaching == true
-                ? "Caching images…"
-                : "No image loaded — select a scene";
+                ? T(S.CachingImages)
+                : T(S.NoImageLoadedSelectAScene);
             var msg = new FormattedText(
                 label,
                 CultureInfo.CurrentCulture, FlowDirection.LeftToRight,

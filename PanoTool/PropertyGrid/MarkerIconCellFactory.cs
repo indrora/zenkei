@@ -87,12 +87,12 @@ public class MarkerIconCellFactory : AbstractCellEditFactory
 
         var import = new Button
         {
-            Content           = "Import…",
+            Content           = T(S.ImportEllipsis),
             Padding           = new Avalonia.Thickness(8, 2),
             Margin            = new Avalonia.Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
         };
-        ToolTip.SetTip(import, "Use an image of your own as this marker's icon");
+        ToolTip.SetTip(import, T(S.UseAnImageOfYourOwnAs));
         import.Click += (_, _) =>
         {
             if (context.Target is MarkerBase marker)
@@ -114,7 +114,7 @@ public class MarkerIconCellFactory : AbstractCellEditFactory
                 VerticalAlignment = VerticalAlignment.Center,
                 Name              = "BrowseIconSets",
             };
-            ToolTip.SetTip(browse, "Use any icon from the Fluent, Material, Tabler or Iconoir sets");
+            ToolTip.SetTip(browse, T(S.UseAnyIconFromTheFluentMaterial));
             browse.Click += (_, _) =>
             {
                 if (context.Target is MarkerBase marker)
@@ -143,15 +143,15 @@ public class MarkerIconCellFactory : AbstractCellEditFactory
 
         var choices = new List<Choice>(MarkerIconLibrary.All.Count + custom.Count + 2)
         {
-            new(null, $"Default ({MarkerIconLibrary.DefaultFor(markerType).DisplayName})", markerType),
+            new(null, T(S.IconChoiceDefault, MarkerIconLibrary.DefaultFor(markerType).DisplayName), markerType),
         };
-        choices.AddRange(custom.Select(name => new Choice(name, $"{name} (custom)", markerType)));
+        choices.AddRange(custom.Select(name => new Choice(name, T(S.IconChoiceCustom, name), markerType)));
         choices.AddRange(MarkerIconLibrary.All.Select(i => new Choice(i.Name, i.DisplayName, markerType)));
 
         // A name nothing knows (a typo in hand-edited YAML, or an icon that was removed):
         // list it so opening the grid never silently discards it.
         if (!string.IsNullOrWhiteSpace(current) && !choices.Any(c => SameName(c.Name, current)))
-            choices.Add(new Choice(current, $"{current} (missing)", markerType));
+            choices.Add(new Choice(current, T(S.IconChoiceMissing, current), markerType));
 
         combo.ItemsSource  = choices;
         combo.SelectedItem = choices.FirstOrDefault(c => SameName(c.Name, current)) ?? choices[0];

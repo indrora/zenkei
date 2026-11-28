@@ -74,7 +74,7 @@ public sealed class MessageDialog : DialogWindow
 
         var ok = new Button
         {
-            Content = "OK", IsDefault = true, IsCancel = true, MinWidth = 80,
+            Content = T(S.Ok), IsDefault = true, IsCancel = true, MinWidth = 80,
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(16, 12, 16, 14),
         };

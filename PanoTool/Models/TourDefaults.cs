@@ -21,9 +21,9 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
 
     private double _hFov = 120.0;
     [Degrees, Range(10.0, 170.0)]
-    [Undoable("Change Default Field of View")]
-    [DisplayName("Field of View")]
-    [Category("View"), Description("Horizontal field of view scenes open with, unless a scene sets its own")]
+    [Undoable(nameof(S.Undo_ChangeDefaultFieldOfView))]
+    [LocalizedDisplayName(nameof(S.Prop_FieldOfView))]
+    [LocalizedCategory(nameof(S.Category_View)), LocalizedDescription(nameof(S.Desc_HorizontalFieldOfViewScenesOpenWith))]
     public double HFov
     {
         get => _hFov;
@@ -33,7 +33,7 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
     private MarkerIconTheme _markerTheme = MarkerIconTheme.Fluent;
     /// <summary>Icon set the built-in marker icons are drawn with, in the editor and the exported tour.</summary>
     [Browsable(false)] // has its own control in Project Settings
-    [Undoable("Change Marker Theme", Coalesce = false)]
+    [Undoable(nameof(S.Undo_ChangeMarkerTheme), Coalesce = false)]
     public MarkerIconTheme MarkerTheme
     {
         get => _markerTheme;
@@ -43,7 +43,7 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
     private string? _firstScene;
     /// <summary>Scene ID shown first when the tour loads; null = use the first scene in document order.</summary>
     [Browsable(false)] // has its own control in Project Settings
-    [Undoable("Change First Scene", Coalesce = false)]
+    [Undoable(nameof(S.Undo_ChangeFirstScene), Coalesce = false)]
     public string? FirstScene
     {
         get => _firstScene;
@@ -57,58 +57,58 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
 
     private double? _minHFov;
     [Degrees, Range(1.0, 170.0)]
-    [Undoable("Change Default Zoom Limit")]
-    [DisplayName("Narrowest View")]
-    [Category("View Limits"), Description("Smallest field of view visitors can zoom in to (viewer default: 50°)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultZoomLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_NarrowestView))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_SmallestFieldOfViewVisitorsCanZoom))]
     public double? MinHFov { get => _minHFov; set { _minHFov = value; Notify(); } }
 
     private double? _maxHFov;
     [Degrees, Range(1.0, 170.0)]
-    [Undoable("Change Default Zoom Limit")]
-    [DisplayName("Widest View")]
-    [Category("View Limits"), Description("Largest field of view visitors can zoom out to (viewer default: 120°)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultZoomLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_WidestView))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_LargestFieldOfViewVisitorsCanZoom))]
     public double? MaxHFov { get => _maxHFov; set { _maxHFov = value; Notify(); } }
 
     private double? _minYaw;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Default Look Limit")]
-    [DisplayName("Leftmost Yaw")]
-    [Category("View Limits"), Description("How far left visitors can turn; empty for a full circle")]
+    [Undoable(nameof(S.Undo_ChangeDefaultLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_LeftmostYaw))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarLeftVisitorsCanTurnEmpty))]
     public double? MinYaw { get => _minYaw; set { _minYaw = value; Notify(); } }
 
     private double? _maxYaw;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Default Look Limit")]
-    [DisplayName("Rightmost Yaw")]
-    [Category("View Limits"), Description("How far right visitors can turn; empty for a full circle")]
+    [Undoable(nameof(S.Undo_ChangeDefaultLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_RightmostYaw))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarRightVisitorsCanTurnEmpty))]
     public double? MaxYaw { get => _maxYaw; set { _maxYaw = value; Notify(); } }
 
     private double? _minPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Default Look Limit")]
-    [DisplayName("Lowest Pitch")]
-    [Category("View Limits"), Description("How far down visitors can look (−90° is straight down)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_LowestPitch))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarDownVisitorsCanLook90))]
     public double? MinPitch { get => _minPitch; set { _minPitch = value; Notify(); } }
 
     private double? _maxPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Default Look Limit")]
-    [DisplayName("Highest Pitch")]
-    [Category("View Limits"), Description("How far up visitors can look (90° is straight up)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultLookLimit))]
+    [LocalizedDisplayName(nameof(S.Prop_HighestPitch))]
+    [LocalizedCategory(nameof(S.Category_ViewLimits)), LocalizedDescription(nameof(S.Desc_HowFarUpVisitorsCanLook90))]
     public double? MaxPitch { get => _maxPitch; set { _maxPitch = value; Notify(); } }
 
     private double? _autoRotate;
     [Unit("°/s"), Range(-90.0, 90.0)]
-    [Undoable("Change Default Auto-Rotate")]
-    [DisplayName("Auto-Rotate Speed")]
-    [Category("Motion"), Description("Turns the view by itself at this speed; positive turns left, negative right, empty for off")]
+    [Undoable(nameof(S.Undo_ChangeDefaultAutoRotate))]
+    [LocalizedDisplayName(nameof(S.Prop_AutoRotateSpeed))]
+    [LocalizedCategory(nameof(S.Category_Motion)), LocalizedDescription(nameof(S.Desc_TurnsTheViewByItselfAtThis))]
     public double? AutoRotate { get => _autoRotate; set { _autoRotate = value; Notify(); } }
 
     private double? _autoRotateInactivityDelay;
     [Unit("ms"), Range(0.0, 3_600_000.0)]
-    [Undoable("Change Default Auto-Rotate")]
-    [DisplayName("Resume After")]
-    [Category("Motion"), Description("Start rotating again this long after the visitor stops interacting; empty = never resume")]
+    [Undoable(nameof(S.Undo_ChangeDefaultAutoRotate))]
+    [LocalizedDisplayName(nameof(S.Prop_ResumeAfter))]
+    [LocalizedCategory(nameof(S.Category_Motion)), LocalizedDescription(nameof(S.Desc_StartRotatingAgainThisLongAfterThe))]
     public double? AutoRotateInactivityDelay
     {
         get => _autoRotateInactivityDelay;
@@ -116,30 +116,30 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
     }
 
     private bool _compass;
-    [Undoable("Change Default Compass", Coalesce = false)]
-    [DisplayName("Show Compass")]
-    [Category("Compass"), Description("Show a compass in the viewer, unless a scene says otherwise")]
+    [Undoable(nameof(S.Undo_ChangeDefaultCompass), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_ShowCompass))]
+    [LocalizedCategory(nameof(S.Category_Compass)), LocalizedDescription(nameof(S.Desc_ShowACompassInTheViewerUnless))]
     public bool Compass { get => _compass; set { _compass = value; Notify(); } }
 
     private double? _northOffset;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Default Compass")]
-    [DisplayName("North Offset")]
-    [Category("Compass"), Description("Yaw of the image centre measured from north, for tours whose panoramas all face the same way")]
+    [Undoable(nameof(S.Undo_ChangeDefaultCompass))]
+    [LocalizedDisplayName(nameof(S.Prop_NorthOffset))]
+    [LocalizedCategory(nameof(S.Category_Compass)), LocalizedDescription(nameof(S.Desc_YawOfTheImageCentreMeasuredFrom2))]
     public double? NorthOffset { get => _northOffset; set { _northOffset = value; Notify(); } }
 
     private double? _horizonPitch;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Default Horizon Correction")]
-    [DisplayName("Horizon Pitch")]
-    [Category("Horizon"), Description("Corrects panoramas whose horizon is tilted forwards or backwards")]
+    [Undoable(nameof(S.Undo_ChangeDefaultHorizonCorrection))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizonPitch))]
+    [LocalizedCategory(nameof(S.Category_Horizon)), LocalizedDescription(nameof(S.Desc_CorrectsPanoramasWhoseHorizonIsTiltedForwards))]
     public double? HorizonPitch { get => _horizonPitch; set { _horizonPitch = value; Notify(); } }
 
     private double? _horizonRoll;
     [Degrees, Range(-180.0, 180.0)]
-    [Undoable("Change Default Horizon Correction")]
-    [DisplayName("Horizon Roll")]
-    [Category("Horizon"), Description("Corrects panoramas whose horizon is rolled to one side")]
+    [Undoable(nameof(S.Undo_ChangeDefaultHorizonCorrection))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizonRoll))]
+    [LocalizedCategory(nameof(S.Category_Horizon)), LocalizedDescription(nameof(S.Desc_CorrectsPanoramasWhoseHorizonIsRolledTo))]
     public double? HorizonRoll { get => _horizonRoll; set { _horizonRoll = value; Notify(); } }
 
     // ── Partial panoramas ──────────────────────────────────────────────────────
@@ -148,23 +148,23 @@ public class TourDefaults : INotifyPropertyChanged, IViewerSettings
 
     private double? _haov;
     [Degrees, Range(1.0, 360.0)]
-    [Undoable("Change Default Panorama Coverage")]
-    [DisplayName("Horizontal Coverage")]
-    [Category("Panorama Coverage"), Description("How many degrees the tour's images span left to right, when they are all partial panoramas of the same kind; empty for a full circle (360°)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultPanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_HorizontalCoverage))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_HowManyDegreesTheToursImagesSpan))]
     public double? Haov { get => _haov; set { _haov = value; Notify(); } }
 
     private double? _vaov;
     [Degrees, Range(1.0, 180.0)]
-    [Undoable("Change Default Panorama Coverage")]
-    [DisplayName("Vertical Coverage")]
-    [Category("Panorama Coverage"), Description("How many degrees the tour's images span top to bottom; empty for straight up to straight down (180°)")]
+    [Undoable(nameof(S.Undo_ChangeDefaultPanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_VerticalCoverage))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_HowManyDegreesTheToursImagesSpan2))]
     public double? Vaov { get => _vaov; set { _vaov = value; Notify(); } }
 
     private double? _vOffset;
     [Degrees, Range(-90.0, 90.0)]
-    [Undoable("Change Default Panorama Coverage")]
-    [DisplayName("Vertical Offset")]
-    [Category("Panorama Coverage"), Description("Pitch of the images' centre line, when they are not centred on the horizon")]
+    [Undoable(nameof(S.Undo_ChangeDefaultPanoramaCoverage))]
+    [LocalizedDisplayName(nameof(S.Prop_VerticalOffset))]
+    [LocalizedCategory(nameof(S.Category_PanoramaCoverage)), LocalizedDescription(nameof(S.Desc_PitchOfTheImagesCentreLineWhen))]
     public double? VOffset { get => _vOffset; set { _vOffset = value; Notify(); } }
 
     // ── Copying (Project Settings edits a working copy) ───────────────────────

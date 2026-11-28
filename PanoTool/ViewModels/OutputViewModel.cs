@@ -11,7 +11,7 @@ public class OutputViewModel : Tool
     public OutputViewModel()
     {
         Id = "Output";
-        Title = "Output";
+        Title = T(S.Output);
         CanClose = false;
         CanPin = true;
         CanFloat = true;

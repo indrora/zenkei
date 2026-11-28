@@ -53,7 +53,7 @@ public class AttachmentFileCellFactory : AbstractCellEditFactory
 
         var choose = new Button
         {
-            Content           = "Choose File…",
+            Content           = T(S.ChooseFile),
             Padding           = new Avalonia.Thickness(8, 2),
             Margin            = new Avalonia.Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -95,6 +95,6 @@ public class AttachmentFileCellFactory : AbstractCellEditFactory
         {
             // Never let a description problem stop the grid from rendering.
         }
-        info.Text = string.IsNullOrEmpty(text) ? "(no file attached)" : text;
+        info.Text = string.IsNullOrEmpty(text) ? T(S.NoFileAttachedPlaceholder) : text;
     }
 }

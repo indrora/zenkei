@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RentADeveloper.ResXLocalization.Avalonia;assembly=ResXLocalization.Avalonia"
+             xmlns:res="using:Zenkei.Resources"
              xmlns:vm="using:Zenkei.ViewModels"
              xmlns:controls="using:Zenkei.Controls"
              xmlns:ic="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
@@ -41,25 +43,25 @@
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,4,0">
           <Button Classes="headerTool" Command="{Binding ProjectSettingsCommand}"
-                  ToolTip.Tip="Project settings: title, author and the defaults for every scene (Ctrl+Shift+P)">
+                  ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ProjectSettingsTitleAuthorAndTheDefaults}}">
             <ic:SymbolIcon Symbol="Options"/>
           </Button>
           <Border Width="1" Margin="3,6" Opacity="0.4"
                   Background="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
           <Button Classes="headerTool" Command="{Binding AddImageCommand}"
-                  ToolTip.Tip="Add scenes from panorama images…">
+                  ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddScenesFromPanoramaImages}}">
             <ic:SymbolIcon Symbol="ImageAdd"/>
           </Button>
           <Button Classes="headerTool" Command="{Binding MoveSceneUpCommand}"
-                  ToolTip.Tip="Move the selected scene up">
+                  ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_MoveTheSelectedSceneUp}}">
             <ic:SymbolIcon Symbol="ArrowUp"/>
           </Button>
           <Button Classes="headerTool" Command="{Binding MoveSceneDownCommand}"
-                  ToolTip.Tip="Move the selected scene down">
+                  ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_MoveTheSelectedSceneDown}}">
             <ic:SymbolIcon Symbol="ArrowDown"/>
           </Button>
           <Button Classes="headerTool" Command="{Binding RemoveSceneCommand}"
-                  ToolTip.Tip="Remove the selected scene">
+                  ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_RemoveTheSelectedScene}}">
             <ic:SymbolIcon Symbol="Delete"/>
           </Button>
         </StackPanel>
@@ -77,12 +79,12 @@
       <StackPanel IsVisible="{Binding !HasScenes}"
                   VerticalAlignment="Center" HorizontalAlignment="Center"
                   Margin="16" Spacing="10">
-        <TextBlock Text="This tour has no scenes yet."
+        <TextBlock Text="{l:Localize {x:Static res:StringsKeys.ThisTourHasNoScenesYet}}"
                    Opacity="0.6" TextWrapping="Wrap" TextAlignment="Center"/>
         <Button Command="{Binding AddImageCommand}" HorizontalAlignment="Center">
           <StackPanel Orientation="Horizontal" Spacing="6">
             <ic:SymbolIcon Symbol="ImageAdd" FontSize="16"/>
-            <TextBlock Text="Add Scenes…" VerticalAlignment="Center"/>
+            <TextBlock Text="{l:Localize {x:Static res:StringsKeys.AddScenesEllipsis}}" VerticalAlignment="Center"/>
           </StackPanel>
         </Button>
       </StackPanel>
@@ -96,7 +98,7 @@
                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <TreeView.ContextMenu>
           <ContextMenu>
-            <MenuItem Header="Add Scenes…" Command="{Binding AddImageCommand}"
+            <MenuItem Header="{l:Localize {x:Static res:StringsKeys.AddScenesEllipsis}}" Command="{Binding AddImageCommand}"
                       Icon="{icx:SymbolIcon Symbol=ImageAdd}"/>
           </ContextMenu>
         </TreeView.ContextMenu>
@@ -110,19 +112,19 @@
                   ToolTip.Tip="{Binding ToolTip}">
               <Grid.ContextMenu>
                 <ContextMenu>
-                  <MenuItem Header="Rename ID…"         Command="{Binding RenameCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.RenameID}}"         Command="{Binding RenameCommand}"
                             Icon="{icx:SymbolIcon Symbol=Rename}"/>
-                  <MenuItem Header="Replace Image…"     Command="{Binding ChangeImageCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.ReplaceImage}}"     Command="{Binding ChangeImageCommand}"
                             Icon="{icx:SymbolIcon Symbol=ImageEdit}"/>
-                  <MenuItem Header="Set as First Scene" Command="{Binding SetAsFirstCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.SetAsFirstScene}}" Command="{Binding SetAsFirstCommand}"
                             Icon="{icx:SymbolIcon Symbol=Home}"/>
                   <Separator/>
-                  <MenuItem Header="Move Up"            Command="{Binding MoveUpCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.MoveUp}}"            Command="{Binding MoveUpCommand}"
                             Icon="{icx:SymbolIcon Symbol=ArrowUp}"/>
-                  <MenuItem Header="Move Down"          Command="{Binding MoveDownCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.MoveDown}}"          Command="{Binding MoveDownCommand}"
                             Icon="{icx:SymbolIcon Symbol=ArrowDown}"/>
                   <Separator/>
-                  <MenuItem Header="Remove Scene"       Command="{Binding RemoveCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.RemoveScene}}"       Command="{Binding RemoveCommand}"
                             Icon="{icx:SymbolIcon Symbol=Delete}"/>
                 </ContextMenu>
               </Grid.ContextMenu>
@@ -156,7 +158,7 @@
                   Background="Transparent" ToolTip.Tip="{Binding Detail}">
               <Grid.ContextMenu>
                 <ContextMenu>
-                  <MenuItem Header="Delete Marker" Command="{Binding DeleteCommand}"
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.DeleteMarker}}" Command="{Binding DeleteCommand}"
                             Icon="{icx:SymbolIcon Symbol=Delete}"/>
                 </ContextMenu>
               </Grid.ContextMenu>

@@ -36,7 +36,7 @@ public class DockFactory : Factory
         // Left tool pane — scene explorer tree, full height
         var sceneListDock = CreateToolDock();
         sceneListDock.Id         = "SceneListDock";
-        sceneListDock.Title      = "Explorer";
+        sceneListDock.Title      = T(S.Explorer);
         sceneListDock.Alignment  = Alignment.Left;
         sceneListDock.Proportion = 0.25;
         sceneListDock.VisibleDockables = CreateList<IDockable>(_sceneList);
@@ -45,7 +45,7 @@ public class DockFactory : Factory
         // Center document area — panorama editor tabs open here
         var docDock = CreateDocumentDock();
         docDock.Id           = "DocumentDock";
-        docDock.Title        = "Documents";
+        docDock.Title        = T(S.Documents);
         docDock.IsCollapsable = false;
         docDock.VisibleDockables = CreateList<IDockable>();
         _documentDock = docDock;
@@ -53,7 +53,7 @@ public class DockFactory : Factory
         // Right tool pane — unified Properties panel
         var propertiesDock = CreateToolDock();
         propertiesDock.Id         = "PropertiesDock";
-        propertiesDock.Title      = "Properties";
+        propertiesDock.Title      = T(S.Properties);
         propertiesDock.Alignment  = Alignment.Right;
         propertiesDock.Proportion = 0.25;
         propertiesDock.VisibleDockables = CreateList<IDockable>(_properties);
@@ -62,7 +62,7 @@ public class DockFactory : Factory
         // Bottom tool pane — output log
         var bottomDock = CreateToolDock();
         bottomDock.Id         = "BottomDock";
-        bottomDock.Title      = "Output";
+        bottomDock.Title      = T(S.Output);
         bottomDock.Alignment  = Alignment.Bottom;
         bottomDock.Proportion = 0.22;
         bottomDock.VisibleDockables = CreateList<IDockable>(_outputPanel);

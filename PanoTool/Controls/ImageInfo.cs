@@ -18,18 +18,18 @@ internal static class ImageInfo
 
     public static string FormatSizeMb(long bytes)
     {
-        if (bytes >= 1_048_576) return $"{bytes / 1_048_576.0:F1} MB";
-        if (bytes >= 1_024)     return $"{bytes / 1_024.0:F0} KB";
-        return $"{bytes} B";
+        if (bytes >= 1_048_576) return T(S.SizeMegabytes, Fmt(bytes / 1_048_576.0, "F1"));
+        if (bytes >= 1_024)     return T(S.SizeKilobytes, Fmt(bytes / 1_024.0, "F0"));
+        return T(S.SizeBytes, bytes);
     }
 
     // Keep the old name as an alias so existing callers don't break.
     public static string FormatSize(long bytes) => FormatSizeMb(bytes);
 
-    public static string FormatSizeBytes(long bytes) => $"{bytes:N0} B";
+    public static string FormatSizeBytes(long bytes) => T(S.SizeBytes, Fmt(bytes, "N0"));
 
     public static string FormatMegapixels(int w, int h) =>
-        $"{w * (long)h / 1_000_000.0:F1} MP";
+        T(S.SizeMegapixels, Fmt(w * (long)h / 1_000_000.0, "F1"));
 
     /// <summary>
     /// Builds the image info string for the Properties panel according to

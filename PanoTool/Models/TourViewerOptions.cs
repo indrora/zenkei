@@ -12,10 +12,10 @@ namespace Zenkei.Models;
 public enum MouseZoomMode
 {
     // EnumDisplayName is what the property grid's drop-down shows.
-    [EnumDisplayName("Viewer default (on)"), Description("Viewer default (on)")] Default,
-    [EnumDisplayName("On"),                  Description("On")]                  On,
-    [EnumDisplayName("Off"),                 Description("Off")]                 Off,
-    [EnumDisplayName("Only in full screen"), Description("Only in full screen")] FullScreenOnly,
+    [EnumDisplayName(nameof(S.Enum_MouseZoomMode_Default))] Default,
+    [EnumDisplayName(nameof(S.Enum_MouseZoomMode_On))] On,
+    [EnumDisplayName(nameof(S.Enum_MouseZoomMode_Off))] Off,
+    [EnumDisplayName(nameof(S.Enum_MouseZoomMode_FullScreenOnly))] FullScreenOnly,
 }
 
 /// <summary>
@@ -36,91 +36,91 @@ public class TourViewerOptions : INotifyPropertyChanged
     // ── Controls ───────────────────────────────────────────────────────────────
 
     private bool? _showControls;
-    [Undoable("Change Viewer Controls", Coalesce = false)]
-    [DisplayName("Show Controls")]
-    [Category("Controls"), Description("Show the viewer's on-screen buttons at all")]
+    [Undoable(nameof(S.Undo_ChangeViewerControls), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_ShowControls))]
+    [LocalizedCategory(nameof(S.Category_Controls)), LocalizedDescription(nameof(S.Desc_ShowTheViewersOnScreenButtonsAt))]
     public bool? ShowControls { get => _showControls; set { _showControls = value; Notify(); } }
 
     private bool? _showZoomCtrl;
-    [Undoable("Change Viewer Controls", Coalesce = false)]
-    [DisplayName("Zoom Buttons")]
-    [Category("Controls"), Description("Show the + and − zoom buttons")]
+    [Undoable(nameof(S.Undo_ChangeViewerControls), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_ZoomButtons))]
+    [LocalizedCategory(nameof(S.Category_Controls)), LocalizedDescription(nameof(S.Desc_ShowTheAndZoomButtons))]
     public bool? ShowZoomCtrl { get => _showZoomCtrl; set { _showZoomCtrl = value; Notify(); } }
 
     private bool? _showFullscreenCtrl;
-    [Undoable("Change Viewer Controls", Coalesce = false)]
-    [DisplayName("Full-Screen Button")]
-    [Category("Controls"), Description("Show the full-screen button")]
+    [Undoable(nameof(S.Undo_ChangeViewerControls), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_FullScreenButton))]
+    [LocalizedCategory(nameof(S.Category_Controls)), LocalizedDescription(nameof(S.Desc_ShowTheFullScreenButton))]
     public bool? ShowFullscreenCtrl { get => _showFullscreenCtrl; set { _showFullscreenCtrl = value; Notify(); } }
 
     // ── Mouse, keyboard and touch ──────────────────────────────────────────────
 
     private bool? _draggable;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Drag to Look Around")]
-    [Category("Interaction"), Description("Let visitors turn the view by dragging; off makes the tour a fixed view apart from its links")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_DragToLookAround))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_LetVisitorsTurnTheViewByDragging))]
     public bool? Draggable { get => _draggable; set { _draggable = value; Notify(); } }
 
     private MouseZoomMode _mouseZoom = MouseZoomMode.Default;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Mouse-Wheel Zoom")]
-    [Category("Interaction"), Description("Whether the mouse wheel zooms; \"only in full screen\" keeps the page scrollable when the tour is embedded in it")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_MouseWheelZoom))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_WhetherTheMouseWheelZoomsOnlyIn))]
     public MouseZoomMode MouseZoom { get => _mouseZoom; set { _mouseZoom = value; Notify(); } }
 
     private bool? _doubleClickZoom;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Double-Click Zoom")]
-    [Category("Interaction"), Description("Zoom in when the panorama is double-clicked")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_DoubleClickZoom))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_ZoomInWhenThePanoramaIsDouble))]
     public bool? DoubleClickZoom { get => _doubleClickZoom; set { _doubleClickZoom = value; Notify(); } }
 
     private bool? _keyboardZoom;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Keyboard Zoom")]
-    [Category("Interaction"), Description("Zoom with the + and − keys")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_KeyboardZoom))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_ZoomWithTheAndKeys))]
     public bool? KeyboardZoom { get => _keyboardZoom; set { _keyboardZoom = value; Notify(); } }
 
     // The viewer's own option is the negative ("disableKeyboardCtrl"); a positive
     // check box reads better, so it is turned round here and back again on the way out.
     private bool? _keyboardControl;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Keyboard Control")]
-    [Category("Interaction"), Description("Turn and zoom the view with the arrow keys and W A S D")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_KeyboardControl))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_TurnAndZoomTheViewWithThe))]
     public bool? KeyboardControl { get => _keyboardControl; set { _keyboardControl = value; Notify(); } }
 
     private bool? _orientationOnByDefault;
-    [Undoable("Change Viewer Interaction", Coalesce = false)]
-    [DisplayName("Start with Device Orientation")]
-    [Category("Interaction"), Description("On phones and tablets, start by following how the device is held")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_StartWithDeviceOrientation))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_OnPhonesAndTabletsStartByFollowing))]
     public bool? OrientationOnByDefault { get => _orientationOnByDefault; set { _orientationOnByDefault = value; Notify(); } }
 
     private double? _friction;
     [Unit(""), Range(0.0, 1.0)]
-    [Undoable("Change Viewer Interaction")]
-    [DisplayName("Drag Friction")]
-    [Category("Interaction"), Description("How quickly the view stops after a drag is let go: 0 glides on, 1 stops at once")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction))]
+    [LocalizedDisplayName(nameof(S.Prop_DragFriction))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_HowQuicklyTheViewStopsAfterA))]
     public double? Friction { get => _friction; set { _friction = value; Notify(); } }
 
     private double? _touchPanSpeedCoeffFactor;
     [Unit("×"), Range(0.1, 10.0)]
-    [Undoable("Change Viewer Interaction")]
-    [DisplayName("Touch Pan Speed")]
-    [Category("Interaction"), Description("How far the view turns for a swipe on a touch screen, relative to normal")]
+    [Undoable(nameof(S.Undo_ChangeViewerInteraction))]
+    [LocalizedDisplayName(nameof(S.Prop_TouchPanSpeed))]
+    [LocalizedCategory(nameof(S.Category_Interaction)), LocalizedDescription(nameof(S.Desc_HowFarTheViewTurnsForA))]
     public double? TouchPanSpeedCoeffFactor { get => _touchPanSpeedCoeffFactor; set { _touchPanSpeedCoeffFactor = value; Notify(); } }
 
     // ── Transitions ────────────────────────────────────────────────────────────
 
     private double? _sceneFadeDuration;
     [Unit("ms"), Range(0.0, 10_000.0)]
-    [Undoable("Change Viewer Transitions")]
-    [DisplayName("Scene Fade")]
-    [Category("Transitions"), Description("How long one scene takes to fade into the next; 0 switches at once")]
+    [Undoable(nameof(S.Undo_ChangeViewerTransitions))]
+    [LocalizedDisplayName(nameof(S.Prop_SceneFade))]
+    [LocalizedCategory(nameof(S.Category_Transitions)), LocalizedDescription(nameof(S.Desc_HowLongOneSceneTakesToFade))]
     public double? SceneFadeDuration { get => _sceneFadeDuration; set { _sceneFadeDuration = value; Notify(); } }
 
     private double? _autoRotateStopDelay;
     [Unit("ms"), Range(0.0, 3_600_000.0)]
-    [Undoable("Change Viewer Transitions")]
-    [DisplayName("Stop Auto-Rotate After")]
-    [Category("Transitions"), Description("Stop turning by itself this long after the tour loads; empty keeps turning")]
+    [Undoable(nameof(S.Undo_ChangeViewerTransitions))]
+    [LocalizedDisplayName(nameof(S.Prop_StopAutoRotateAfter))]
+    [LocalizedCategory(nameof(S.Category_Transitions)), LocalizedDescription(nameof(S.Desc_StopTurningByItselfThisLongAfter))]
     public double? AutoRotateStopDelay { get => _autoRotateStopDelay; set { _autoRotateStopDelay = value; Notify(); } }
 
     // ── Background ─────────────────────────────────────────────────────────────
@@ -128,9 +128,9 @@ public class TourViewerOptions : INotifyPropertyChanged
     private string? _backgroundColor;
     /// <summary>"#RRGGBB", or null for the viewer's black.  Always stored normalised.</summary>
     [HexColor]
-    [Undoable("Change Viewer Background")]
-    [DisplayName("Background Colour")]
-    [Category("Background"), Description("Colour shown where a partial panorama has no image, as #RRGGBB")]
+    [Undoable(nameof(S.Undo_ChangeViewerBackground))]
+    [LocalizedDisplayName(nameof(S.Prop_BackgroundColour))]
+    [LocalizedCategory(nameof(S.Category_Background)), LocalizedDescription(nameof(S.Desc_ColourShownWhereAPartialPanoramaHas))]
     public string? BackgroundColor
     {
         get => _backgroundColor;
@@ -138,17 +138,17 @@ public class TourViewerOptions : INotifyPropertyChanged
     }
 
     private bool? _avoidShowingBackground;
-    [Undoable("Change Viewer Background", Coalesce = false)]
-    [DisplayName("Keep Background Out of View")]
-    [Category("Background"), Description("Stop a partial panorama's view at the edge of the image instead of showing the background")]
+    [Undoable(nameof(S.Undo_ChangeViewerBackground), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_KeepBackgroundOutOfView))]
+    [LocalizedCategory(nameof(S.Category_Background)), LocalizedDescription(nameof(S.Desc_StopAPartialPanoramasViewAtThe))]
     public bool? AvoidShowingBackground { get => _avoidShowingBackground; set { _avoidShowingBackground = value; Notify(); } }
 
     // ── Advanced ───────────────────────────────────────────────────────────────
 
     private bool? _hotSpotDebug;
-    [Undoable("Change Viewer Debugging", Coalesce = false)]
-    [DisplayName("Log Clicked Positions")]
-    [Category("Advanced"), Description("Write the yaw and pitch of every click to the browser's console (for debugging a tour)")]
+    [Undoable(nameof(S.Undo_ChangeViewerDebugging), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_LogClickedPositions))]
+    [LocalizedCategory(nameof(S.Category_Advanced)), LocalizedDescription(nameof(S.Desc_WriteTheYawAndPitchOfEvery))]
     public bool? HotSpotDebug { get => _hotSpotDebug; set { _hotSpotDebug = value; Notify(); } }
 
     // ── Tables: one place that knows the viewer's names ────────────────────────

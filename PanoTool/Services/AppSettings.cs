@@ -4,9 +4,9 @@ namespace Zenkei.Services;
 
 public enum ThemeVariantSetting
 {
-    [Description("Dark")]   Dark,
-    [Description("Light")]  Light,
-    [Description("System")] System,
+    Dark,
+    Light,
+    System,
 }
 
 /// <summary>
@@ -17,9 +17,9 @@ public enum ThemeVariantSetting
 /// </summary>
 public enum LookAndFeel
 {
-    [Description("Fluent")]     Fluent,
-    [Description("Cupertino")]  Cupertino,
-    [Description("DevExpress")] DevExpress,
+    Fluent,
+    Cupertino,
+    DevExpress,
 }
 
 /// <summary>
@@ -30,21 +30,27 @@ public enum LookAndFeel
 public enum DockThemeSetting
 {
     /// <summary>No preset: the Dock theme's own colours.</summary>
-    [Description("Default")] Default,
-    [Description("Rider")]   Rider,
-    [Description("VS Code")] VsCode,
+    Default,
+    Rider,
+    VsCode,
 }
 
 /// <summary>Controls what metadata is displayed in the scene Properties panel.</summary>
 public enum ImageInfoStyle
 {
-    [Description("MB and Dimensions")]    MbAndDimensions,
-    [Description("Bytes and Megapixels")] BytesAndMegapixels,
-    [Description("Dimensions Only")]      DimensionsOnly,
+    MbAndDimensions,
+    BytesAndMegapixels,
+    DimensionsOnly,
 }
 
 public class AppSettings
 {
+    /// <summary>
+    /// Language of the user interface as a culture name ("de", "pt-BR"); empty follows
+    /// the system.  Takes effect at the next start.  See Zenkei.Localization.Loc.
+    /// </summary>
+    public string Language                   { get; set; } = "";
+
     public ThemeVariantSetting ThemeVariant  { get; set; } = ThemeVariantSetting.Dark;
     public LookAndFeel         LookAndFeel   { get; set; } = LookAndFeel.Fluent;
     /// <summary>Colour preset for the docked panels; follows the theme's light / dark.</summary>

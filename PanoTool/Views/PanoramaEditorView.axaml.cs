@@ -98,10 +98,10 @@ public partial class PanoramaEditorView : UserControl
 
         var items = new[]
         {
-            Item("Add Info Marker", "info",       FluentIcons.Common.Symbol.Info),
-            Item("Add Scene Link",  "scene",      FluentIcons.Common.Symbol.ArrowCircleUp),
-            Item("Add Web Link",    "link",       FluentIcons.Common.Symbol.Link),
-            Item("Add Attachment",  "attachment", FluentIcons.Common.Symbol.Attach),
+            Item(T(S.AddInfoMarker), "info",       FluentIcons.Common.Symbol.Info),
+            Item(T(S.AddSceneLink),  "scene",      FluentIcons.Common.Symbol.ArrowCircleUp),
+            Item(T(S.AddWebLink),    "link",       FluentIcons.Common.Symbol.Link),
+            Item(T(S.AddAttachment),  "attachment", FluentIcons.Common.Symbol.Attach),
         };
         foreach (var mi in items)
             mi.Click += OnContextMenuItemClick;

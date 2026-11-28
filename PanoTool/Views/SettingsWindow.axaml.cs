@@ -22,11 +22,14 @@ public partial class SettingsWindow : DialogWindow
     {
         var vm = (SettingsViewModel)DataContext!;
         var prevLookAndFeel = SettingsService.Current.LookAndFeel;
+        var prevLanguage    = SettingsService.Current.Language ?? "";
 
         vm.Commit();
 
+        // Both are fixed when the windows are built, so a change needs a fresh start.
         bool doRestart = false;
-        if (vm.LookAndFeel != prevLookAndFeel)
+        if (vm.LookAndFeel != prevLookAndFeel
+            || !string.Equals(SettingsService.Current.Language ?? "", prevLanguage, StringComparison.OrdinalIgnoreCase))
             doRestart = await AskRestartAsync();
 
         Close();
@@ -36,8 +39,8 @@ public partial class SettingsWindow : DialogWindow
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Close();
 
     private Task<bool> AskRestartAsync() =>
-        new ConfirmDialog("Restart required", "Look & Feel changes take effect after a restart.",
-            confirmText: "Restart Now", cancelText: "Later").ShowAsync(this);
+        new ConfirmDialog(T(S.RestartRequired), T(S.LookAndFeelAndLanguageChangesTake),
+            confirmText: T(S.RestartNow), cancelText: T(S.Later)).ShowAsync(this);
 
     private static void RestartApp()
     {

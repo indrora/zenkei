@@ -1,5 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:l="clr-namespace:RentADeveloper.ResXLocalization.Avalonia;assembly=ResXLocalization.Avalonia"
+  xmlns:res="using:Zenkei.Resources"
   xmlns:vm="using:Zenkei.ViewModels"
   xmlns:dock="clr-namespace:Dock.Avalonia.Controls;assembly=Dock.Avalonia"
   xmlns:icx="clr-namespace:FluentIcons.Avalonia.Markup;assembly=FluentIcons.Avalonia"
@@ -106,35 +108,35 @@
 
     <!-- ── Menu bar ──────────────────────────────────────────────────────── -->
     <Menu x:Name="MainMenu" DockPanel.Dock="Top">
-      <MenuItem Header="_File">
-        <MenuItem Header="_New Project…"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_File}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_NewProject}}"
           Command="{Binding NewDocumentCommand}"
           Icon="{icx:SymbolIcon Symbol=DocumentAdd}"
           InputGesture="Ctrl+N"/>
-        <MenuItem Header="_Open…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Open}}"
           Command="{Binding OpenDocumentCommand}"
           Icon="{icx:SymbolIcon Symbol=FolderOpen}"
           InputGesture="Ctrl+O"/>
         <!-- Items are filled in by the code-behind from MainWindowViewModel.RecentFiles. -->
         <MenuItem x:Name="RecentFilesMenu"
-          Header="Open _Recent"
+          Header="{l:Localize {x:Static res:StringsKeys.Menu_OpenRecent}}"
           Icon="{icx:SymbolIcon Symbol=History}"
           IsEnabled="{Binding HasRecentFiles}"/>
         <Separator/>
-        <MenuItem Header="_Save"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Save}}"
           Command="{Binding SaveDocumentCommand}"
           Icon="{icx:SymbolIcon Symbol=Save}"
           InputGesture="Ctrl+S"/>
-        <MenuItem Header="Save _As…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_SaveAs}}"
           Command="{Binding SaveDocumentAsCommand}"
           InputGesture="Ctrl+Shift+S"/>
         <Separator/>
-        <MenuItem Header="E_xit"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Exit}}"
           Command="{Binding ExitCommand}"
           InputGesture="Alt+F4"/>
       </MenuItem>
 
-      <MenuItem Header="_Edit">
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Edit}}">
         <MenuItem Header="{Binding UndoMenuHeader}"
           Command="{Binding UndoCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowUndo}"
@@ -144,118 +146,118 @@
           Icon="{icx:SymbolIcon Symbol=ArrowRedo}"
           InputGesture="Ctrl+Y"/>
         <Separator/>
-        <MenuItem Header="_Preferences…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Preferences}}"
           Command="{Binding OpenSettingsCommand}"
           Icon="{icx:SymbolIcon Symbol=Settings}"
           InputGesture="Ctrl+OemComma"/>
       </MenuItem>
 
-      <MenuItem Header="_View">
-        <MenuItem Header="Zoom _In"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_View}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ZoomIn}}"
           Command="{Binding ZoomInCommand}"
           Icon="{icx:SymbolIcon Symbol=ZoomIn}"
           InputGesture="Ctrl+OemPlus"/>
-        <MenuItem Header="Zoom _Out"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ZoomOut}}"
           Command="{Binding ZoomOutCommand}"
           Icon="{icx:SymbolIcon Symbol=ZoomOut}"
           InputGesture="Ctrl+OemMinus"/>
-        <MenuItem Header="_Fit to Window"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_FitToWindow}}"
           Command="{Binding ZoomFitCommand}"
           Icon="{icx:SymbolIcon Symbol=ZoomFit}"
           InputGesture="Ctrl+D0"/>
-        <MenuItem Header="_Actual Size"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ActualSize}}"
           Command="{Binding ZoomActualCommand}"
           InputGesture="Ctrl+D1"/>
         <Separator/>
         <!-- Ticked while the canvas draws the view limits and opening field of view.
              The click toggles the tick itself; the command toggles the setting, and
              the one-way binding keeps the two in step. -->
-        <MenuItem Header="Show _Visible Area"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ShowVisibleArea}}"
           ToggleType="CheckBox"
           IsChecked="{Binding ShowViewFrame, Mode=OneWay}"
           Command="{Binding ToggleViewFrameCommand}"
-          ToolTip.Tip="Draw what visitors can see (view limits and the opening field of view) over the panorama"/>
+          ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_DrawWhatVisitorsCanSeeViewLimits}}"/>
         <Separator/>
-        <MenuItem Header="_Next Scene"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_NextScene}}"
           Command="{Binding NextSceneCommand}"
           InputGesture="Ctrl+PageDown"/>
-        <MenuItem Header="_Previous Scene"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_PreviousScene}}"
           Command="{Binding PreviousSceneCommand}"
           InputGesture="Ctrl+PageUp"/>
       </MenuItem>
 
-      <MenuItem Header="_Scene">
-        <MenuItem Header="_Add Scenes…"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Scene}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AddScenes}}"
           Command="{Binding SceneList.AddImageCommand}"
           Icon="{icx:SymbolIcon Symbol=ImageAdd}"
           InputGesture="Ctrl+Shift+A"/>
         <Separator/>
-        <MenuItem Header="_Rename ID…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_RenameID}}"
           Command="{Binding SceneList.RenameSceneCommand}"
           Icon="{icx:SymbolIcon Symbol=Rename}"
           InputGesture="F2"/>
-        <MenuItem Header="Replace _Image…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ReplaceImage}}"
           Command="{Binding SceneList.ChangeSceneImageCommand}"
           Icon="{icx:SymbolIcon Symbol=ImageEdit}"/>
-        <MenuItem Header="Set as _First Scene"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_SetAsFirstScene}}"
           Command="{Binding SceneList.SetAsFirstSceneCommand}"
           Icon="{icx:SymbolIcon Symbol=Home}"/>
         <Separator/>
-        <MenuItem Header="Move _Up"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_MoveUp}}"
           Command="{Binding SceneList.MoveSceneUpCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowUp}"
           InputGesture="Alt+Up"/>
-        <MenuItem Header="Move _Down"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_MoveDown}}"
           Command="{Binding SceneList.MoveSceneDownCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowDown}"
           InputGesture="Alt+Down"/>
         <Separator/>
-        <MenuItem Header="Re_move Scene"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_RemoveScene}}"
           Command="{Binding SceneList.RemoveSceneCommand}"
           Icon="{icx:SymbolIcon Symbol=Delete}"/>
       </MenuItem>
 
-      <MenuItem Header="_Marker">
-        <MenuItem Header="Add _Info Marker"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Marker}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AddInfoMarker}}"
           Command="{Binding AddInfoMarkerCommand}"
           Icon="{icx:SymbolIcon Symbol=Info}"
           InputGesture="Ctrl+I"/>
-        <MenuItem Header="Add _Scene Link"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AddSceneLink}}"
           Command="{Binding AddSceneMarkerCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowCircleUp}"
           InputGesture="Ctrl+L"/>
-        <MenuItem Header="Add _Web Link"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AddWebLink}}"
           Command="{Binding AddLinkMarkerCommand}"
           Icon="{icx:SymbolIcon Symbol=Link}"
           InputGesture="Ctrl+K"/>
-        <MenuItem Header="Add _Attachment"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AddAttachment}}"
           Command="{Binding AddAttachmentMarkerCommand}"
           Icon="{icx:SymbolIcon Symbol=Attach}"
           InputGesture="Ctrl+J"/>
         <Separator/>
-        <MenuItem Header="_Delete Marker"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_DeleteMarker}}"
           Command="{Binding DeleteMarkerCommand}"
           Icon="{icx:SymbolIcon Symbol=Delete}"
           InputGesture="Delete"/>
       </MenuItem>
 
-      <MenuItem Header="_Project">
-        <MenuItem Header="Project _Settings…"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Project}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ProjectSettings}}"
           Command="{Binding ProjectSettingsCommand}"
           Icon="{icx:SymbolIcon Symbol=Options}"
           InputGesture="Ctrl+Shift+P"/>
-        <MenuItem Header="Marker _Icons…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_MarkerIcons}}"
           Command="{Binding ManageMarkerIconsCommand}"
           Icon="{icx:SymbolIcon Symbol=ImageMultiple}"/>
         <Separator/>
-        <MenuItem Header="_Export to HTML…"
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ExportToHTML}}"
           Command="{Binding ExportCommand}"
           Icon="{icx:SymbolIcon Symbol=ArrowExportUp}"
           InputGesture="Ctrl+E"/>
       </MenuItem>
 
-      <MenuItem Header="_Help">
-        <MenuItem Header="_About Zenkei"
+      <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_Help}}">
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_AboutZenkei}}"
           Command="{Binding AboutCommand}"
           Icon="{icx:SymbolIcon Symbol=Info}"/>
       </MenuItem>
@@ -273,25 +275,25 @@
 
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button Classes="tool" Command="{Binding ExportCommand}"
-            ToolTip.Tip="Export the tour as a web page (Ctrl+E)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ExportTheTourAsAWebPage}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="ArrowExportUp"/>
-              <TextBlock Text="Export"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Export}}"/>
             </StackPanel>
           </Button>
         </StackPanel>
 
         <StackPanel Orientation="Horizontal">
           <Button Classes="tool" Command="{Binding NewDocumentCommand}"
-            ToolTip.Tip="New project (Ctrl+N)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_NewProjectCtrlN}}">
             <ic:SymbolIcon Symbol="DocumentAdd"/>
           </Button>
           <Button Classes="tool" Command="{Binding OpenDocumentCommand}"
-            ToolTip.Tip="Open project (Ctrl+O)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_OpenProjectCtrlO}}">
             <ic:SymbolIcon Symbol="FolderOpen"/>
           </Button>
           <Button Classes="tool" Command="{Binding SaveDocumentCommand}"
-            ToolTip.Tip="Save (Ctrl+S)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_SaveCtrlS}}">
             <ic:SymbolIcon Symbol="Save"/>
           </Button>
 
@@ -309,10 +311,10 @@
           <Rectangle Classes="toolSeparator"/>
 
           <Button Classes="tool" Command="{Binding SceneList.AddImageCommand}"
-            ToolTip.Tip="Add scenes from panorama images (Ctrl+Shift+A)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddScenesFromPanoramaImagesCtrlShift}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="ImageAdd"/>
-              <TextBlock Text="Add Scenes"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.AddScenes}}"/>
             </StackPanel>
           </Button>
 
@@ -322,35 +324,35 @@
                (coloured, and following the tour's icon theme) belong to the markers
                themselves, not to the commands that add them. -->
           <Button Classes="tool" Command="{Binding AddInfoMarkerCommand}"
-            ToolTip.Tip="Add an info marker in the middle of the view (Ctrl+I)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddAnInfoMarkerInTheMiddle}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="Info"/>
-              <TextBlock Text="Info"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Info}}"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddSceneMarkerCommand}"
-            ToolTip.Tip="Add a link to another scene in the middle of the view (Ctrl+L)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddALinkToAnotherSceneIn}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="ArrowCircleUp"/>
-              <TextBlock Text="Scene Link"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.SceneLink}}"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddLinkMarkerCommand}"
-            ToolTip.Tip="Add a web link marker in the middle of the view (Ctrl+K)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddAWebLinkMarkerInThe}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="Link"/>
-              <TextBlock Text="Web Link"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.WebLink}}"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding AddAttachmentMarkerCommand}"
-            ToolTip.Tip="Add a marker that carries a file (photo, video, PDF…) in the middle of the view (Ctrl+J)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_AddAMarkerThatCarriesAFile}}">
             <StackPanel Orientation="Horizontal">
               <ic:SymbolIcon Symbol="Attach"/>
-              <TextBlock Text="Attachment"/>
+              <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Attachment}}"/>
             </StackPanel>
           </Button>
           <Button Classes="tool" Command="{Binding DeleteMarkerCommand}"
-            ToolTip.Tip="Delete the selected marker (Delete)">
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_DeleteTheSelectedMarkerDelete}}">
             <ic:SymbolIcon Symbol="Delete"/>
           </Button>
         </StackPanel>
@@ -368,18 +370,18 @@
         <Button DockPanel.Dock="Right"
           Padding="4,1" Background="Transparent" BorderThickness="0"
           VerticalAlignment="Center" Margin="12,0,0,0"
-          ToolTip.Tip="Click for memory breakdown">
+          ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ClickForMemoryBreakdown}}">
           <Button.Flyout>
             <Flyout Placement="TopEdgeAlignedRight" ShowMode="TransientWithDismissOnPointerMoveAway">
               <StackPanel Margin="12,8" Spacing="5" MinWidth="240">
-                <TextBlock Text="Memory" FontWeight="SemiBold" FontSize="12"
+                <TextBlock Text="{l:Localize {x:Static res:StringsKeys.Memory}}" FontWeight="SemiBold" FontSize="12"
                            Margin="0,0,0,3"/>
                 <TextBlock Text="{Binding ProcessMemoryText}" FontSize="11"/>
                 <TextBlock Text="{Binding ManagedMemoryText}" FontSize="11"/>
                 <TextBlock Text="{Binding CacheMemoryText}"   FontSize="11"/>
                 <TextBlock Text="{Binding StoreMemoryText}"   FontSize="11"/>
                 <TextBlock Text="{Binding HistoryMemoryText}" FontSize="11"/>
-                <TextBlock Text="Removed or replaced images stay in memory while an undo step can still bring them back."
+                <TextBlock Text="{l:Localize {x:Static res:StringsKeys.RemovedOrReplacedImagesStayInMemory}}"
                            FontSize="10" Opacity="0.6" TextWrapping="Wrap" MaxWidth="260"
                            Margin="0,4,0,0"/>
               </StackPanel>

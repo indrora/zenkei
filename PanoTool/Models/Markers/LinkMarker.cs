@@ -9,22 +9,23 @@ public class LinkMarker : MarkerBase
     public override string Type => "link";
 
     private string _url = "";
-    [Undoable("Edit Link URL")]
-    [Category("Link"), Description("URL to open when the marker is clicked")]
+    [Undoable(nameof(S.Undo_EditLinkURL))]
+    [LocalizedCategory(nameof(S.Category_Link)), LocalizedDescription(nameof(S.Desc_URLToOpenWhenTheMarkerIs))]
+    [LocalizedDisplayName(nameof(S.Prop_Url))]
     public string Url { get => _url; set { _url = value; OnPropertyChanged(); } }
 
     // Shown as the hotspot's tooltip and as the title of the embedded window.
     private string? _text;
-    [Undoable("Edit Link Label")]
-    [DisplayName("Label")]
-    [Category("Link"), Description("Text shown when hovering the marker; the page address is used when empty")]
+    [Undoable(nameof(S.Undo_EditLinkLabel))]
+    [LocalizedDisplayName(nameof(S.Prop_Label))]
+    [LocalizedCategory(nameof(S.Category_Link)), LocalizedDescription(nameof(S.Desc_TextShownWhenHoveringTheMarkerThe))]
     public string? Text { get => _text; set { _text = value; OnPropertyChanged(); } }
 
     // False: the link opens in a new browser tab.  True: the exported tour shows the
     // page in a window on top of the panorama, with close and "open in new tab" buttons.
     private bool _embed;
-    [Undoable("Change Link Mode", Coalesce = false)]
-    [DisplayName("Open Embedded")]
-    [Category("Link"), Description("Show the page in a window inside the tour instead of a new browser tab. Some sites refuse to be embedded; the window's pop-out button still opens them.")]
+    [Undoable(nameof(S.Undo_ChangeLinkMode), Coalesce = false)]
+    [LocalizedDisplayName(nameof(S.Prop_OpenEmbedded))]
+    [LocalizedCategory(nameof(S.Category_Link)), LocalizedDescription(nameof(S.Desc_ShowThePageInAWindowInside))]
     public bool Embed { get => _embed; set { _embed = value; OnPropertyChanged(); } }
 }

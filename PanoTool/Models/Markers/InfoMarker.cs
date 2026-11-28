@@ -10,7 +10,8 @@ public class InfoMarker : MarkerBase
 
     private string _text = "";
     [Multiline]
-    [Undoable("Edit Marker Text")]
-    [Category("Info"), Description("Text to display when this marker is clicked")]
+    [Undoable(nameof(S.Undo_EditMarkerText))]
+    [LocalizedCategory(nameof(S.Category_Info)), LocalizedDescription(nameof(S.Desc_TextToDisplayWhenThisMarkerIs))]
+    [LocalizedDisplayName(nameof(S.Prop_Text))]
     public string Text { get => _text; set { _text = value; OnPropertyChanged(); } }
 }

@@ -10,7 +10,11 @@ namespace Zenkei.Editing;
 public sealed class UndoableAttribute : Attribute
 {
     /// <summary>Label shown after "Undo"/"Redo" in the Edit menu, e.g. "Move Marker".</summary>
-    public string Description { get; }
+    /// In the user's language, looked up each time it is asked for.
+    public string Description => Zenkei.Localization.Loc.ByName(KeyName);
+
+    /// <summary>Name of the entry in Strings.resx that holds the label.</summary>
+    public string KeyName { get; }
 
     /// <summary>
     /// When true (the default) rapid successive changes merge into one step — right for
@@ -18,7 +22,8 @@ public sealed class UndoableAttribute : Attribute
     /// </summary>
     public bool Coalesce { get; init; } = true;
 
-    public UndoableAttribute(string description) => Description = description;
+    /// <param name="keyName">Entry in Strings.resx: <c>[Undoable(nameof(S.Undo_MoveMarker))]</c>.</param>
+    public UndoableAttribute(string keyName) => KeyName = keyName ?? "";
 }
 
 /// <summary>

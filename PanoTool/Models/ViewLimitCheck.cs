@@ -79,13 +79,13 @@ public static class ViewLimitCheck
         var zoomOk  = minHFov <= maxHFov;
 
         if (!yawOk)
-            Flag($"Leftmost yaw ({N(minYaw)}°) must be less than rightmost yaw ({N(maxYaw)}°): as set, there is nowhere to look.",
+            Flag(T(S.LeftmostYawMustBeLessThanRightmost, Num(minYaw), Num(maxYaw)),
                 pMinYaw, pMaxYaw);
         if (!pitchOk)
-            Flag($"Lowest pitch ({N(minPitch)}°) must be less than highest pitch ({N(maxPitch)}°): as set, there is nowhere to look.",
+            Flag(T(S.LowestPitchMustBeLessThanHighest, Num(minPitch), Num(maxPitch)),
                 pMinPitch, pMaxPitch);
         if (!zoomOk)
-            Flag($"Narrowest view ({N(minHFov)}°) is wider than widest view ({N(maxHFov)}°).",
+            Flag(T(S.NarrowestViewIsWiderThanWidestView, Num(minHFov), Num(maxHFov)),
                 pMinHFov, pMaxHFov);
 
         // ── Limits too tight for the narrowest view ───────────────────────────
@@ -93,12 +93,13 @@ public static class ViewLimitCheck
         // between them has to be at least as wide as the most zoomed-in view.
         var yawSpan = maxYaw - minYaw;
         if (yawOk && zoomOk && yawSpan < 360 && yawSpan < minHFov)
-            Flag($"The yaw limits leave {N(yawSpan)}° from left to right, less than the narrowest view ({N(minHFov)}°): the view cannot fit between them.",
+            Flag(T(S.TheYawLimitsLeaveFromLeftTo, Num(yawSpan), Num(minHFov)),
                 pMinYaw, pMaxYaw, pMinHFov);
 
         // ── Opening field of view outside the zoom limits ─────────────────────
         if (zoomOk && openingHFov is { } hfov && (hfov < minHFov || hfov > maxHFov))
-            Flag($"The opening field of view ({N(hfov)}°) is outside the zoom limits ({N(minHFov)}° to {N(maxHFov)}°); the viewer will open at {N(Math.Clamp(hfov, minHFov, maxHFov))}° instead.",
+            Flag(T(S.TheOpeningFieldOfViewIsOutside,
+                    Num(hfov), Num(minHFov), Num(maxHFov), Num(Math.Clamp(hfov, minHFov, maxHFov))),
                 (nameof(Scene.HFov), ownsHFov), pMinHFov, pMaxHFov);
 
         // ── Opening view outside the look limits (scenes) ─────────────────────
@@ -107,15 +108,16 @@ public static class ViewLimitCheck
             // A little slack: the view is dragged, the limits are typed.
             const double slack = 0.5;
             if (yawOk && (view.Yaw < minYaw - slack || view.Yaw > maxYaw + slack))
-                Flag($"The opening view looks at yaw {N(view.Yaw)}°, outside the yaw limits ({N(minYaw)}° to {N(maxYaw)}°).",
+                Flag(T(S.TheOpeningViewLooksAtYawOutside, Num(view.Yaw), Num(minYaw), Num(maxYaw)),
                     (OpeningView, true), pMinYaw, pMaxYaw);
             if (pitchOk && (view.Pitch < minPitch - slack || view.Pitch > maxPitch + slack))
-                Flag($"The opening view looks at pitch {N(view.Pitch)}°, outside the pitch limits ({N(minPitch)}° to {N(maxPitch)}°).",
+                Flag(T(S.TheOpeningViewLooksAtPitchOutside, Num(view.Pitch), Num(minPitch), Num(maxPitch)),
                     (OpeningView, true), pMinPitch, pMaxPitch);
         }
 
         return problems;
     }
 
-    private static string N(double value) => Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
+    // Named Num, not N: N(…) is the plural-translation function everywhere in the application.
+    private static string Num(double value) => Math.Round(value, 1).ToString("0.#", CultureInfo.InvariantCulture);
 }

@@ -47,7 +47,7 @@ public sealed class SceneItemNode : SceneTreeNode
         get
         {
             var text = HasTitle ? $"{Scene.Id} — {Title}" : Scene.Id;
-            return IsDefaultScene ? text + "\nThe tour opens on this scene." : text;
+            return IsDefaultScene ? text + "\n" + T(S.TheTourOpensOnThisScene) : text;
         }
     }
 
@@ -213,16 +213,16 @@ public sealed class MarkerItemNode : SceneTreeNode
 
     public override string Label => Marker switch
     {
-        InfoMarker  im => OrPlaceholder(Trunc(FirstLine(im.Text), 48), "(no text)"),
-        SceneMarker sm => OrPlaceholder(sm.TargetScene,                "(no target scene)"),
+        InfoMarker  im => OrPlaceholder(Trunc(FirstLine(im.Text), 48), T(S.NoText)),
+        SceneMarker sm => OrPlaceholder(sm.TargetScene,                T(S.NoTargetScene)),
         // A label, when given, says more than the host name.
         LinkMarker  lm => OrPlaceholder(
             string.IsNullOrWhiteSpace(lm.Text) ? HostOf(lm.Url) : Trunc(FirstLine(lm.Text), 48),
-            "(no address)"),
+            T(S.NoAddress)),
         AttachmentMarker am => OrPlaceholder(
             string.IsNullOrWhiteSpace(am.Text) ? am.FileName : Trunc(FirstLine(am.Text), 48),
-            "(no file)"),
-        _              => "Marker"
+            T(S.NoFile)),
+        _              => T(S.Marker)
     };
 
     /// True while the label is a "(nothing set yet)" placeholder, shown dimmed.
@@ -238,16 +238,17 @@ public sealed class MarkerItemNode : SceneTreeNode
     /// Full, untruncated detail for the row's tooltip.
     public string Detail => Marker switch
     {
-        InfoMarker  im => OrPlaceholder(im.Text, "Info marker"),
+        // Lines of a tooltip: each line is a whole phrase, joined with line breaks only.
+        InfoMarker  im => OrPlaceholder(im.Text, T(S.InfoMarker)),
         SceneMarker sm => string.IsNullOrWhiteSpace(sm.Text)
-            ? $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}"
-            : $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}\n{sm.Text}",
+            ? T(S.LinkToScene, OrPlaceholder(sm.TargetScene, T(S.NoneInParentheses)))
+            : T(S.LinkToScene, OrPlaceholder(sm.TargetScene, T(S.NoneInParentheses))) + "\n" + sm.Text,
         LinkMarker  lm => (string.IsNullOrWhiteSpace(lm.Text) ? "" : lm.Text + "\n")
-                          + OrPlaceholder(lm.Url, "Web link")
-                          + (lm.Embed ? "\nOpens in an embedded window" : ""),
+                          + OrPlaceholder(lm.Url, T(S.WebLinkPlaceholder))
+                          + (lm.Embed ? "\n" + T(S.OpensInAnEmbeddedWindow) : ""),
         AttachmentMarker am => (string.IsNullOrWhiteSpace(am.Text) ? "" : am.Text + "\n")
-                          + (string.IsNullOrWhiteSpace(am.File) ? "No file attached" : $"File: {am.FileName ?? am.File}"),
-        _              => "Marker"
+                          + (string.IsNullOrWhiteSpace(am.File) ? T(S.NoFileAttached) : T(S.File, am.FileName ?? am.File)),
+        _              => T(S.Marker)
     };
 
     // ── Context-menu command ──────────────────────────────────────────────────

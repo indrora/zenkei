@@ -88,9 +88,9 @@ public partial class MainWindow : Window
                 AllowMultiple = false,
                 FileTypeFilter =
                 [
-                    new FilePickerFileType("All Tour Files")            { Patterns = ["*.zkp", "*.yml", "*.yaml"] },
-                    new FilePickerFileType("Zenkei Project (.zkp)")     { Patterns = ["*.zkp"] },
-                    new FilePickerFileType("YAML Tour File (legacy)")   { Patterns = ["*.yml", "*.yaml"] }
+                    new FilePickerFileType(T(S.AllTourFiles))            { Patterns = ["*.zkp", "*.yml", "*.yaml"] },
+                    new FilePickerFileType(T(S.ZenkeiProjectZkp))     { Patterns = ["*.zkp"] },
+                    new FilePickerFileType(T(S.YAMLTourFileLegacy))   { Patterns = ["*.yml", "*.yaml"] }
                 ]
             };
             var files = await DialogWindow.FrontOf(this).StorageProvider.OpenFilePickerAsync(opts);
@@ -105,8 +105,8 @@ public partial class MainWindow : Window
                 Title            = title,
                 DefaultExtension = isZkp ? "zkp" : "yml",
                 FileTypeChoices  = isZkp
-                    ? [new FilePickerFileType("Zenkei Project")   { Patterns = ["*.zkp"] }]
-                    : [new FilePickerFileType("YAML Tour File")   { Patterns = ["*.yml", "*.yaml"] }]
+                    ? [new FilePickerFileType(T(S.ZenkeiProject))   { Patterns = ["*.zkp"] }]
+                    : [new FilePickerFileType(T(S.YAMLTourFile))   { Patterns = ["*.yml", "*.yaml"] }]
             };
             var file = await DialogWindow.FrontOf(this).StorageProvider.SaveFilePickerAsync(opts);
             return file?.TryGetLocalPath();
@@ -205,7 +205,7 @@ public partial class MainWindow : Window
         menu.Items.Add(new Separator());
         menu.Items.Add(new MenuItem
         {
-            Header  = "_Clear Recent Files",
+            Header  = T(S.ClearRecentFiles),
             Command = vm.ClearRecentFilesCommand,
         });
     }
@@ -235,6 +235,6 @@ public partial class MainWindow : Window
     private static FilePickerFileType[] FiltersFrom(string[] patterns)
     {
         if (patterns.Length == 0) return [];
-        return [new FilePickerFileType("Files") { Patterns = patterns }];
+        return [new FilePickerFileType(T(S.Files)) { Patterns = patterns }];
     }
 }

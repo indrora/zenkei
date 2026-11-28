@@ -35,7 +35,7 @@ public class SceneImageCellFactory : AbstractCellEditFactory
 
         var replaceBtn = new Button
         {
-            Content = "Replace…",
+            Content = T(S.Replace),
             Padding = new Avalonia.Thickness(8, 2),
             Margin = new Avalonia.Thickness(6, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
@@ -75,7 +75,7 @@ public class SceneImageCellFactory : AbstractCellEditFactory
         {
             if (context.Target is not Scene scene || string.IsNullOrEmpty(scene.Image))
             {
-                block.Text = "(no image)";
+                block.Text = T(S.NoImage);
                 return;
             }
 

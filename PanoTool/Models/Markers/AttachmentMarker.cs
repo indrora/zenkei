@@ -17,20 +17,21 @@ public class AttachmentMarker : MarkerBase
     // Rendered by AttachmentFileCellFactory as file info plus a "Choose File…" button.
     private string _file = "";
     [AttachmentFile]
-    [Undoable("Change Attachment", Coalesce = false)]
-    [Category("Attachment"), Description("The file visitors can preview and download")]
+    [Undoable(nameof(S.Undo_ChangeAttachment), Coalesce = false)]
+    [LocalizedCategory(nameof(S.Category_Attachment)), LocalizedDescription(nameof(S.Desc_TheFileVisitorsCanPreviewAndDownload))]
+    [LocalizedDisplayName(nameof(S.Prop_File))]
     public string File { get => _file; set { _file = value ?? ""; OnPropertyChanged(); } }
 
     // The file's original name: shown to visitors and used as the download name
     // (the archive key carries a prefix to keep entries unique).
     private string? _fileName;
     [Browsable(false)]
-    [Undoable("Change Attachment", Coalesce = false)]
+    [Undoable(nameof(S.Undo_ChangeAttachment), Coalesce = false)]
     public string? FileName { get => _fileName; set { _fileName = value; OnPropertyChanged(); } }
 
     private string? _text;
-    [Undoable("Edit Attachment Label")]
-    [DisplayName("Label")]
-    [Category("Attachment"), Description("Text shown when hovering the marker and as the preview's title; the file name is used when empty")]
+    [Undoable(nameof(S.Undo_EditAttachmentLabel))]
+    [LocalizedDisplayName(nameof(S.Prop_Label))]
+    [LocalizedCategory(nameof(S.Category_Attachment)), LocalizedDescription(nameof(S.Desc_TextShownWhenHoveringTheMarkerAnd))]
     public string? Text { get => _text; set { _text = value; OnPropertyChanged(); } }
 }

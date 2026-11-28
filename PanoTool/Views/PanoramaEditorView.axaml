@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:l="clr-namespace:RentADeveloper.ResXLocalization.Avalonia;assembly=ResXLocalization.Avalonia"
+             xmlns:res="using:Zenkei.Resources"
              xmlns:vm="using:Zenkei.ViewModels"
              xmlns:controls="using:Zenkei.Controls"
              xmlns:ic="clr-namespace:FluentIcons.Avalonia;assembly=FluentIcons.Avalonia"
@@ -53,24 +55,24 @@
             Padding="6,4">
       <StackPanel Orientation="Horizontal" Spacing="4">
         <Button Command="{Binding ZoomOutCommand}" Width="26" Height="24" Padding="0"
-                ToolTip.Tip="Zoom out (Ctrl+-)">
+                ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ZoomOutCtrl}}">
           <ic:SymbolIcon Symbol="Subtract" FontSize="14"/>
         </Button>
         <TextBlock Text="{Binding ZoomLabel}" Foreground="White"
                    VerticalAlignment="Center" FontSize="12"
                    MinWidth="40" TextAlignment="Center"
-                   ToolTip.Tip="Current zoom"/>
+                   ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_CurrentZoom}}"/>
         <Button Command="{Binding ZoomInCommand}" Width="26" Height="24" Padding="0"
-                ToolTip.Tip="Zoom in (Ctrl++)">
+                ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ZoomInCtrl}}">
           <ic:SymbolIcon Symbol="Add" FontSize="14"/>
         </Button>
         <Separator Width="1" Margin="2,0" Background="#88FFFFFF"/>
         <Button Content="50%"  Command="{Binding ZoomHalfCommand}" Padding="5,1" FontSize="11"
-                ToolTip.Tip="Zoom to 50% of native resolution"/>
+                ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ZoomTo50OfNativeResolution}}"/>
         <Button Content="100%" Command="{Binding ZoomActualCommand}" Padding="5,1" FontSize="11"
-                ToolTip.Tip="Zoom to native pixel resolution (Ctrl+1)"/>
-        <Button Content="Fit" Command="{Binding ResetZoomCommand}" Padding="5,1" FontSize="11"
-                ToolTip.Tip="Fit image to window (Ctrl+0)"/>
+                ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ZoomToNativeResolution}}"/>
+        <Button Content="{l:Localize {x:Static res:StringsKeys.ZoomFit}}" Command="{Binding ResetZoomCommand}" Padding="5,1" FontSize="11"
+                ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_FitImageToWindow}}"/>
       </StackPanel>
     </Border>
     </ThemeVariantScope>

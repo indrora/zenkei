@@ -47,7 +47,7 @@ public sealed class IconSetBrowserDialog : DialogWindow
     /// <param name="startWith">The set shown first (normally the tour's marker theme).</param>
     public IconSetBrowserDialog(MarkerIconTheme startWith = MarkerIconTheme.Fluent)
     {
-        Title                 = "Add an Icon from an Icon Set";
+        Title                 = T(S.AddAnIconFromAnIconSet);
         Width                 = Columns * CellSize + 60;
         Height                = 640;
         MinHeight             = 440;
@@ -63,7 +63,7 @@ public sealed class IconSetBrowserDialog : DialogWindow
             ItemTemplate = new FuncDataTemplate<MarkerIconTheme>((theme, _) =>
                 new TextBlock { Text = EnumDescriptionConverter.Describe(theme) }),
         };
-        _search = new TextBox { PlaceholderText = "Search, e.g. \"anchor\" or \"arrow up\"" };
+        _search = new TextBox { PlaceholderText = T(S.SearchEGAnchorOrArrowUp) };
 
         var top = new DockPanel { Margin = new Thickness(12, 12, 12, 8) };
         DockPanel.SetDock(_sets, Avalonia.Controls.Dock.Left);
@@ -111,10 +111,8 @@ public sealed class IconSetBrowserDialog : DialogWindow
         // where this starts; either can be changed.
         _iconColor  = new ColorChoice("#FFFFFF");
         _badgeColor = new ColorChoice("#1E88E5") { IsEnabled = false };
-        _ownBadge   = new CheckBox { Content = "Badge colour", VerticalAlignment = VerticalAlignment.Center };
-        ToolTip.SetTip(_ownBadge,
-            "Give the icon a badge colour of its own. Otherwise it takes the colour of the marker it is used on "
-            + "(grey for information, green for scene links, blue for web links, purple for attachments).");
+        _ownBadge   = new CheckBox { Content = T(S.BadgeColour), VerticalAlignment = VerticalAlignment.Center };
+        ToolTip.SetTip(_ownBadge, T(S.GiveTheIconABadgeColourOf));
 
         var colours = new Grid
         {
@@ -122,7 +120,7 @@ public sealed class IconSetBrowserDialog : DialogWindow
             RowDefinitions    = new RowDefinitions("Auto,6,Auto"),
             Margin            = new Thickness(12, 10, 12, 0),
         };
-        var iconLabel = new TextBlock { Text = "Icon colour", VerticalAlignment = VerticalAlignment.Center };
+        var iconLabel = new TextBlock { Text = T(S.IconColour), VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(_iconColor, 1);
         Grid.SetRow(_ownBadge, 2);
         Grid.SetRow(_badgeColor, 2);
@@ -143,12 +141,12 @@ public sealed class IconSetBrowserDialog : DialogWindow
         _preview      = new IconTile { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center };
         _selectedName = new TextBlock
         {
-            Text = "Pick an icon above.", VerticalAlignment = VerticalAlignment.Center,
+            Text = T(S.PickAnIconAbove), VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(10, 0), TextTrimming = TextTrimming.CharacterEllipsis,
         };
-        _add = new Button { Content = "Add to Project", IsDefault = true, IsEnabled = false, MinWidth = 110 };
+        _add = new Button { Content = T(S.AddToProject), IsDefault = true, IsEnabled = false, MinWidth = 110 };
         _add.Click += (_, _) => Accept();
-        var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80, Margin = new Thickness(8, 0, 0, 0) };
+        var cancel = new Button { Content = T(S.Cancel), IsCancel = true, MinWidth = 80, Margin = new Thickness(8, 0, 0, 0) };
         cancel.Click += (_, _) => Close();
 
         var bottom = new DockPanel { Margin = new Thickness(12, 10, 12, 12) };
@@ -197,7 +195,7 @@ public sealed class IconSetBrowserDialog : DialogWindow
             // The data is part of the program; if it cannot be read, say so rather than crash.
             ShownNames        = [];
             _grid.ItemsSource = null;
-            _count.Text       = $"The {EnumDescriptionConverter.Describe(theme)} icons could not be loaded: {ex.Message}";
+            _count.Text       = T(S.TheIconsCouldNotBeLoaded, EnumDescriptionConverter.Describe(theme), ex.Message);
             return;
         }
 
@@ -210,8 +208,8 @@ public sealed class IconSetBrowserDialog : DialogWindow
         _grid.ItemsSource = rows;
 
         _count.Text = names.Count == set.Names.Count
-            ? $"{set.Name} {set.Version} · {set.Names.Count:N0} icons · {set.License} licence"
-            : $"{names.Count:N0} of {set.Names.Count:N0} icons in {set.Name}";
+            ? T(S.IconsLicence, set.Name, set.Version, Fmt(set.Names.Count, "N0"), set.License)
+            : T(S.OfIconsIn, Fmt(names.Count, "N0"), Fmt(set.Names.Count, "N0"), set.Name);
     }
 
     /// <summary>Picks an icon (as clicking its tile does).</summary>
@@ -229,7 +227,7 @@ public sealed class IconSetBrowserDialog : DialogWindow
     {
         _picked            = null;
         _preview.IconName  = null;
-        _selectedName.Text = "Pick an icon above.";
+        _selectedName.Text = T(S.PickAnIconAbove);
         _add.IsEnabled     = false;
     }
 

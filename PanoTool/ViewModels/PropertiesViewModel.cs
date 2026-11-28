@@ -37,7 +37,7 @@ public partial class PropertiesViewModel : Tool
     {
         _main    = main;
         Id       = "Properties";
-        Title    = "Properties";
+        Title    = T(S.Properties);
         CanClose = false;
         CanPin   = true;
         CanFloat = true;
@@ -146,10 +146,10 @@ public partial class PropertiesViewModel : Tool
         if (marker == null || string.IsNullOrEmpty(marker.File)) return null;
         var name  = string.IsNullOrWhiteSpace(marker.FileName) ? Path.GetFileName(marker.File) : marker.FileName;
         var bytes = _main.Document.Store?.GetImageBytes(marker.File);
-        if (bytes == null) return $"{name} · missing from the project";
+        if (bytes == null) return T(S.MissingFromTheProject, name);
         return bytes.Length >= 1024 * 1024
-            ? $"{name} · {bytes.Length / (1024.0 * 1024.0):F1} MB"
-            : $"{name} · {Math.Max(1, bytes.Length / 1024)} KB";
+            ? T(S.NameAndMegabytes, name, Fmt(bytes.Length / (1024.0 * 1024.0), "F1"))
+            : T(S.NameAndKilobytes, name, Math.Max(1, bytes.Length / 1024));
     }
 
     /// <summary>
@@ -163,7 +163,7 @@ public partial class PropertiesViewModel : Tool
         var store = _main.Document.Store;
         if (store == null) return;
 
-        var path = (await _main.PickFilesAsync("Choose a file to attach", ["*"])).FirstOrDefault();
+        var path = (await _main.PickFilesAsync(T(S.ChooseAFileToAttach), ["*"])).FirstOrDefault();
         if (string.IsNullOrEmpty(path)) return;
 
         byte[] bytes;
@@ -173,7 +173,7 @@ public partial class PropertiesViewModel : Tool
         }
         catch (Exception ex)
         {
-            await _main.ShowErrorAsync("Could not attach file", $"{Path.GetFileName(path)}: {ex.Message}");
+            await _main.ShowErrorAsync(T(S.CouldNotAttachFile), T(S.NameColonDetail, Path.GetFileName(path), ex.Message));
             return;
         }
 
@@ -181,7 +181,7 @@ public partial class PropertiesViewModel : Tool
         var key  = ZipProjectStore.NewAttachmentKey(name);
         store.PutImageBytes(key, bytes);
 
-        using (_main.UndoStack.BeginGroup("Change Attachment"))
+        using (_main.UndoStack.BeginGroup(T(S.Undo_ChangeAttachment)))
         {
             // Name first: the grid refreshes its file cell when File changes, and
             // should then already see the new name.
