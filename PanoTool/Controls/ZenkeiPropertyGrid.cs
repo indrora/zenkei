@@ -34,6 +34,8 @@ public class ZenkeiPropertyGrid : PGControl
         Factories.AddFactory(new SceneIdCellFactory(() => SceneNamesFactory?.Invoke()));
         // SceneImageCellFactory renders Scene.Image as info text + Replace button (highest priority).
         Factories.AddFactory(new SceneImageCellFactory());
+        // MarkerIconCellFactory renders MarkerBase.Marker as a drop-down of icon badges.
+        Factories.AddFactory(new MarkerIconCellFactory());
 
 
         this.DefaultOptionsButton.Content = new FluentIcons.Avalonia.SymbolIcon{ Symbol = FluentIcons.Common.Symbol.Filter };

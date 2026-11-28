@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Zenkei.Icons;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.ViewModels;
@@ -384,29 +385,11 @@ public class PanoramaCanvas : Control
     {
         if (!m.Coords.HasValue) return;
         var (cx, cy) = CoordsToCanvas(m.Coords.Value.Yaw, m.Coords.Value.Pitch);
-        var center = new Point(cx, cy);
 
-        var (fill, border) = m switch
-        {
-            LinkMarker => (Color.FromRgb(30, 100, 220), Color.FromRgb(100, 160, 255)),
-            SceneMarker => (Color.FromRgb(30, 160, 60), Color.FromRgb(80, 200, 100)),
-            _ => (Color.FromRgb(120, 120, 120), Color.FromRgb(200, 200, 200))
-        };
-
-        if (selected)
-        {
-            context.DrawEllipse(null, new Pen(Brushes.Yellow, 3),
-                center, MarkerRadius + 4, MarkerRadius + 4);
-        }
-
-        context.DrawEllipse(new SolidColorBrush(fill), new Pen(new SolidColorBrush(border), 1.5),
-            center, MarkerRadius, MarkerRadius);
-
-        var letter = m switch { LinkMarker => "L", SceneMarker => "→", _ => "i" };
-        var txt = new FormattedText(letter, CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
-            new Typeface(FontFamily.Default, weight: m is SceneMarker ? FontWeight.Bold : FontWeight.Normal),
-            14, Brushes.White);
-        context.DrawText(txt, new Point(cx - txt.Width / 2, cy - txt.Height / 2));
+        // Same badge the tree, the icon picker and the exported tour show: colour by
+        // marker type, glyph from the marker's icon (or the type's default).
+        MarkerIconRenderer.Draw(context, new Point(cx, cy), MarkerRadius,
+            m.Type, MarkerIconLibrary.Resolve(m), selected);
     }
 
     /// <summary>

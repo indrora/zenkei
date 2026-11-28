@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Zenkei.ViewModels"
+             xmlns:controls="using:Zenkei.Controls"
              x:Class="Zenkei.Views.SceneListView"
              x:DataType="vm:SceneListViewModel"
              MinWidth="180">
@@ -80,9 +81,9 @@
                 <MenuItem Header="Delete Marker" Command="{Binding DeleteCommand}"/>
               </ContextMenu>
             </StackPanel.ContextMenu>
-            <TextBlock Text="{Binding Icon}"
-                       Foreground="{Binding IconBrush}"
-                       FontSize="11" VerticalAlignment="Center"/>
+            <controls:MarkerIconView MarkerType="{Binding MarkerType}"
+                                     IconName="{Binding IconName}"
+                                     Width="16" Height="16" VerticalAlignment="Center"/>
             <TextBlock Text="{Binding Label}" FontSize="11" VerticalAlignment="Center"/>
           </StackPanel>
         </DataTemplate>

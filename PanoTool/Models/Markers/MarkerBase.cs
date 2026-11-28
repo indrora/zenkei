@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Zenkei.Editing;
+using Zenkei.PropertyGrid;
 
 namespace Zenkei.Models.Markers;
 
@@ -49,8 +50,12 @@ public abstract class MarkerBase : INotifyPropertyChanged
             value.Pitch * Math.PI / 180.0);
     }
 
+    // Name of an icon from MarkerIconLibrary (or a custom entry in TourDocument.Icons);
+    // null/empty means "use the default icon for this marker type".
     private string? _marker;
+    [MarkerIcon]
     [Undoable("Change Marker Icon", Coalesce = false)]
-    [Category("Appearance"), Description("Named icon override from the tour's icon library")]
+    [DisplayName("Icon")]
+    [Category("Appearance"), Description("Icon shown for this marker; Default follows the marker type")]
     public string? Marker { get => _marker; set { _marker = value; OnPropertyChanged(); } }
 }

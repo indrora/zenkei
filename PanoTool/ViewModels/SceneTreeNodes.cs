@@ -275,26 +275,13 @@ public sealed class MarkerItemNode : SceneTreeNode
     public  MarkerBase Marker { get; }
     private readonly Scene _scene;
 
-    public override string Icon => Marker switch
-    {
-        InfoMarker  => "ⓘ",
-        SceneMarker => "⇒",
-        LinkMarker  => "↗",
-        _            => "●"
-    };
+    public override string Icon => ""; // rendered as a MarkerIconView badge in AXAML
 
-    // Static brushes — avoids allocation per render pass.
-    private static readonly IBrush InfoBrush  = new SolidColorBrush(Color.Parse("#9E9E9E"));
-    private static readonly IBrush SceneBrush = new SolidColorBrush(Color.Parse("#66BB6A"));
-    private static readonly IBrush LinkBrush  = new SolidColorBrush(Color.Parse("#42A5F5"));
+    /// Serialised marker type ("info", "scene", "link") — colours the badge.
+    public string MarkerType => Marker.Type;
 
-    public IBrush IconBrush => Marker switch
-    {
-        InfoMarker  => InfoBrush,
-        SceneMarker => SceneBrush,
-        LinkMarker  => LinkBrush,
-        _            => InfoBrush
-    };
+    /// The marker's icon override; null/empty lets the badge use the type's default.
+    public string? IconName => Marker.Marker;
 
     public override string Label => Marker switch
     {
@@ -325,8 +312,10 @@ public sealed class MarkerItemNode : SceneTreeNode
 
     private void OnMarkerPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // Position changes fire on every drag frame and do not affect the label.
+        // Position changes fire on every drag frame and do not affect the row.
         if (e.PropertyName is nameof(MarkerBase.Coords) or nameof(MarkerBase.Position)) return;
+        if (e.PropertyName == nameof(MarkerBase.Marker))
+            OnPropertyChanged(nameof(IconName));
         OnPropertyChanged(nameof(Label));
     }
 

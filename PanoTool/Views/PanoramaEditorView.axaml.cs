@@ -33,11 +33,18 @@ public partial class PanoramaEditorView : UserControl
 
     private ContextMenu BuildContextMenu()
     {
+        static MenuItem Item(string header, string type) => new()
+        {
+            Header = header,
+            Tag    = type,
+            Icon   = new MarkerIconView { MarkerType = type, Width = 16, Height = 16 },
+        };
+
         var items = new[]
         {
-            new MenuItem { Header = "Add Info Marker", Tag = "info"  },
-            new MenuItem { Header = "Add Link Marker", Tag = "link"  },
-            new MenuItem { Header = "Add Scene Link",  Tag = "scene" },
+            Item("Add Info Marker", "info"),
+            Item("Add Scene Link",  "scene"),
+            Item("Add Web Link",    "link"),
         };
         foreach (var mi in items)
             mi.Click += OnContextMenuItemClick;
