@@ -29,6 +29,8 @@ public sealed class ExportDialog : Window
     private readonly NumericUpDown _quality;
     private readonly CheckBox      _autoLoad;
     private readonly CheckBox      _sceneList;
+    private readonly CheckBox      _tiles;
+    private readonly CheckBox      _scenePreviews;
     private readonly CheckBox      _openFolder;
     private readonly Button        _export;
 
@@ -111,6 +113,22 @@ public sealed class ExportDialog : Window
         };
         ToolTip.SetTip(_sceneList, "A panel with a thumbnail of every scene, so visitors can jump straight to one.");
 
+        _tiles = new CheckBox
+        {
+            Content   = "Split panoramas into tiles",
+            IsChecked = options.Tiles,
+        };
+        ToolTip.SetTip(_tiles,
+            "Visitors download only the part they look at, at the detail they need. " +
+            "Much faster for large panoramas; the export takes longer and writes many small files.");
+        _tiles.IsCheckedChanged += (_, _) => RefreshQualityState();
+
+        _scenePreviews = new CheckBox
+        {
+            Content   = "Preview the destination when hovering a scene link",
+            IsChecked = options.ScenePreviews,
+        };
+
         _openFolder = new CheckBox
         {
             Content   = "Open the folder when finished",
@@ -135,12 +153,14 @@ public sealed class ExportDialog : Window
 
                 Label("Panorama images", top: 12),
                 _size,
-                Label("JPEG quality for resized images", top: 8),
+                _tiles,
+                Label("JPEG quality for resized or tiled images", top: 8),
                 _quality,
 
                 Label("In the exported page", top: 12),
                 _autoLoad,
                 _sceneList,
+                _scenePreviews,
 
                 new Separator { Margin = new Thickness(0, 10, 0, 6) },
                 _openFolder,
@@ -201,6 +221,8 @@ public sealed class ExportDialog : Window
                 JpegQuality   = (int)(_quality.Value ?? 90),
                 AutoLoad      = _autoLoad.IsChecked == true,
                 SceneList     = _sceneList.IsChecked == true,
+                Tiles         = _tiles.IsChecked == true,
+                ScenePreviews = _scenePreviews.IsChecked == true,
             }.Normalized(),
             _openFolder.IsChecked == true);
         Close();
@@ -242,6 +264,8 @@ public sealed class ExportDialog : Window
                 : "The folder will be created if it does not exist.";
     }
 
+    // Quality only matters when something is re-encoded: resized images, or tiles.
     private void RefreshQualityState() =>
-        _quality.IsEnabled = SizeChoices[Math.Clamp(_size.SelectedIndex, 0, SizeChoices.Length - 1)].MaxWidth != null;
+        _quality.IsEnabled = _tiles.IsChecked == true
+            || SizeChoices[Math.Clamp(_size.SelectedIndex, 0, SizeChoices.Length - 1)].MaxWidth != null;
 }

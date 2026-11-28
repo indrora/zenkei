@@ -559,6 +559,8 @@ public partial class MainWindowViewModel : ViewModelBase
                 JpegQuality   = settings.ExportJpegQuality,
                 AutoLoad      = settings.ExportAutoLoad,
                 SceneList     = settings.ExportSceneList,
+                Tiles         = settings.ExportTiles,
+                ScenePreviews = settings.ExportScenePreviews,
             }.Normalized(),
             settings.ExportOpenFolderWhenDone);
 
@@ -582,6 +584,8 @@ public partial class MainWindowViewModel : ViewModelBase
         settings.ExportJpegQuality        = request.Options.JpegQuality;
         settings.ExportAutoLoad           = request.Options.AutoLoad;
         settings.ExportSceneList          = request.Options.SceneList;
+        settings.ExportTiles              = request.Options.Tiles;
+        settings.ExportScenePreviews      = request.Options.ScenePreviews;
         settings.ExportOpenFolderWhenDone = request.OpenFolderWhenDone;
         SettingsService.TrySave();
 

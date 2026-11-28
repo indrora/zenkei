@@ -31,14 +31,17 @@ public partial class App : Application
             string? projectPath = null;
             string? screenshotPath = null;
             string? exportDir = null;
+            var exportTiles = false;
 
-            // Parse args: [projectFile] [--screenshot outPath] [--export outDir]
+            // Parse args: [projectFile] [--screenshot outPath] [--export outDir [--tiles]]
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--screenshot" && i + 1 < args.Length)
                     screenshotPath = args[++i];
                 else if (args[i] == "--export" && i + 1 < args.Length)
                     exportDir = args[++i];
+                else if (args[i] == "--tiles")
+                    exportTiles = true;
                 else if (File.Exists(args[i]))
                     projectPath = args[i];
             }
@@ -48,8 +51,9 @@ public partial class App : Application
                 // Batch mode: no window at all — open, export, exit with a status code
                 // (0 = exported, 1 = failed) so scripts and `just export` can rely on it.
                 var dir = exportDir;
+                var options = new Serialization.ExportOptions { Tiles = exportTiles };
                 Dispatcher.UIThread.Post(async () =>
-                    desktop.Shutdown(await RunExportAsync(vm, projectPath, dir)));
+                    desktop.Shutdown(await RunExportAsync(vm, projectPath, dir, options)));
 
                 base.OnFrameworkInitializationCompleted();
                 return;
@@ -84,10 +88,11 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Implements <c>zenkei &lt;project&gt; --export &lt;dir&gt;</c>.  Never throws and never shows
+    /// Implements <c>zenkei &lt;project&gt; --export &lt;dir&gt; [--tiles]</c>.  Never throws and never shows
     /// a dialog; problems go to stderr and the returned process exit code.
     /// </summary>
-    private static async Task<int> RunExportAsync(MainWindowViewModel vm, string? projectPath, string exportDir)
+    private static async Task<int> RunExportAsync(MainWindowViewModel vm, string? projectPath, string exportDir,
+        Serialization.ExportOptions options)
     {
         try
         {
@@ -104,7 +109,7 @@ public partial class App : Application
                 return 1;
             }
 
-            var error = await vm.ExportToAsync(exportDir);
+            var error = await vm.ExportToAsync(exportDir, options);
             if (error != null)
             {
                 Console.Error.WriteLine($"Export failed: {error}");

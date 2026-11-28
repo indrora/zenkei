@@ -16,8 +16,16 @@ public sealed record ExportOptions
     /// </summary>
     public int? MaxImageWidth { get; init; }
 
-    /// <summary>JPEG quality (1–100) for images that are scaled down.</summary>
+    /// <summary>JPEG quality (1–100) for images that are scaled down or cut into tiles.</summary>
     public int JpegQuality { get; init; } = 90;
+
+    /// <summary>
+    /// Export each panorama as a pyramid of small tiles (Pannellum "multires") instead
+    /// of one big image.  Visitors then download only what they look at, at the detail
+    /// they need — much faster for large panoramas, at the cost of many more files and
+    /// a slower export.
+    /// </summary>
+    public bool Tiles { get; init; }
 
     /// <summary>
     /// Load the first panorama as soon as the page opens, instead of showing
@@ -30,6 +38,9 @@ public sealed record ExportOptions
     /// scene.  Left out automatically for a tour with a single scene.
     /// </summary>
     public bool SceneList { get; init; } = true;
+
+    /// <summary>Show a small picture of the destination when hovering a scene link.</summary>
+    public bool ScenePreviews { get; init; } = true;
 
     public static ExportOptions Default { get; } = new();
 

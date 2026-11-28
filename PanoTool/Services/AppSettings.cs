@@ -61,6 +61,8 @@ public class AppSettings
     public int  ExportJpegQuality           { get; set; } = 90;
     public bool ExportAutoLoad              { get; set; } = true;
     public bool ExportSceneList             { get; set; } = true;
+    public bool ExportTiles                 { get; set; } = false;
+    public bool ExportScenePreviews         { get; set; } = true;
     public bool ExportOpenFolderWhenDone    { get; set; } = true;
 
     // ── File ▸ Open Recent ────────────────────────────────────────────────────

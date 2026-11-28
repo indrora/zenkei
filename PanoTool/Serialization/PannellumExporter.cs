@@ -16,7 +16,8 @@ namespace Zenkei.Serialization;
 ///   &lt;outDir&gt;/pannellum.min.js  (copied from Assets/Viewer/)
 ///   &lt;outDir&gt;/pannellum.min.css
 ///   &lt;outDir&gt;/images/&lt;sceneId&gt;.jpg   (copied from source, or scaled down — see ExportOptions)
-///   &lt;outDir&gt;/thumbs/&lt;sceneId&gt;.jpg   (small previews for the page's scene list)
+///   &lt;outDir&gt;/tiles/&lt;sceneId&gt;/…      (tile pyramid instead of images/, with ExportOptions.Tiles)
+///   &lt;outDir&gt;/thumbs/&lt;sceneId&gt;.jpg   (small previews for the scene list and scene-link hovers)
 ///   &lt;outDir&gt;/files/&lt;name&gt;           (files carried by attachment markers)
 ///   &lt;outDir&gt;/icons/zk-&lt;name&gt;.png      (built-in marker icon glyphs in use)
 ///   &lt;outDir&gt;/icons/&lt;name&gt;.{png,svg}  (copied from user icon paths)
@@ -55,10 +56,19 @@ public static class PannellumExporter
         // A list of one scene is no use to a visitor.
         var withSceneList = options.SceneList && doc.Scenes.Count > 1;
 
+        // Scenes that some scene link points at get a thumbnail for the hover preview.
+        var previewTargets = options.ScenePreviews
+            ? doc.Scenes.Values
+                .SelectMany(s => s.Markers.ToList()).OfType<SceneMarker>()
+                .Select(m => m.TargetScene)
+                .Where(id => !string.IsNullOrEmpty(id) && doc.Scenes.ContainsKey(id))
+                .ToHashSet()
+            : [];
+
         Directory.CreateDirectory(outputDir);
         Directory.CreateDirectory(Path.Combine(outputDir, "images"));
         Directory.CreateDirectory(Path.Combine(outputDir, "icons"));
-        if (withSceneList)
+        if (withSceneList || previewTargets.Count > 0)
             Directory.CreateDirectory(Path.Combine(outputDir, "thumbs"));
 
         var baseDir = tourBaseDir
@@ -79,6 +89,7 @@ public static class PannellumExporter
         // Write images — from ZIP store for .zkp projects, from filesystem for legacy .yml
         var imageMap = new Dictionary<string, string>(); // sceneId → relative images/ path
         var thumbMap = new Dictionary<string, string>(); // sceneId → relative thumbs/ path
+        var tileMap  = new Dictionary<string, CubeTiler.Result>(); // sceneId → its tile pyramid
         var sceneEntries = doc.Scenes
             .Where(kv => !string.IsNullOrEmpty(kv.Value.Image))
             .ToList();
@@ -110,20 +121,48 @@ public static class PannellumExporter
                 bytes = File.ReadAllBytes(srcImage);
             }
 
-            // Scale down when asked to and the image is wider than the limit; otherwise
-            // the original bytes go out untouched (no re-encoding, no quality loss).
-            var ext    = Path.GetExtension(scene.Image!).ToLowerInvariant();
-            var scaled = options.MaxImageWidth is { } maxWidth
-                ? ImageScaler.ScaleDown(bytes, maxWidth, options.JpegQuality)
-                : null;
-            var destName = scaled != null ? $"{id}.jpg" : $"{id}{ext}";
-            File.WriteAllBytes(Path.Combine(outputDir, "images", destName), scaled ?? bytes);
-            imageMap[id] = $"images/{destName}";
-            log?.Invoke(scaled != null
-                ? $"Wrote image: {destName} (scaled to {options.MaxImageWidth} px wide)"
-                : $"Copied image: {destName}");
+            // Tiled: a pyramid under tiles/<id>/ replaces the single image.  If the
+            // image cannot be tiled (undecodable, tiny) it is exported whole instead.
+            CubeTiler.Result? tiles = null;
+            if (options.Tiles)
+            {
+                try
+                {
+                    tiles = CubeTiler.Generate(bytes, Path.Combine(outputDir, "tiles", id),
+                        options.MaxImageWidth, options.JpegQuality);
+                }
+                catch (Exception ex)
+                {
+                    log?.Invoke($"Warning: could not tile scene '{id}' ({ex.Message}); exporting it as one image.");
+                }
+                if (tiles != null)
+                {
+                    tileMap[id] = tiles;
+                    log?.Invoke($"Tiled scene '{id}': {tiles.TileCount} tiles, {tiles.MaxLevel} levels, {tiles.CubeResolution} px cube");
+                }
+                else
+                {
+                    log?.Invoke($"Note: scene '{id}' is exported as one image (not tiled).");
+                }
+            }
 
-            if (withSceneList)
+            if (tiles == null)
+            {
+                // Scale down when asked to and the image is wider than the limit; otherwise
+                // the original bytes go out untouched (no re-encoding, no quality loss).
+                var ext    = Path.GetExtension(scene.Image!).ToLowerInvariant();
+                var scaled = options.MaxImageWidth is { } maxWidth
+                    ? ImageScaler.ScaleDown(bytes, maxWidth, options.JpegQuality)
+                    : null;
+                var destName = scaled != null ? $"{id}.jpg" : $"{id}{ext}";
+                File.WriteAllBytes(Path.Combine(outputDir, "images", destName), scaled ?? bytes);
+                imageMap[id] = $"images/{destName}";
+                log?.Invoke(scaled != null
+                    ? $"Wrote image: {destName} (scaled to {options.MaxImageWidth} px wide)"
+                    : $"Copied image: {destName}");
+            }
+
+            if (withSceneList || previewTargets.Contains(id))
             {
                 var thumb = ImageScaler.ScaleDown(bytes, ThumbnailWidth, ThumbnailQuality, always: true);
                 if (thumb != null)
@@ -208,7 +247,7 @@ public static class PannellumExporter
         var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
         // Build tour.json
-        var tourJson = BuildTourJson(doc, imageMap, thumbMap, customIconFiles, attachmentUrls, options, withSceneList);
+        var tourJson = BuildTourJson(doc, imageMap, thumbMap, tileMap, customIconFiles, attachmentUrls, options, withSceneList);
         File.WriteAllText(Path.Combine(outputDir, "tour.json"), tourJson, utf8);
         log?.Invoke("Wrote tour.json");
 
@@ -246,6 +285,7 @@ public static class PannellumExporter
         TourDocument doc,
         Dictionary<string, string> imageMap,
         Dictionary<string, string> thumbMap,
+        Dictionary<string, CubeTiler.Result> tileMap,
         Dictionary<string, string> customIconFiles,
         Dictionary<string, string> attachmentUrls,
         ExportOptions options,
@@ -282,10 +322,28 @@ public static class PannellumExporter
         foreach (var (id, scene) in doc.Scenes)
         {
             jw.WriteStartObject(id);
-            jw.WriteString("type", "equirectangular");
-            jw.WriteString("panorama", imageMap.GetValueOrDefault(id, ""));
+            if (tileMap.TryGetValue(id, out var tiles))
+            {
+                // Paths follow CubeTiler's layout: <level>/<face><row>_<column>.jpg
+                jw.WriteString("type", "multires");
+                jw.WriteStartObject("multiRes");
+                jw.WriteString("basePath", $"tiles/{id}");
+                jw.WriteString("path", "/%l/%s%y_%x");
+                jw.WriteString("fallbackPath", "/fallback/%s");
+                jw.WriteString("extension", "jpg");
+                jw.WriteNumber("tileResolution", tiles.TileResolution);
+                jw.WriteNumber("maxLevel", tiles.MaxLevel);
+                jw.WriteNumber("cubeResolution", tiles.CubeResolution);
+                jw.WriteEndObject();
+            }
+            else
+            {
+                jw.WriteString("type", "equirectangular");
+                jw.WriteString("panorama", imageMap.GetValueOrDefault(id, ""));
+            }
             jw.WriteString("title", scene.Title);
-            if (thumbMap.TryGetValue(id, out var thumb))
+            // Only the scene list reads zkThumb; hover previews use zkPreview on the link.
+            if (withSceneList && thumbMap.TryGetValue(id, out var thumb))
                 jw.WriteString("zkThumb", thumb);
 
             var (initYaw, initPitch) = RadToPannellum(scene.Initial.Yaw, scene.Initial.Pitch);
@@ -306,7 +364,8 @@ public static class PannellumExporter
             {
                 jw.WriteStartArray("hotSpots");
                 foreach (var m in scene.Markers.ToList())
-                    WriteHotspot(jw, m, customIconFiles, attachmentUrls);
+                    WriteHotspot(jw, m, customIconFiles, attachmentUrls,
+                        options.ScenePreviews ? thumbMap : null);
                 jw.WriteEndArray();
             }
 
@@ -324,7 +383,8 @@ public static class PannellumExporter
         Utf8JsonWriter jw,
         MarkerBase m,
         Dictionary<string, string> customIconFiles,
-        Dictionary<string, string> attachmentUrls)
+        Dictionary<string, string> attachmentUrls,
+        Dictionary<string, string>? previews)
     {
         var coords = m.Coords ?? new YawPitch(0.0, Math.PI / 2);
         var (yaw, pitch) = RadToPannellum(coords.Yaw, coords.Pitch);
@@ -370,6 +430,9 @@ public static class PannellumExporter
                 jw.WriteString("sceneId", sm.TargetScene);
                 if (!string.IsNullOrEmpty(sm.Text))
                     jw.WriteString("text", sm.Text);
+                // index.html shows this picture of the destination while hovering the link.
+                if (previews != null && previews.TryGetValue(sm.TargetScene, out var preview))
+                    jw.WriteString("zkPreview", preview);
                 break;
         }
 

@@ -40,6 +40,13 @@ internal static class TourPageTemplate
     /* ── Marker badges ── */
 {{HOTSPOT_CSS}}
 
+    /* ── Scene-link hover preview: a picture of the destination above its label ── */
+    .pnlm-tooltip span.zk-preview { padding: 6px; max-width: none; }
+    .zk-preview img { display: block; width: 160px; height: 80px; object-fit: cover;
+      border-radius: 2px; background: #2a2d36; }
+    .zk-preview b { display: block; width: 160px; margin-top: 5px; font-weight: normal;
+      font-size: 13px; overflow-wrap: anywhere; }
+
     /* ── Shared look of our own controls ──
        .zk-surface comes after .zk-btn on purpose: an element with both (the Scenes
        button) must keep the dark surface rather than the button's transparent one. */
@@ -273,14 +280,41 @@ internal static class TourPageTemplate
       else setPanelOpen(false);
     });
 
+    // ── Scene-link previews ─────────────────────────────────────────────────
+    // A replacement for the viewer's text tooltip: the destination's thumbnail with
+    // its name underneath.  Sizes are fixed in CSS so it can be positioned before the
+    // image has loaded.
+    function previewTooltip(hotSpot, args) {
+      hotSpot.classList.add('pnlm-tooltip');
+      var bubble = document.createElement('span');
+      bubble.className = 'zk-preview';
+      var img = document.createElement('img');
+      img.src = args.image;
+      img.alt = '';
+      bubble.appendChild(img);
+      if (args.label) {
+        var label = document.createElement('b');
+        label.textContent = args.label;
+        bubble.appendChild(label);
+      }
+      hotSpot.appendChild(bubble);
+      bubble.style.marginLeft = -(bubble.scrollWidth - hotSpot.offsetWidth) / 2 + 'px';
+      bubble.style.marginTop = -bubble.scrollHeight - 12 + 'px';
+    }
+
     // ── Start ───────────────────────────────────────────────────────────────
     function start(config) {
       var meta = config.zenkei || {};
 
-      // tour.json cannot hold functions, so embedded links and attachments get their
-      // click handlers here.
+      // tour.json cannot hold functions, so embedded links, attachments and scene-link
+      // previews get their handlers here.
       Object.keys(config.scenes || {}).forEach(function (id) {
         (config.scenes[id].hotSpots || []).forEach(function (spot) {
+          if (spot.zkPreview) {
+            var target = (config.scenes || {})[spot.sceneId] || {};
+            spot.createTooltipFunc = previewTooltip;
+            spot.createTooltipArgs = { image: spot.zkPreview, label: spot.text || target.title || '' };
+          }
           if (spot.zkEmbed) {
             spot.clickHandlerFunc = function () {
               openViewer({ url: spot.zkEmbed, title: spot.text, kind: 'page' });

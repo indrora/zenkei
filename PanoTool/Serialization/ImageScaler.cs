@@ -18,8 +18,33 @@ internal static class ImageScaler
     /// <param name="always">Re-encode even if the image already fits (used for thumbnails).</param>
     public static byte[]? ScaleDown(byte[] source, int maxWidth, int quality, bool always = false)
     {
-        if (source == null || source.Length == 0 || maxWidth < 1) return null;
+        if (maxWidth < 1) return null;
         quality = Math.Clamp(quality, 1, 100);
+
+        using var bitmap = Decode(source, maxWidth, onlyIfWider: !always);
+        if (bitmap == null) return null;
+
+        try
+        {
+            using var image   = SKImage.FromBitmap(bitmap);
+            using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, quality);
+            return encoded?.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Decodes <paramref name="source"/> to RGBA pixels, scaled down so it is no wider
+    /// than <paramref name="maxWidth"/> (null = full size; never enlarged).  Returns
+    /// null if the data cannot be decoded, or — with <paramref name="onlyIfWider"/> —
+    /// if the image already fits.  The caller owns (and must dispose) the bitmap.
+    /// </summary>
+    public static SKBitmap? Decode(byte[] source, int? maxWidth = null, bool onlyIfWider = false)
+    {
+        if (source == null || source.Length == 0) return null;
 
         try
         {
@@ -29,9 +54,10 @@ internal static class ImageScaler
 
             var full = codec.Info;
             if (full.Width <= 0 || full.Height <= 0) return null;
-            if (full.Width <= maxWidth && !always) return null;
+            if (onlyIfWider && (maxWidth == null || full.Width <= maxWidth)) return null;
 
-            var targetW = Math.Min(maxWidth, full.Width);
+            var targetW = Math.Min(maxWidth ?? full.Width, full.Width);
+            if (targetW < 1) return null;
             var targetH = Math.Max(1, (int)Math.Round(full.Height * (double)targetW / full.Width));
 
             // JPEG can decode straight to 1/8 … 8/8 of its size, which avoids ever
@@ -47,36 +73,26 @@ internal static class ImageScaler
             }
 
             var decodeInfo = new SKImageInfo(dims.Width, dims.Height, SKColorType.Rgba8888, SKAlphaType.Premul);
-            using var decoded = new SKBitmap(decodeInfo);
-            var result = codec.GetPixels(decodeInfo, decoded.GetPixels());
+            var decoded = new SKBitmap(decodeInfo);
+            var result  = codec.GetPixels(decodeInfo, decoded.GetPixels());
             if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
+            {
+                decoded.Dispose();
                 return null;
-
-            SKBitmap? resized = null;
-            try
-            {
-                var output = decoded;
-                if (dims.Width != targetW || dims.Height != targetH)
-                {
-                    resized = decoded.Resize(
-                        new SKImageInfo(targetW, targetH, SKColorType.Rgba8888, SKAlphaType.Premul),
-                        new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-                    if (resized == null) return null;
-                    output = resized;
-                }
-
-                using var image   = SKImage.FromBitmap(output);
-                using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, quality);
-                return encoded?.ToArray();
             }
-            finally
+
+            if (dims.Width == targetW && dims.Height == targetH) return decoded;
+
+            using (decoded)
             {
-                resized?.Dispose();
+                return decoded.Resize(
+                    new SKImageInfo(targetW, targetH, SKColorType.Rgba8888, SKAlphaType.Premul),
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
             }
         }
         catch
         {
-            // Corrupt or exotic input: report "could not scale"; the caller keeps the original.
+            // Corrupt or exotic input: report "could not decode"; the caller keeps the original.
             return null;
         }
     }
