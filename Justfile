@@ -49,8 +49,9 @@ screenshot file out="zenkei-preview.png":
     dotnet run --project {{ project }} -c {{ config }} -- "{{ file }}" --screenshot "{{ out }}"
 
 # Export a project to a Pannellum HTML tour without opening the UI.
-export file outdir:
-    dotnet run --project {{ project }} -c {{ config }} -- "{{ file }}" --export "{{ outdir }}"
+# Add `--tiles` after the folder to split the panoramas into multi-resolution tiles.
+export file outdir *flags:
+    dotnet run --project {{ project }} -c {{ config }} -- "{{ file }}" --export "{{ outdir }}" {{ flags }}
 
 # Regenerate Assets/zenkei.ico from the artwork in art/fullIcon.
 icon:
