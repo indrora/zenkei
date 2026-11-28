@@ -64,41 +64,56 @@ public class MarkerThemeTests : IDisposable
     [AvaloniaFact]
     public void EveryIcon_RendersInEveryTheme_AndTheThemesLookDifferent()
     {
-        var differing = 0;
-        foreach (var icon in MarkerIconLibrary.All)
+        var others = IconSets.Themes.Where(t => t != MarkerIconTheme.Fluent).ToArray();
+        Assert.Equal([MarkerIconTheme.Material, MarkerIconTheme.Tabler, MarkerIconTheme.Iconoir], others);
+
+        foreach (var theme in others)
         {
-            var fluent   = MarkerIconRenderer.RenderGlyphPng(icon, 64, MarkerIconTheme.Fluent);
-            var material = MarkerIconRenderer.RenderGlyphPng(icon, 64, MarkerIconTheme.Material);
+            var differing = 0;
+            foreach (var icon in MarkerIconLibrary.All)
+            {
+                // The icon must exist in the theme's own set: the renderer's fallback to
+                // Fluent is for accidents, not something to rely on.
+                Assert.True(IconSets.For(theme).Contains(icon.NameIn(theme)),
+                    $"{theme} has no icon called '{icon.NameIn(theme)}' (for '{icon.Name}')");
 
-            using var bitmap = SKBitmap.Decode(material);
-            var inked = 0;
-            for (var y = 0; y < bitmap.Height; y++)
-                for (var x = 0; x < bitmap.Width; x++)
-                    if (bitmap.GetPixel(x, y).Alpha > 128) inked++;
-            Assert.True(inked > 40, $"Material icon '{icon.Name}' rendered only {inked} opaque pixels");
+                var fluent = MarkerIconRenderer.RenderGlyphPng(icon, 64, MarkerIconTheme.Fluent);
+                var themed = MarkerIconRenderer.RenderGlyphPng(icon, 64, theme);
 
-            if (!fluent.AsSpan().SequenceEqual(material)) differing++;
+                using var bitmap = SKBitmap.Decode(themed);
+                var inked = 0;
+                for (var y = 0; y < bitmap.Height; y++)
+                    for (var x = 0; x < bitmap.Width; x++)
+                        if (bitmap.GetPixel(x, y).Alpha > 128) inked++;
+                Assert.True(inked > 40, $"{theme} icon '{icon.Name}' rendered only {inked} opaque pixels");
+
+                if (!fluent.AsSpan().SequenceEqual(themed)) differing++;
+            }
+            Assert.Equal(MarkerIconLibrary.All.Count, differing);
         }
-        Assert.Equal(MarkerIconLibrary.All.Count, differing);
 
-        // Catalogue of the Material set, kept when ZENKEI_TEST_ARTIFACTS is set.
+        // Catalogue of each set, kept when ZENKEI_TEST_ARTIFACTS is set.
         if (Environment.GetEnvironmentVariable("ZENKEI_TEST_ARTIFACTS") is { Length: > 0 } dir)
         {
             const int cell = 56, columns = 12, radius = 18;
             var icons = MarkerIconLibrary.All;
             var rows  = (icons.Count + columns - 1) / columns;
-            using var sheet = new Avalonia.Media.Imaging.RenderTargetBitmap(
-                new Avalonia.PixelSize(columns * cell, rows * cell), new Avalonia.Vector(96, 96));
-            using (var context = sheet.CreateDrawingContext())
-            {
-                context.FillRectangle(Avalonia.Media.Brushes.Black, new Avalonia.Rect(0, 0, columns * cell, rows * cell));
-                for (var i = 0; i < icons.Count; i++)
-                    MarkerIconRenderer.Draw(context,
-                        new Avalonia.Point(i % columns * cell + cell / 2.0, i / columns * cell + cell / 2.0),
-                        radius, MarkerIconLibrary.MarkerTypes[i % 4], icons[i], theme: MarkerIconTheme.Material);
-            }
             Directory.CreateDirectory(dir);
-            sheet.Save(Path.Combine(dir, "marker-badges-material.png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            foreach (var theme in others)
+            {
+                using var sheet = new Avalonia.Media.Imaging.RenderTargetBitmap(
+                    new Avalonia.PixelSize(columns * cell, rows * cell), new Avalonia.Vector(96, 96));
+                using (var context = sheet.CreateDrawingContext())
+                {
+                    context.FillRectangle(Avalonia.Media.Brushes.Black, new Avalonia.Rect(0, 0, columns * cell, rows * cell));
+                    for (var i = 0; i < icons.Count; i++)
+                        MarkerIconRenderer.Draw(context,
+                            new Avalonia.Point(i % columns * cell + cell / 2.0, i / columns * cell + cell / 2.0),
+                            radius, MarkerIconLibrary.MarkerTypes[i % 4], icons[i], theme: theme);
+                }
+                sheet.Save(Path.Combine(dir, $"marker-badges-{theme.ToString().ToLowerInvariant()}.png"),
+                    Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            }
         }
     }
 

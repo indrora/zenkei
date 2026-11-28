@@ -1,9 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using Avalonia.Media;
-using FluentIcons.Common;
 using Zenkei.Models.Markers;
-using MaterialKind = Material.Icons.MaterialIconKind;
 
 namespace Zenkei.Icons;
 
@@ -13,10 +11,14 @@ namespace Zenkei.Icons;
 /// </summary>
 public enum MarkerIconTheme
 {
-    /// <summary>Microsoft Fluent System Icons (the default).</summary>
+    /// <summary>Microsoft Fluent System Icons (the default): filled shapes.</summary>
     [Description("Fluent")]   Fluent,
-    /// <summary>Material Design Icons.</summary>
+    /// <summary>Material Design Icons: filled shapes.</summary>
     [Description("Material")] Material,
+    /// <summary>Tabler Icons: line drawings with round ends.</summary>
+    [Description("Tabler")]   Tabler,
+    /// <summary>Iconoir: fine line drawings.</summary>
+    [Description("Iconoir")]  Iconoir,
 }
 
 /// <summary>
@@ -24,16 +26,28 @@ public enum MarkerIconTheme
 /// </summary>
 /// <param name="Name">Stable identifier written to the project file (<c>marker: door</c>). Never rename.</param>
 /// <param name="DisplayName">Label shown in the icon picker.</param>
-/// <param name="Symbol">Fluent System Icons glyph that draws it in the Fluent theme.</param>
-/// <param name="Material">Material Design icon that draws it in the Material theme.</param>
-public sealed record MarkerIcon(string Name, string DisplayName, Symbol Symbol, MaterialKind Material)
+/// <param name="Fluent">Fluent System Icons name, without the "-24-filled" every one of them ends in.</param>
+/// <param name="Material">Material Design Icons name.</param>
+/// <param name="Tabler">Tabler Icons name.</param>
+/// <param name="Iconoir">Iconoir name.</param>
+public sealed record MarkerIcon(string Name, string DisplayName, string Fluent, string Material, string Tabler, string Iconoir)
 {
     /// <summary>
     /// Optional SVG path data on a 24×24 grid, drawn (filled white) instead of the Fluent
-    /// font glyph.  For shapes the icon font only offers inside their own circle, which
-    /// reads as a blob once it is placed on a round badge.
+    /// icon.  For shapes Fluent only offers inside their own circle, which reads as a
+    /// blob once it is placed on a round badge.
     /// </summary>
     public string? PathData { get; init; }
+
+    /// <summary>What this icon is called in <paramref name="theme"/>'s icon set (see <see cref="IconSets"/>).</summary>
+    public string NameIn(MarkerIconTheme theme) => theme switch
+    {
+        MarkerIconTheme.Material => Material,
+        MarkerIconTheme.Tabler   => Tabler,
+        MarkerIconTheme.Iconoir  => Iconoir,
+        // Filled: outlines get too thin to read at badge size on top of a photo.
+        _                        => Fluent + "-24-filled",
+    };
 }
 
 /// <summary>
@@ -57,68 +71,73 @@ public static class MarkerIconLibrary
     /// <summary>Serialised marker types, in the order the UI lists them.</summary>
     public static IReadOnlyList<string> MarkerTypes { get; } = ["info", "scene", "link", "attachment"];
 
-    /// <summary>All built-in icons in picker order (grouped: information, navigation, links).</summary>
+    /// <summary>
+    /// All built-in icons in picker order (grouped: information, navigation, links).
+    /// After the name and label come what the icon is called in each set: Fluent,
+    /// Material, Tabler, Iconoir.  Where a set has no such picture the nearest idea is
+    /// used (Iconoir has no stairs: an arrow going along and up).
+    /// </summary>
     public static IReadOnlyList<MarkerIcon> All { get; } =
     [
         // ── Information / points of interest ──
-        new("info",       "Info",        Symbol.Info,          MaterialKind.InformationVariant) { PathData = InfoGlyph },
-        new("question",   "Question",    Symbol.Question,      MaterialKind.Help),
-        new("important",  "Important",   Symbol.Important,     MaterialKind.ExclamationThick),
-        new("warning",    "Warning",     Symbol.Warning,       MaterialKind.Alert),
-        new("tip",        "Tip",         Symbol.Lightbulb,     MaterialKind.Lightbulb),
-        new("star",       "Star",        Symbol.Star,          MaterialKind.Star),
-        new("heart",      "Heart",       Symbol.Heart,         MaterialKind.Heart),
-        new("flag",       "Flag",        Symbol.Flag,          MaterialKind.Flag),
-        new("pin",        "Pin",         Symbol.Location,      MaterialKind.MapMarker),
-        new("look",       "Look",        Symbol.Eye,           MaterialKind.Eye),
-        new("detail",     "Detail",      Symbol.Search,        MaterialKind.Magnify),
-        new("comment",    "Comment",     Symbol.Chat,          MaterialKind.Comment),
-        new("read",       "Read More",   Symbol.BookOpen,      MaterialKind.BookOpenVariant),
-        new("document",   "Document",    Symbol.Document,      MaterialKind.FileDocument),
-        new("photo",      "Photo",       Symbol.Camera,        MaterialKind.Camera),
-        new("image",      "Image",       Symbol.Image,         MaterialKind.Image),
-        new("video",      "Video",       Symbol.Video,         MaterialKind.Video),
-        new("play",       "Play",        Symbol.Play,          MaterialKind.Play),
-        new("audio",      "Audio",       Symbol.Speaker2,      MaterialKind.VolumeHigh),
-        new("person",     "Person",      Symbol.Person,        MaterialKind.Account),
-        new("people",     "People",      Symbol.People,        MaterialKind.AccountGroup),
-        new("shop",       "Shop",        Symbol.Cart,          MaterialKind.Cart),
-        new("food",       "Food",        Symbol.Food,          MaterialKind.SilverwareForkKnife),
-        new("bed",        "Bed",         Symbol.Bed,           MaterialKind.Bed),
-        new("restroom",   "Restroom",    Symbol.Toilet,        MaterialKind.Toilet),
-        new("time",       "Time",        Symbol.Clock,         MaterialKind.Clock),
-        new("calendar",   "Calendar",    Symbol.Calendar,      MaterialKind.Calendar),
+        new("info",             "Info",             "info",              "information-variant",   "info-circle",      "info-circle") { PathData = InfoGlyph },
+        new("question",         "Question",         "question",          "help",                  "question-mark",    "question-mark"),
+        new("important",        "Important",        "important",         "exclamation-thick",     "exclamation-mark", "warning-circle"),
+        new("warning",          "Warning",          "warning",           "alert",                 "alert-triangle",   "warning-triangle"),
+        new("tip",              "Tip",              "lightbulb",         "lightbulb",             "bulb",             "light-bulb"),
+        new("star",             "Star",             "star",              "star",                  "star",             "star"),
+        new("heart",            "Heart",            "heart",             "heart",                 "heart",            "heart"),
+        new("flag",             "Flag",             "flag",              "flag",                  "flag",             "white-flag"),
+        new("pin",              "Pin",              "location",          "map-marker",            "map-pin",          "map-pin"),
+        new("look",             "Look",             "eye",               "eye",                   "eye",              "eye"),
+        new("detail",           "Detail",           "search",            "magnify",               "search",           "search"),
+        new("comment",          "Comment",          "chat",              "comment",               "message",          "chat-bubble"),
+        new("read",             "Read More",        "book-open",         "book-open-variant",     "book",             "book"),
+        new("document",         "Document",         "document",          "file-document",         "file-text",        "page"),
+        new("photo",            "Photo",            "camera",            "camera",                "camera",           "camera"),
+        new("image",            "Image",            "image",             "image",                 "photo",            "media-image"),
+        new("video",            "Video",            "video",             "video",                 "video",            "video-camera"),
+        new("play",             "Play",             "play",              "play",                  "player-play",      "play"),
+        new("audio",            "Audio",            "speaker-2",         "volume-high",           "volume",           "sound-high"),
+        new("person",           "Person",           "person",            "account",               "user",             "user"),
+        new("people",           "People",           "people",            "account-group",         "users",            "group"),
+        new("shop",             "Shop",             "cart",              "cart",                  "shopping-cart",    "cart"),
+        new("food",             "Food",             "food",              "silverware-fork-knife", "tools-kitchen-2",  "cutlery"),
+        new("bed",              "Bed",              "bed",               "bed",                   "bed",              "bed"),
+        new("restroom",         "Restroom",         "toilet",            "toilet",                "toilet-paper",     "bathroom"),
+        new("time",             "Time",             "clock",             "clock",                 "clock",            "clock"),
+        new("calendar",         "Calendar",         "calendar",          "calendar",              "calendar",         "calendar"),
 
         // ── Navigation between scenes ──
-        new("arrow-up",         "Arrow Up",         Symbol.ArrowUp,        MaterialKind.ArrowUp),
-        new("arrow-down",       "Arrow Down",       Symbol.ArrowDown,      MaterialKind.ArrowDown),
-        new("arrow-left",       "Arrow Left",       Symbol.ArrowLeft,      MaterialKind.ArrowLeft),
-        new("arrow-right",      "Arrow Right",      Symbol.ArrowRight,     MaterialKind.ArrowRight),
-        new("arrow-up-left",    "Arrow Up-Left",    Symbol.ArrowUpLeft,    MaterialKind.ArrowTopLeft),
-        new("arrow-up-right",   "Arrow Up-Right",   Symbol.ArrowUpRight,   MaterialKind.ArrowTopRight),
-        new("arrow-down-left",  "Arrow Down-Left",  Symbol.ArrowDownLeft,  MaterialKind.ArrowBottomLeft),
-        new("arrow-down-right", "Arrow Down-Right", Symbol.ArrowDownRight, MaterialKind.ArrowBottomRight),
-        new("door",       "Door",        Symbol.Door,             MaterialKind.Door),
-        new("enter",      "Enter",       Symbol.DoorArrowRight,   MaterialKind.Login),
-        new("exit",       "Exit",        Symbol.ArrowExit,        MaterialKind.ExitToApp),
-        new("stairs",     "Stairs",      Symbol.Steps,            MaterialKind.Stairs),
-        new("elevator",   "Elevator",    Symbol.Elevator,         MaterialKind.Elevator),
-        new("walk",       "Walk",        Symbol.PersonWalking,    MaterialKind.Walk),
-        new("home",       "Home",        Symbol.Home,             MaterialKind.Home),
-        new("building",   "Building",    Symbol.Building,         MaterialKind.OfficeBuilding),
-        new("map",        "Map",         Symbol.Map,              MaterialKind.Map),
-        new("compass",    "Compass",     Symbol.CompassNorthwest, MaterialKind.Compass),
-        new("target",     "Target",      Symbol.Target,           MaterialKind.Target),
-        new("car",        "Car",         Symbol.VehicleCar,       MaterialKind.Car),
+        new("arrow-up",         "Arrow Up",         "arrow-up",          "arrow-up",              "arrow-up",         "arrow-up"),
+        new("arrow-down",       "Arrow Down",       "arrow-down",        "arrow-down",            "arrow-down",       "arrow-down"),
+        new("arrow-left",       "Arrow Left",       "arrow-left",        "arrow-left",            "arrow-left",       "arrow-left"),
+        new("arrow-right",      "Arrow Right",      "arrow-right",       "arrow-right",           "arrow-right",      "arrow-right"),
+        new("arrow-up-left",    "Arrow Up-Left",    "arrow-up-left",     "arrow-top-left",        "arrow-up-left",    "arrow-up-left"),
+        new("arrow-up-right",   "Arrow Up-Right",   "arrow-up-right",    "arrow-top-right",       "arrow-up-right",   "arrow-up-right"),
+        new("arrow-down-left",  "Arrow Down-Left",  "arrow-down-left",   "arrow-bottom-left",     "arrow-down-left",  "arrow-down-left"),
+        new("arrow-down-right", "Arrow Down-Right", "arrow-down-right",  "arrow-bottom-right",    "arrow-down-right", "arrow-down-right"),
+        new("door",             "Door",             "door",              "door",                  "door",             "closet"),
+        new("enter",            "Enter",            "door-arrow-right",  "login",                 "door-enter",       "log-in"),
+        new("exit",             "Exit",             "arrow-exit",        "exit-to-app",           "door-exit",        "log-out"),
+        new("stairs",           "Stairs",           "steps",             "stairs",                "stairs",           "long-arrow-right-up"),
+        new("elevator",         "Elevator",         "elevator",          "elevator",              "elevator",         "elevator"),
+        new("walk",             "Walk",             "person-walking",    "walk",                  "walk",             "walking"),
+        new("home",             "Home",             "home",              "home",                  "home",             "home"),
+        new("building",         "Building",         "building",          "office-building",       "building",         "building"),
+        new("map",              "Map",              "map",               "map",                   "map",              "map"),
+        new("compass",          "Compass",          "compass-northwest", "compass",               "compass",          "compass"),
+        new("target",           "Target",           "target",            "target",                "target",           "position"),
+        new("car",              "Car",              "vehicle-car",       "car",                   "car",              "car"),
 
         // ── External links and files ──
-        new("link",       "Link",        Symbol.Link,          MaterialKind.LinkVariant),
-        new("open",       "Open",        Symbol.Open,          MaterialKind.OpenInNew),
-        new("website",    "Website",     Symbol.Globe,         MaterialKind.Web),
-        new("email",      "Email",       Symbol.Mail,          MaterialKind.Email),
-        new("phone",      "Phone",       Symbol.Call,          MaterialKind.Phone),
-        new("download",   "Download",    Symbol.ArrowDownload, MaterialKind.Download),
-        new("attachment", "Attachment",  Symbol.Attach,        MaterialKind.Paperclip),
+        new("link",             "Link",             "link",              "link-variant",          "link",             "link"),
+        new("open",             "Open",             "open",              "open-in-new",           "external-link",    "open-new-window"),
+        new("website",          "Website",          "globe",             "web",                   "world",            "globe"),
+        new("email",            "Email",            "mail",              "email",                 "mail",             "mail"),
+        new("phone",            "Phone",            "call",              "phone",                 "phone",            "phone"),
+        new("download",         "Download",         "arrow-download",    "download",              "download",         "download"),
+        new("attachment",       "Attachment",       "attach",            "paperclip",             "paperclip",        "attachment"),
     ];
 
     // Case-insensitive: names are typed by hand in legacy .yml projects.

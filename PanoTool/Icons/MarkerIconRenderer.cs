@@ -2,9 +2,6 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Media.Immutable;
-using FluentIcons.Avalonia;
-using FluentIcons.Common;
-using Material.Icons;
 
 namespace Zenkei.Icons;
 
@@ -26,13 +23,9 @@ public static class MarkerIconRenderer
 
     private static readonly IPen SelectionPen = new ImmutablePen(Brushes.Yellow, 3);
 
-    // One image per symbol, reused for every draw.  Filled variant: outlines get too
-    // thin to read at badge size on top of a photo.
-    private static readonly Dictionary<Symbol, SymbolImage> s_glyphs = [];
-
-    // Parsed path geometry: MarkerIcon.PathData per icon name, Material icons per kind.
+    // Parsed path geometry for MarkerIcon.PathData, per icon name.  Everything else is
+    // an image from the theme's icon set, cached by IconSets.
     private static readonly Dictionary<string, Geometry> s_paths = [];
-    private static readonly Dictionary<MaterialIconKind, Geometry> s_materialPaths = [];
 
     private static readonly Dictionary<string, (IBrush Fill, IPen Border)> s_palette = [];
 
@@ -81,9 +74,22 @@ public static class MarkerIconRenderer
 
         if (TryGetCustomIcon(iconName) is { } image)
         {
-            // A custom image is the whole badge (as in the exported tour): no disc.
             if (selected)
                 context.DrawEllipse(null, SelectionPen, center, radius + 4, radius + 4);
+
+            if (image is IconDrawing)
+            {
+                // An icon taken from an icon set: a white drawing that goes on the
+                // marker type's disc, exactly like a built-in icon.
+                var (discFill, discBorder) = PaletteFor(markerType);
+                context.DrawEllipse(discFill, discBorder, center, radius, radius);
+                var glyph = radius * 2 * GlyphScale;
+                using (context.PushTransform(Matrix.CreateTranslation(center.X - glyph / 2, center.Y - glyph / 2)))
+                    context.DrawImage(image, new Rect(0, 0, glyph, glyph));
+                return;
+            }
+
+            // An imported picture is the whole badge (as in the exported tour): no disc.
             DrawFitted(context, image, center, radius);
             return;
         }
@@ -132,34 +138,27 @@ public static class MarkerIconRenderer
 
     /// <summary>
     /// Draws the icon's white glyph into the square (0, 0, size, size).  Callers
-    /// position it with a transform: SymbolImage scales to a destination rect but
-    /// ignores the rect's offset, so it can only be drawn at the origin.
+    /// position it with a transform, so every kind of glyph is drawn at the origin.
     /// </summary>
     private static void DrawGlyph(DrawingContext context, MarkerIcon icon, double size, MarkerIconTheme theme)
     {
-        Geometry? geometry = null;
-        if (theme == MarkerIconTheme.Material)
+        // Our own drawing replaces Fluent's where Fluent's does not suit a round badge.
+        if (theme == MarkerIconTheme.Fluent && icon.PathData is { Length: > 0 } data)
         {
-            if (!s_materialPaths.TryGetValue(icon.Material, out geometry))
-                s_materialPaths[icon.Material] = geometry =
-                    StreamGeometry.Parse(MaterialIconDataProvider.GetData(icon.Material));
-        }
-        else if (icon.PathData is { Length: > 0 } data)
-        {
-            if (!s_paths.TryGetValue(icon.Name, out geometry))
+            if (!s_paths.TryGetValue(icon.Name, out var geometry))
                 s_paths[icon.Name] = geometry = StreamGeometry.Parse(data);
-        }
-
-        if (geometry != null)
-        {
-            // Path data — ours and Material's — is authored on a 24-unit grid, like the
-            // Fluent font's glyphs.
+            // Authored on a 24-unit grid, like the icon sets.
             using (context.PushTransform(Matrix.CreateScale(size / 24, size / 24)))
                 context.DrawGeometry(Brushes.White, null, geometry);
             return;
         }
 
-        context.DrawImage(GlyphFor(icon.Symbol), new Rect(0, 0, size, size));
+        // The theme's own drawing; if that set somehow lacks it, Fluent's rather than
+        // an empty disc.
+        var image = IconSets.WhiteImage(theme, icon.NameIn(theme))
+                 ?? IconSets.WhiteImage(MarkerIconTheme.Fluent, icon.NameIn(MarkerIconTheme.Fluent));
+        if (image != null)
+            context.DrawImage(image, new Rect(0, 0, size, size));
     }
 
     // ── Export ────────────────────────────────────────────────────────────────
@@ -201,23 +200,6 @@ public static class MarkerIconRenderer
     }
 
     // ── Caches ────────────────────────────────────────────────────────────────
-
-    private static SymbolImage GlyphFor(Symbol symbol)
-    {
-        if (!s_glyphs.TryGetValue(symbol, out var image))
-        {
-            image = new SymbolImage
-            {
-                Symbol      = symbol,
-                IconVariant = IconVariant.Filled,
-                Foreground  = Brushes.White,
-                // Source size only; DrawImage scales the glyph to the destination rect.
-                FontSize    = 48,
-            };
-            s_glyphs[symbol] = image;
-        }
-        return image;
-    }
 
     private static (IBrush Fill, IPen Border) PaletteFor(string? markerType)
     {
