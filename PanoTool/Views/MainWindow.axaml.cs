@@ -30,6 +30,11 @@ public partial class MainWindow : Window
         vm.AboutDialogDelegate = async () =>
             await new AboutDialog().ShowAsync(this);
 
+        vm.ExportDialogDelegate = async (suggested, sceneCount) =>
+            await new ExportDialog(suggested, sceneCount).ShowAsync(this);
+
+        vm.RevealFolderDelegate = RevealFolder;
+
         vm.FilePickerDelegate = async (title, filters) =>
         {
             var opts = new FilePickerOpenOptions
@@ -112,6 +117,25 @@ public partial class MainWindow : Window
 
         vm.ProjectSettingsDialogDelegate = async (doc, sceneIds) =>
             await new ProjectSettingsDialog(doc, sceneIds).ShowAsync(this);
+    }
+
+    /// <summary>Opens <paramref name="folder"/> in the system file manager; failure is only logged.</summary>
+    private static void RevealFolder(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder)) return;
+            // UseShellExecute on a directory opens it with the platform's file manager.
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName        = Path.GetFullPath(folder),
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            Zenkei.Services.AppLog.Warn($"Could not open folder '{folder}': {ex.Message}");
+        }
     }
 
     // ── File > Open Recent ────────────────────────────────────────────────────

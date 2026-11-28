@@ -115,6 +115,10 @@ public partial class MainWindowViewModel : ViewModelBase
     /// doc, sceneIds → true if user clicked OK (changes applied to doc)
     public Func<TourDocument, IEnumerable<string>, Task<bool>>? ProjectSettingsDialogDelegate { get; set; }
     public Func<Task>?                                        AboutDialogDelegate     { get; set; }
+    /// suggested request, scene count → confirmed request, or null if the user cancelled
+    public Func<ExportRequest, int, Task<ExportRequest?>>?    ExportDialogDelegate    { get; set; }
+    /// Shows a folder in the system file manager.
+    public Action<string>?                                    RevealFolderDelegate    { get; set; }
     /// Asks the window to close (it confirms unsaved changes itself).
     public Action?                                            CloseWindowDelegate     { get; set; }
 
@@ -523,17 +527,71 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private async Task ExportAsync()
     {
-        var outDir = FolderPickerDelegate != null
-            ? await FolderPickerDelegate("Choose export folder")
-            : await SaveFilePicker("Export — choose a file inside the target folder", []);
-        if (outDir == null) return;
-        // SaveFilePicker fallback gives a file path; take the directory.
-        if (!Directory.Exists(outDir))
-            outDir = Path.GetDirectoryName(outDir) ?? outDir;
+        var settings = SettingsService.Current;
+        var suggested = new ExportRequest(
+            SuggestedExportDirectory(),
+            new ExportOptions
+            {
+                MaxImageWidth = settings.ExportMaxImageWidth,
+                JpegQuality   = settings.ExportJpegQuality,
+                AutoLoad      = settings.ExportAutoLoad,
+                SceneList     = settings.ExportSceneList,
+            }.Normalized(),
+            settings.ExportOpenFolderWhenDone);
 
-        var error = await ExportToAsync(outDir);
+        ExportRequest? request;
+        if (ExportDialogDelegate != null)
+        {
+            request = await ExportDialogDelegate(suggested, Document.Scenes.Count);
+        }
+        else
+        {
+            // No dialog available (headless use): just ask for a folder.
+            var folder = FolderPickerDelegate != null
+                ? await FolderPickerDelegate("Choose export folder")
+                : null;
+            request = folder != null ? suggested with { OutputDirectory = folder, OpenFolderWhenDone = false } : null;
+        }
+        if (request == null || string.IsNullOrWhiteSpace(request.OutputDirectory)) return;
+
+        // Remember the choices for next time (not the folder: it belongs to this project).
+        settings.ExportMaxImageWidth      = request.Options.MaxImageWidth;
+        settings.ExportJpegQuality        = request.Options.JpegQuality;
+        settings.ExportAutoLoad           = request.Options.AutoLoad;
+        settings.ExportSceneList          = request.Options.SceneList;
+        settings.ExportOpenFolderWhenDone = request.OpenFolderWhenDone;
+        SettingsService.TrySave();
+
+        var error = await ExportToAsync(request.OutputDirectory, request.Options);
         if (error != null)
+        {
             await ShowError("Export failed", error);
+            return;
+        }
+
+        _lastExportDirectory = request.OutputDirectory;
+        if (request.OpenFolderWhenDone)
+            RevealFolderDelegate?.Invoke(request.OutputDirectory);
+    }
+
+    // Where this document was last exported in this session; offered again next time.
+    private string? _lastExportDirectory;
+
+    /// <summary>
+    /// Folder to offer in the export dialog: the one used last for this document,
+    /// else "&lt;project name&gt;-web" beside the project file, else nothing (an
+    /// unsaved project has no obvious home, so the user has to choose).
+    /// </summary>
+    private string SuggestedExportDirectory()
+    {
+        if (!string.IsNullOrEmpty(_lastExportDirectory)) return _lastExportDirectory;
+
+        var path = Document.CurrentPath;
+        if (string.IsNullOrEmpty(path)) return "";
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        return string.IsNullOrEmpty(folder)
+            ? ""
+            : Path.Combine(folder, Path.GetFileNameWithoutExtension(path) + "-web");
     }
 
     /// <summary>
@@ -542,7 +600,8 @@ public partial class MainWindowViewModel : ViewModelBase
     /// returns null on success, otherwise the error message.
     /// Must be called on the UI thread; the file work runs on a worker thread.
     /// </summary>
-    public async Task<string?> ExportToAsync(string outDir)
+    /// <param name="options">Null uses <see cref="ExportOptions.Default"/>.</param>
+    public async Task<string?> ExportToAsync(string outDir, ExportOptions? options = null)
     {
         if (string.IsNullOrWhiteSpace(outDir)) return "No export folder was given.";
 
@@ -573,7 +632,8 @@ public partial class MainWindowViewModel : ViewModelBase
                     log: msg => ((IProgress<(int,int,string)>)uiProgress).Report((0, 0, msg)),
                     onProgress: (cur, tot) =>
                         ((IProgress<(int,int,string)>)uiProgress).Report((cur, tot, $"Scene {cur}/{tot}")),
-                    markerIconPngs: iconPngs));
+                    markerIconPngs: iconPngs,
+                    options: options));
             AppLog.Info("Export complete.");
             return null;
         }
@@ -761,7 +821,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var old = Document;
         Document = doc;
 
-        // History never spans documents.
+        // History never spans documents; nor does the export folder.
+        _lastExportDirectory = null;
         _tracker.Attach(doc);
         UndoStack.Clear();
         _dirtyOutsideUndo = dirty;

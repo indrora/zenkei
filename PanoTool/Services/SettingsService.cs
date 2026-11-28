@@ -83,12 +83,19 @@ public static class SettingsService
 
     private static void PersistRecentFiles()
     {
-        if (_loaded)
-        {
-            // Losing this list is harmless; never let a read-only profile break Open/Save.
-            try { Save(); } catch { /* best effort */ }
-        }
+        TrySave();
         RecentFilesChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// Saves settings that the app updates on its own (recent files, last export
+    /// choices).  Does nothing before <see cref="Load"/> has run, and never throws:
+    /// losing such bookkeeping is harmless, breaking Open/Save/Export over it is not.
+    /// </summary>
+    public static void TrySave()
+    {
+        if (!_loaded) return;
+        try { Save(); } catch { /* best effort */ }
     }
 
     public static void Save()

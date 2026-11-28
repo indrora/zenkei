@@ -49,6 +49,15 @@ public class AppSettings
     /// <summary>JPEG quality used when TranscodeToJpeg is true (1–100).</summary>
     public int  JpegQuality                 { get; set; } = 85;
 
+    // ── Export dialog: last used choices ──────────────────────────────────────
+    /// <summary>Scale exported panoramas down to this width; null = keep originals.</summary>
+    public int? ExportMaxImageWidth         { get; set; }
+    /// <summary>JPEG quality for exported panoramas that are scaled down (1–100).</summary>
+    public int  ExportJpegQuality           { get; set; } = 90;
+    public bool ExportAutoLoad              { get; set; } = true;
+    public bool ExportSceneList             { get; set; } = true;
+    public bool ExportOpenFolderWhenDone    { get; set; } = true;
+
     // ── File ▸ Open Recent ────────────────────────────────────────────────────
     /// <summary>Full paths of recently opened/saved projects, most recent first.</summary>
     public List<string> RecentFiles         { get; set; } = [];
