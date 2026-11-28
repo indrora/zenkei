@@ -1,0 +1,2270 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Every piece of text the editor shows, in English (the neutral language).
+
+  A translation is a copy of this file named Strings.<culture>.resx (Strings.de.resx,
+  Strings.pt-BR.resx) with the same names and translated values; anything left out falls
+  back to the English here.  The names become compile-checked keys (StringsKeys.<Name>,
+  "S.<Name>" in code), so renaming or removing one is a build error where it is used.
+
+  A translation built into the program appears by itself under Preferences ▸ Language.
+  To see what a translation cannot reach, start the program with the environment
+  variable ZENKEI_PSEUDO set: every text from this file is then shown ⟦in brackets⟧.
+
+  Values are ICU MessageFormat:
+    {0}, {1}                arguments, filled in by the program (numbers arrive formatted)
+    {0, plural, one {# scene} other {# scenes}}
+                            wording that depends on a count; # is the count.  Use the plural
+                            categories of your language (zero, one, two, few, many, other).
+    ''{0}''                 an argument inside apostrophes: double them next to a brace
+  Text without braces is taken as written, apostrophes included.
+
+  Name prefixes say where a text is used: Menu_ (menu entries; the letter after _ is
+  the access key), Tip_ (tooltips), Prop_ / Desc_ / Category_ (names, descriptions and
+  groups in the Properties panel), Undo_ (what Edit ▸ Undo names a step), Enum_ (choices
+  in drop-downs), Icon_ (marker icon names).
+-->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AboutZenkei" xml:space="preserve">
+    <value>About Zenkei</value>
+    <comment>AboutDialog.cs</comment>
+  </data>
+  <data name="ACustomIconCalledAlreadyExists" xml:space="preserve">
+    <value>A custom icon called ''{0}'' already exists.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="AddAnIconFromAnIconSet" xml:space="preserve">
+    <value>Add an Icon from an Icon Set</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="AddAnyIconFromTheFluentMaterial" xml:space="preserve">
+    <value>Add any icon from the Fluent, Material, Tabler or Iconoir sets</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="AddAtLeastOnePanoramaImageTo" xml:space="preserve">
+    <value>Add at least one panorama image to create the project.</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="AddAttachment" xml:space="preserve">
+    <value>Add Attachment</value>
+    <comment>PanoramaEditorView.axaml.cs</comment>
+  </data>
+  <data name="AddImages" xml:space="preserve">
+    <value>+ Add Images…</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="AddInfoMarker" xml:space="preserve">
+    <value>Add Info Marker</value>
+    <comment>PanoramaEditorView.axaml.cs</comment>
+  </data>
+  <data name="AddSceneCount" xml:space="preserve">
+    <value>Add {0} Scenes</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="AddSceneLink" xml:space="preserve">
+    <value>Add Scene Link</value>
+    <comment>PanoramaEditorView.axaml.cs</comment>
+  </data>
+  <data name="AddScenes" xml:space="preserve">
+    <value>Add Scenes</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="AddScenesEllipsis" xml:space="preserve">
+    <value>Add Scenes…</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="AddToProject" xml:space="preserve">
+    <value>Add to Project</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="AddWebLink" xml:space="preserve">
+    <value>Add Web Link</value>
+    <comment>PanoramaEditorView.axaml.cs</comment>
+  </data>
+  <data name="AllTourFiles" xml:space="preserve">
+    <value>All Tour Files</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="AnEditorForPanoramicVirtualToursTours" xml:space="preserve">
+    <value>An editor for panoramic virtual tours.
+Tours are exported for the Pannellum web viewer.</value>
+    <comment>AboutDialog.cs</comment>
+  </data>
+  <data name="APanelWithAThumbnailOfEvery" xml:space="preserve">
+    <value>A panel with a thumbnail of every scene, so visitors can jump straight to one.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="Appearance" xml:space="preserve">
+    <value>Appearance</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="AppliesToImagesOpenedAfterChangingThis" xml:space="preserve">
+    <value>Applies to images opened after changing this value.</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="ASceneWithIDAlreadyExists" xml:space="preserve">
+    <value>A scene with ID ''{0}'' already exists.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Attachment" xml:space="preserve">
+    <value>Attachment</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Author" xml:space="preserve">
+    <value>Author</value>
+    <comment>NewProjectDialog.cs, ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="BadgeColour" xml:space="preserve">
+    <value>Badge colour</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>Browse…</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="CachingImages" xml:space="preserve">
+    <value>Caching images…</value>
+    <comment>PanoramaCanvas.cs</comment>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+    <comment>ExportDialog.cs, IconSetBrowserDialog.cs, InputDialog.cs</comment>
+  </data>
+  <data name="Category_Advanced" xml:space="preserve">
+    <value>Advanced</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Category_Appearance" xml:space="preserve">
+    <value>Appearance</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Category_Attachment" xml:space="preserve">
+    <value>Attachment</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Category_Background" xml:space="preserve">
+    <value>Background</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Category_Compass" xml:space="preserve">
+    <value>Compass</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Category_Controls" xml:space="preserve">
+    <value>Controls</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Category_Horizon" xml:space="preserve">
+    <value>Horizon</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Category_Info" xml:space="preserve">
+    <value>Info</value>
+    <comment>InfoMarker.cs</comment>
+  </data>
+  <data name="Category_Interaction" xml:space="preserve">
+    <value>Interaction</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Category_Link" xml:space="preserve">
+    <value>Link</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Category_Motion" xml:space="preserve">
+    <value>Motion</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Category_PanoramaCoverage" xml:space="preserve">
+    <value>Panorama Coverage</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Category_Position" xml:space="preserve">
+    <value>Position</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Category_Scene" xml:space="preserve">
+    <value>Scene</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Category_SceneLink" xml:space="preserve">
+    <value>Scene Link</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Category_Tour" xml:space="preserve">
+    <value>Tour</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Category_Transitions" xml:space="preserve">
+    <value>Transitions</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Category_View" xml:space="preserve">
+    <value>View</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Category_ViewLimits" xml:space="preserve">
+    <value>View Limits</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="ChooseAFileToAttach" xml:space="preserve">
+    <value>Choose a file to attach</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="ChooseAFolderForTheExportedTour" xml:space="preserve">
+    <value>Choose a folder for the exported tour</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="ChooseAnIconImage" xml:space="preserve">
+    <value>Choose an icon image</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ChooseExportFolder" xml:space="preserve">
+    <value>Choose export folder</value>
+    <comment>ExportDialog.cs, MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ChooseFile" xml:space="preserve">
+    <value>Choose File…</value>
+    <comment>AttachmentFileCellFactory.cs</comment>
+  </data>
+  <data name="ClearRecentFiles" xml:space="preserve">
+    <value>_Clear Recent Files</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Close" xml:space="preserve">
+    <value>Close</value>
+    <comment>AboutDialog.cs, MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="ColoursOfTheExplorerPropertiesAndOutput" xml:space="preserve">
+    <value>Colours of the Explorer, Properties and Output panels. Follows the light or dark theme.</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="CouldNotAttachFile" xml:space="preserve">
+    <value>Could not attach file</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="CouldNotImportIcon" xml:space="preserve">
+    <value>Could not import icon</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="CouldNotReplaceImage" xml:space="preserve">
+    <value>Could not replace image</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Create" xml:space="preserve">
+    <value>Create</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="DecodedBitmapsLiveEvictedMB" xml:space="preserve">
+    <value>Decoded bitmaps: {0} live · {1} evicted · {2} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="DecodedBitmapsMB" xml:space="preserve">
+    <value>Decoded bitmaps: {0} · {1} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="DefaultFieldOfView" xml:space="preserve">
+    <value>Default field of view (°)</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="DefaultFirstScene" xml:space="preserve">
+    <value>Default / first scene</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="DeleteMarker" xml:space="preserve">
+    <value>Delete Marker</value>
+    <comment>PropertiesView.axaml, ScenePanelView.axaml</comment>
+  </data>
+  <data name="Desc_ColourShownWhereAPartialPanoramaHas" xml:space="preserve">
+    <value>Colour shown where a partial panorama has no image, as #RRGGBB</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_CorrectsAPanoramaWhoseHorizonIsRolled" xml:space="preserve">
+    <value>Corrects a panorama whose horizon is rolled to one side</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_CorrectsAPanoramaWhoseHorizonIsTilted" xml:space="preserve">
+    <value>Corrects a panorama whose horizon is tilted forwards or backwards</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_CorrectsPanoramasWhoseHorizonIsRolledTo" xml:space="preserve">
+    <value>Corrects panoramas whose horizon is rolled to one side</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_CorrectsPanoramasWhoseHorizonIsTiltedForwards" xml:space="preserve">
+    <value>Corrects panoramas whose horizon is tilted forwards or backwards</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_CreditShownWithTheSceneTitleIn" xml:space="preserve">
+    <value>Credit shown with the scene title in the tour (e.g. the photographer)</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_DisplayNameForThisScene" xml:space="preserve">
+    <value>Display name for this scene</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_DisplayTitleOfTheTour" xml:space="preserve">
+    <value>Display title of the tour</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Desc_HorizontalFieldOfViewScenesOpenWith" xml:space="preserve">
+    <value>Horizontal field of view scenes open with, unless a scene sets its own</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HorizontalFieldOfViewThisSceneOpens" xml:space="preserve">
+    <value>Horizontal field of view this scene opens with; empty to use the tour's default</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_HowFarDownVisitorsCanLook90" xml:space="preserve">
+    <value>How far down visitors can look (−90° is straight down)</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowFarLeftVisitorsCanTurnEmpty" xml:space="preserve">
+    <value>How far left visitors can turn; empty for a full circle</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowFarRightVisitorsCanTurnEmpty" xml:space="preserve">
+    <value>How far right visitors can turn; empty for a full circle</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowFarTheViewTurnsForA" xml:space="preserve">
+    <value>How far the view turns for a swipe on a touch screen, relative to normal</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_HowFarUpVisitorsCanLook90" xml:space="preserve">
+    <value>How far up visitors can look (90° is straight up)</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowLongOneSceneTakesToFade" xml:space="preserve">
+    <value>How long one scene takes to fade into the next; 0 switches at once</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_HowManyDegreesTheImageSpansLeft" xml:space="preserve">
+    <value>How many degrees the image spans left to right; empty for a full circle (360°)</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_HowManyDegreesTheImageSpansTop" xml:space="preserve">
+    <value>How many degrees the image spans top to bottom; empty for straight up to straight down (180°)</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_HowManyDegreesTheToursImagesSpan" xml:space="preserve">
+    <value>How many degrees the tour's images span left to right, when they are all partial panoramas of the same kind; empty for a full circle (360°)</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowManyDegreesTheToursImagesSpan2" xml:space="preserve">
+    <value>How many degrees the tour's images span top to bottom; empty for straight up to straight down (180°)</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_HowQuicklyTheViewStopsAfterA" xml:space="preserve">
+    <value>How quickly the view stops after a drag is let go: 0 glides on, 1 stops at once</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_IconShownForThisMarkerDefaultFollows" xml:space="preserve">
+    <value>Icon shown for this marker; Default follows the marker type</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Desc_IDOfTheTargetSceneToNavigate" xml:space="preserve">
+    <value>ID of the target scene to navigate to</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Desc_InitialCameraDirectionDegrees" xml:space="preserve">
+    <value>Initial camera direction (degrees)</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_LargestFieldOfViewVisitorsCanZoom" xml:space="preserve">
+    <value>Largest field of view visitors can zoom out to (viewer default: 120°)</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_LetVisitorsTurnTheViewByDragging" xml:space="preserve">
+    <value>Let visitors turn the view by dragging; off makes the tour a fixed view apart from its links</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_ListThisMarkerUnderItsSceneIn" xml:space="preserve">
+    <value>List this marker under its scene in the tour's Scenes panel, so visitors can jump straight to it</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Desc_OnPhonesAndTabletsStartByFollowing" xml:space="preserve">
+    <value>On phones and tablets, start by following how the device is held</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_OptionalDescriptionText" xml:space="preserve">
+    <value>Optional description text</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_OptionalTransitionLabelShownOnTheMarker" xml:space="preserve">
+    <value>Optional transition label shown on the marker</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Desc_PanoramaImage" xml:space="preserve">
+    <value>Panorama image</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_PitchOfTheImagesCentreLineFor" xml:space="preserve">
+    <value>Pitch of the image's centre line, for an image that is not centred on the horizon</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_PitchOfTheImagesCentreLineWhen" xml:space="preserve">
+    <value>Pitch of the images' centre line, when they are not centred on the horizon</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_SceneIDRightClickToRename" xml:space="preserve">
+    <value>Scene ID — right-click to rename</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_ShowACompassInTheViewerReset" xml:space="preserve">
+    <value>Show a compass in the viewer; reset to follow the tour's default</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_ShowACompassInTheViewerUnless" xml:space="preserve">
+    <value>Show a compass in the viewer, unless a scene says otherwise</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_ShowTheAndZoomButtons" xml:space="preserve">
+    <value>Show the + and − zoom buttons</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_ShowTheFullScreenButton" xml:space="preserve">
+    <value>Show the full-screen button</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_ShowThePageInAWindowInside" xml:space="preserve">
+    <value>Show the page in a window inside the tour instead of a new browser tab. Some sites refuse to be embedded; the window's pop-out button still opens them.</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Desc_ShowTheViewersOnScreenButtonsAt" xml:space="preserve">
+    <value>Show the viewer's on-screen buttons at all</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_SmallestFieldOfViewVisitorsCanZoom" xml:space="preserve">
+    <value>Smallest field of view visitors can zoom in to (viewer default: 50°)</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_StartRotatingAgainThisLongAfterThe" xml:space="preserve">
+    <value>Start rotating again this long after the visitor stops interacting; empty = never resume</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_StopAPartialPanoramasViewAtThe" xml:space="preserve">
+    <value>Stop a partial panorama's view at the edge of the image instead of showing the background</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_StopTurningByItselfThisLongAfter" xml:space="preserve">
+    <value>Stop turning by itself this long after the tour loads; empty keeps turning</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_TextShownWhenHoveringTheMarkerAnd" xml:space="preserve">
+    <value>Text shown when hovering the marker and as the preview's title; the file name is used when empty</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Desc_TextShownWhenHoveringTheMarkerThe" xml:space="preserve">
+    <value>Text shown when hovering the marker; the page address is used when empty</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Desc_TextToDisplayWhenThisMarkerIs" xml:space="preserve">
+    <value>Text to display when this marker is clicked</value>
+    <comment>InfoMarker.cs</comment>
+  </data>
+  <data name="Desc_TheFileVisitorsCanPreviewAndDownload" xml:space="preserve">
+    <value>The file visitors can preview and download</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Desc_TourAuthorName" xml:space="preserve">
+    <value>Tour author name</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Desc_TurnAndZoomTheViewWithThe" xml:space="preserve">
+    <value>Turn and zoom the view with the arrow keys and W A S D</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_TurnsTheViewByItselfAtThis" xml:space="preserve">
+    <value>Turns the view by itself at this speed; positive turns left, negative right, empty for off</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_URLToOpenWhenTheMarkerIs" xml:space="preserve">
+    <value>URL to open when the marker is clicked</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Desc_WhetherTheMouseWheelZoomsOnlyIn" xml:space="preserve">
+    <value>Whether the mouse wheel zooms; "only in full screen" keeps the page scrollable when the tour is embedded in it</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_WriteTheYawAndPitchOfEvery" xml:space="preserve">
+    <value>Write the yaw and pitch of every click to the browser's console (for debugging a tour)</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_YawAndPitchInDegrees" xml:space="preserve">
+    <value>Yaw and pitch in degrees</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Desc_YawOfTheImageCentreMeasuredFrom" xml:space="preserve">
+    <value>Yaw of the image centre measured from north, so the compass points the right way</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Desc_YawOfTheImageCentreMeasuredFrom2" xml:space="preserve">
+    <value>Yaw of the image centre measured from north, for tours whose panoramas all face the same way</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Desc_ZoomInWhenThePanoramaIsDouble" xml:space="preserve">
+    <value>Zoom in when the panorama is double-clicked</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Desc_ZoomWithTheAndKeys" xml:space="preserve">
+    <value>Zoom with the + and − keys</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="DockPanels" xml:space="preserve">
+    <value>Dock panels:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Documents" xml:space="preserve">
+    <value>Documents</value>
+    <comment>DockFactory.cs</comment>
+  </data>
+  <data name="EGJaneSmith" xml:space="preserve">
+    <value>e.g. Jane Smith</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="EGMuseumWalkthrough" xml:space="preserve">
+    <value>e.g. Museum Walkthrough</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="Enum_DockThemeSetting_Default" xml:space="preserve">
+    <value>Default</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_DockThemeSetting_Rider" xml:space="preserve">
+    <value>Rider</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_DockThemeSetting_VsCode" xml:space="preserve">
+    <value>VS Code</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_ImageInfoStyle_BytesAndMegapixels" xml:space="preserve">
+    <value>Bytes and Megapixels</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_ImageInfoStyle_DimensionsOnly" xml:space="preserve">
+    <value>Dimensions Only</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_ImageInfoStyle_MbAndDimensions" xml:space="preserve">
+    <value>MB and Dimensions</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_LookAndFeel_Cupertino" xml:space="preserve">
+    <value>Cupertino</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_LookAndFeel_DevExpress" xml:space="preserve">
+    <value>DevExpress</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_LookAndFeel_Fluent" xml:space="preserve">
+    <value>Fluent</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_MarkerIconTheme_Fluent" xml:space="preserve">
+    <value>Fluent</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Enum_MarkerIconTheme_Iconoir" xml:space="preserve">
+    <value>Iconoir</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Enum_MarkerIconTheme_Material" xml:space="preserve">
+    <value>Material</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Enum_MarkerIconTheme_Tabler" xml:space="preserve">
+    <value>Tabler</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Enum_MouseZoomMode_Default" xml:space="preserve">
+    <value>Viewer default (on)</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Enum_MouseZoomMode_FullScreenOnly" xml:space="preserve">
+    <value>Only in full screen</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Enum_MouseZoomMode_Off" xml:space="preserve">
+    <value>Off</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Enum_MouseZoomMode_On" xml:space="preserve">
+    <value>On</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Enum_ThemeVariantSetting_Dark" xml:space="preserve">
+    <value>Dark</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_ThemeVariantSetting_Light" xml:space="preserve">
+    <value>Light</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Enum_ThemeVariantSetting_System" xml:space="preserve">
+    <value>System</value>
+    <comment>AppSettings.cs</comment>
+  </data>
+  <data name="Explorer" xml:space="preserve">
+    <value>Explorer</value>
+    <comment>DockFactory.cs, SceneListViewModel.cs</comment>
+  </data>
+  <data name="Export" xml:space="preserve">
+    <value>Export</value>
+    <comment>ExportDialog.cs, MainWindow.axaml</comment>
+  </data>
+  <data name="ExportFailed" xml:space="preserve">
+    <value>Export failed</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ExportingScenes" xml:space="preserve">
+    <value>Exporting {0}/{1} scenes…</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ExportTo" xml:space="preserve">
+    <value>Export to</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="ExportToHTML" xml:space="preserve">
+    <value>Export to HTML</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="File" xml:space="preserve">
+    <value>File: {0}</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="FileNotFound" xml:space="preserve">
+    <value>File not found</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Files" xml:space="preserve">
+    <value>Files</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="FromIconSet" xml:space="preserve">
+    <value>From Icon Set…</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="General" xml:space="preserve">
+    <value>General</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="GiveTheIconABadgeColourOf" xml:space="preserve">
+    <value>Give the icon a badge colour of its own. Otherwise it takes the colour of the marker it is used on (grey for information, green for scene links, blue for web links, purple for attachments).</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="Icon_ArrowDown" xml:space="preserve">
+    <value>Arrow Down</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowDownLeft" xml:space="preserve">
+    <value>Arrow Down-Left</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowDownRight" xml:space="preserve">
+    <value>Arrow Down-Right</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowLeft" xml:space="preserve">
+    <value>Arrow Left</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowRight" xml:space="preserve">
+    <value>Arrow Right</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowUp" xml:space="preserve">
+    <value>Arrow Up</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowUpLeft" xml:space="preserve">
+    <value>Arrow Up-Left</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ArrowUpRight" xml:space="preserve">
+    <value>Arrow Up-Right</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Attachment" xml:space="preserve">
+    <value>Attachment</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Audio" xml:space="preserve">
+    <value>Audio</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Bed" xml:space="preserve">
+    <value>Bed</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Building" xml:space="preserve">
+    <value>Building</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Calendar" xml:space="preserve">
+    <value>Calendar</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Car" xml:space="preserve">
+    <value>Car</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Comment" xml:space="preserve">
+    <value>Comment</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Compass" xml:space="preserve">
+    <value>Compass</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Detail" xml:space="preserve">
+    <value>Detail</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Document" xml:space="preserve">
+    <value>Document</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Door" xml:space="preserve">
+    <value>Door</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Download" xml:space="preserve">
+    <value>Download</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Elevator" xml:space="preserve">
+    <value>Elevator</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Email" xml:space="preserve">
+    <value>Email</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Enter" xml:space="preserve">
+    <value>Enter</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Exit" xml:space="preserve">
+    <value>Exit</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Flag" xml:space="preserve">
+    <value>Flag</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Food" xml:space="preserve">
+    <value>Food</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Heart" xml:space="preserve">
+    <value>Heart</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Home" xml:space="preserve">
+    <value>Home</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Image" xml:space="preserve">
+    <value>Image</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Important" xml:space="preserve">
+    <value>Important</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Info" xml:space="preserve">
+    <value>Info</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Link" xml:space="preserve">
+    <value>Link</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Look" xml:space="preserve">
+    <value>Look</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Map" xml:space="preserve">
+    <value>Map</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Open" xml:space="preserve">
+    <value>Open</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_People" xml:space="preserve">
+    <value>People</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Person" xml:space="preserve">
+    <value>Person</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Phone" xml:space="preserve">
+    <value>Phone</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Photo" xml:space="preserve">
+    <value>Photo</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Pin" xml:space="preserve">
+    <value>Pin</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Play" xml:space="preserve">
+    <value>Play</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Question" xml:space="preserve">
+    <value>Question</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_ReadMore" xml:space="preserve">
+    <value>Read More</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Restroom" xml:space="preserve">
+    <value>Restroom</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Shop" xml:space="preserve">
+    <value>Shop</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Stairs" xml:space="preserve">
+    <value>Stairs</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Star" xml:space="preserve">
+    <value>Star</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Target" xml:space="preserve">
+    <value>Target</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Time" xml:space="preserve">
+    <value>Time</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Tip" xml:space="preserve">
+    <value>Tip</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Video" xml:space="preserve">
+    <value>Video</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Walk" xml:space="preserve">
+    <value>Walk</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Warning" xml:space="preserve">
+    <value>Warning</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="Icon_Website" xml:space="preserve">
+    <value>Website</value>
+    <comment>MarkerIconLibrary.cs</comment>
+  </data>
+  <data name="IconChoiceCustom" xml:space="preserve">
+    <value>{0} (custom)</value>
+    <comment>MarkerIconCellFactory.cs</comment>
+  </data>
+  <data name="IconChoiceDefault" xml:space="preserve">
+    <value>Default ({0})</value>
+    <comment>MarkerIconCellFactory.cs</comment>
+  </data>
+  <data name="IconChoiceMissing" xml:space="preserve">
+    <value>{0} (missing)</value>
+    <comment>MarkerIconCellFactory.cs</comment>
+  </data>
+  <data name="IconColour" xml:space="preserve">
+    <value>Icon colour</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="IconsLicence" xml:space="preserve">
+    <value>{0} {1} · {2} icons · {3} licence</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="IDCannotBeEmpty" xml:space="preserve">
+    <value>ID cannot be empty.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="IDMayOnlyContainLettersDigitsAnd" xml:space="preserve">
+    <value>ID may only contain letters, digits, and underscores.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ImageInfoFormat" xml:space="preserve">
+    <value>Image info format:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Images" xml:space="preserve">
+    <value>Images</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="Import" xml:space="preserve">
+    <value>Import</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="ImportEllipsis" xml:space="preserve">
+    <value>Import…</value>
+    <comment>MarkerIconCellFactory.cs, MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="IncludeASceneList" xml:space="preserve">
+    <value>Include a scene list</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="Info" xml:space="preserve">
+    <value>Info</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="InfoMarker" xml:space="preserve">
+    <value>Info marker</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="InTheExportedPage" xml:space="preserve">
+    <value>In the exported page</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="IsNotAnImageThisProgramCan" xml:space="preserve">
+    <value>{0} is not an image this program can read.{1}{2}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="IsTheNameOfABuiltIn" xml:space="preserve">
+    <value>''{0}'' is the name of a built-in icon.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ItHasBeenRemovedFromTheRecent" xml:space="preserve">
+    <value>{0}{1}It has been removed from the recent files list.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="JPEGQualityForResizedOrTiledImages" xml:space="preserve">
+    <value>JPEG quality for resized or tiled images</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="JpegQualityLabel" xml:space="preserve">
+    <value>JPEG quality (1–100):</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Language" xml:space="preserve">
+    <value>Language:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Later" xml:space="preserve">
+    <value>Later</value>
+    <comment>SettingsWindow.axaml.cs</comment>
+  </data>
+  <data name="LeftmostYawMustBeLessThanRightmost" xml:space="preserve">
+    <value>Leftmost yaw ({0}°) must be less than rightmost yaw ({1}°): as set, there is nowhere to look.</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="LinkToScene" xml:space="preserve">
+    <value>Link to scene: {0}</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="LoadTheFirstSceneAutomatically" xml:space="preserve">
+    <value>Load the first scene automatically</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="LookAndFeel" xml:space="preserve">
+    <value>Look &amp; Feel:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="LookAndFeelAndLanguageChangesTake" xml:space="preserve">
+    <value>Look &amp; Feel and language changes take effect after a restart.</value>
+    <comment>SettingsWindow.axaml.cs</comment>
+  </data>
+  <data name="LossyDoesNotReCompressExistingJPEG" xml:space="preserve">
+    <value>Lossy. Does not re-compress existing JPEG images.</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="LowestPitchMustBeLessThanHighest" xml:space="preserve">
+    <value>Lowest pitch ({0}°) must be less than highest pitch ({1}°): as set, there is nowhere to look.</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="Marker" xml:space="preserve">
+    <value>Marker</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="MarkerCount" xml:space="preserve">
+    <value>{0, plural, one {# marker} other {# markers}}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="MarkerIcons" xml:space="preserve">
+    <value>Marker Icons</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="MarkerIconStyle" xml:space="preserve">
+    <value>Marker icon style</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="MBBitmapsMB" xml:space="preserve">
+    <value>{0} MB  ·  bitmaps {1} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="MBBitmapsMBProjectMB" xml:space="preserve">
+    <value>{0} MB  ·  bitmaps {1} MB  ·  project {2} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Megapixels0PreCachesEveryImageSmaller" xml:space="preserve">
+    <value>Megapixels. 0 pre-caches every image; smaller images are decoded when first shown.</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Memory" xml:space="preserve">
+    <value>Memory</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AboutZenkei" xml:space="preserve">
+    <value>_About Zenkei</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ActualSize" xml:space="preserve">
+    <value>_Actual Size</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AddAttachment" xml:space="preserve">
+    <value>Add _Attachment</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AddInfoMarker" xml:space="preserve">
+    <value>Add _Info Marker</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AddSceneLink" xml:space="preserve">
+    <value>Add _Scene Link</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AddScenes" xml:space="preserve">
+    <value>_Add Scenes…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_AddWebLink" xml:space="preserve">
+    <value>Add _Web Link</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_DeleteMarker" xml:space="preserve">
+    <value>_Delete Marker</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Edit" xml:space="preserve">
+    <value>_Edit</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Exit" xml:space="preserve">
+    <value>E_xit</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ExportToHTML" xml:space="preserve">
+    <value>_Export to HTML…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_File" xml:space="preserve">
+    <value>_File</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_FitToWindow" xml:space="preserve">
+    <value>_Fit to Window</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Help" xml:space="preserve">
+    <value>_Help</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Marker" xml:space="preserve">
+    <value>_Marker</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_MarkerIcons" xml:space="preserve">
+    <value>Marker _Icons…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_MoveDown" xml:space="preserve">
+    <value>Move _Down</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_MoveUp" xml:space="preserve">
+    <value>Move _Up</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_NewProject" xml:space="preserve">
+    <value>_New Project…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_NextScene" xml:space="preserve">
+    <value>_Next Scene</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Open" xml:space="preserve">
+    <value>_Open…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_OpenRecent" xml:space="preserve">
+    <value>Open _Recent</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Preferences" xml:space="preserve">
+    <value>_Preferences…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_PreviousScene" xml:space="preserve">
+    <value>_Previous Scene</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Project" xml:space="preserve">
+    <value>_Project</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ProjectSettings" xml:space="preserve">
+    <value>Project _Settings…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Redo" xml:space="preserve">
+    <value>_Redo</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Menu_RedoStep" xml:space="preserve">
+    <value>_Redo {0}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Menu_RemoveScene" xml:space="preserve">
+    <value>Re_move Scene</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_RenameID" xml:space="preserve">
+    <value>_Rename ID…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ReplaceImage" xml:space="preserve">
+    <value>Replace _Image…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Save" xml:space="preserve">
+    <value>_Save</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_SaveAs" xml:space="preserve">
+    <value>Save _As…</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Scene" xml:space="preserve">
+    <value>_Scene</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_SetAsFirstScene" xml:space="preserve">
+    <value>Set as _First Scene</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ShowVisibleArea" xml:space="preserve">
+    <value>Show _Visible Area</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_Undo" xml:space="preserve">
+    <value>_Undo</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Menu_UndoStep" xml:space="preserve">
+    <value>_Undo {0}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Menu_View" xml:space="preserve">
+    <value>_View</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ZoomIn" xml:space="preserve">
+    <value>Zoom _In</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Menu_ZoomOut" xml:space="preserve">
+    <value>Zoom _Out</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="MissingFromTheProject" xml:space="preserve">
+    <value>{0} · missing from the project</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="MoveDown" xml:space="preserve">
+    <value>Move Down</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="MoveUp" xml:space="preserve">
+    <value>Move Up</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="NameAndKilobytes" xml:space="preserve">
+    <value>{0} · {1} KB</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="NameAndMegabytes" xml:space="preserve">
+    <value>{0} · {1} MB</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="NameColonDetail" xml:space="preserve">
+    <value>{0}: {1}</value>
+    <comment>PropertiesViewModel.cs, SceneListViewModel.cs</comment>
+  </data>
+  <data name="NarrowestViewIsWiderThanWidestView" xml:space="preserve">
+    <value>Narrowest view ({0}°) is wider than widest view ({1}°).</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="NETManagedHeapMB" xml:space="preserve">
+    <value>.NET managed heap: {0} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="NewIconName" xml:space="preserve">
+    <value>New icon name:</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="NewProject" xml:space="preserve">
+    <value>New Project</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="NewSceneID" xml:space="preserve">
+    <value>New scene ID:</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="NoAddress" xml:space="preserve">
+    <value>(no address)</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NoExportFolderWasGiven" xml:space="preserve">
+    <value>No export folder was given.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="NoFile" xml:space="preserve">
+    <value>(no file)</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NoFileAttached" xml:space="preserve">
+    <value>No file attached</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NoFileAttachedPlaceholder" xml:space="preserve">
+    <value>(no file attached)</value>
+    <comment>AttachmentFileCellFactory.cs</comment>
+  </data>
+  <data name="NoImage" xml:space="preserve">
+    <value>(no image)</value>
+    <comment>SceneImageCellFactory.cs</comment>
+  </data>
+  <data name="NoImageLoadedSelectAScene" xml:space="preserve">
+    <value>No image loaded — select a scene</value>
+    <comment>PanoramaCanvas.cs</comment>
+  </data>
+  <data name="NoneInParentheses" xml:space="preserve">
+    <value>(none)</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NoScenes" xml:space="preserve">
+    <value>No scenes</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="NoSelection" xml:space="preserve">
+    <value>No selection</value>
+    <comment>PropertiesView.axaml</comment>
+  </data>
+  <data name="NotAFullPanorama" xml:space="preserve">
+    <value>{0, plural, one {Not a full panorama} other {Not full panoramas}}</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="NoTargetScene" xml:space="preserve">
+    <value>(no target scene)</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NoText" xml:space="preserve">
+    <value>(no text)</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="NotSavedYet" xml:space="preserve">
+    <value>Not saved yet</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="NotUsed" xml:space="preserve">
+    <value>Not used</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="OfIconsIn" xml:space="preserve">
+    <value>{0} of {1} icons in {2}</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="Ok" xml:space="preserve">
+    <value>OK</value>
+    <comment>DialogWindow.cs, InputDialog.cs, ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="OnlyImagesOfAtLeast" xml:space="preserve">
+    <value>Only images of at least:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="OpenFailed" xml:space="preserve">
+    <value>Open failed</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="OpensInAnEmbeddedWindow" xml:space="preserve">
+    <value>Opens in an embedded window</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="OpenTheFolderWhenFinished" xml:space="preserve">
+    <value>Open the folder when finished</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="OpenTourFile" xml:space="preserve">
+    <value>Open Tour File</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="OriginalSizeNoReEncoding" xml:space="preserve">
+    <value>Original size (no re-encoding)</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="OtherProjectDataFileMB" xml:space="preserve">
+    <value>{0, plural, one {Other project data: # file · {1} MB} other {Other project data: # files · {1} MB}}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="OtherwiseVisitorsSeeAClickToLoad" xml:space="preserve">
+    <value>Otherwise visitors see a "Click to Load Panorama" button first.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="Output" xml:space="preserve">
+    <value>Output</value>
+    <comment>DockFactory.cs, OutputViewModel.cs</comment>
+  </data>
+  <data name="PanoramaImages" xml:space="preserve">
+    <value>Panorama images</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="PartialPanoramaBanner" xml:space="preserve">
+    <value>This image is {0}, not 2:1, so it is not a full 360° × 180° panorama. Until its coverage is set (Properties ▸ Panorama Coverage) it is shown and exported stretched over the whole sphere. A first guess from its shape: {1}° wide by {2}° tall.</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="PartialPanoramaImportWarning" xml:space="preserve">
+    <value>This image is not 2:1, so it is not a full 360° × 180° panorama:{1}{0}{1}It was added, but it will look stretched until its coverage is set under Panorama Coverage in the scene's properties (or once for the whole tour in Project Settings). The sizes in brackets are only a guess from each image's shape.</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="PartialPanoramasImportWarning" xml:space="preserve">
+    <value>These images are not 2:1, so they are not full 360° × 180° panoramas:{1}{0}{1}They were added, but they will look stretched until their coverage is set under Panorama Coverage in the scene's properties (or once for the whole tour in Project Settings). The sizes in brackets are only a guess from each image's shape.</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="PartialPanoramaWideByTall" xml:space="preserve">
+    <value>Partial panorama: {0}° wide by {1}° tall.</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="PartialPanoramaWideByTallCentredAbove" xml:space="preserve">
+    <value>Partial panorama: {0}° wide by {1}° tall, centred {2}° above the horizon.</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="PartialPanoramaWideByTallCentredBelow" xml:space="preserve">
+    <value>Partial panorama: {0}° wide by {1}° tall, centred {2}° below the horizon.</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="Performance" xml:space="preserve">
+    <value>Performance</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Perhaps" xml:space="preserve">
+    <value>{0} — {1} × {2} (perhaps {3}° × {4}°)</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="PickAnIconAbove" xml:space="preserve">
+    <value>Pick an icon above.</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="Pitch" xml:space="preserve">
+    <value>Pitch</value>
+    <comment>YawPitchControl.axaml</comment>
+  </data>
+  <data name="PreCacheSceneImagesWhenAProject" xml:space="preserve">
+    <value>Pre-cache scene images when a project opens</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="PreCachingScenes" xml:space="preserve">
+    <value>Pre-caching {0}/{1} scenes…</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Preferences" xml:space="preserve">
+    <value>Preferences</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="PreviewTheDestinationWhenHoveringAScene" xml:space="preserve">
+    <value>Preview the destination when hovering a scene link</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="ProcessWorkingSetMB" xml:space="preserve">
+    <value>Process working set: {0} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ProjectArchive" xml:space="preserve">
+    <value>Project archive: —</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ProjectImagesMB" xml:space="preserve">
+    <value>Project images: {0} · {1} MB</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ProjectSettings" xml:space="preserve">
+    <value>Project Settings</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="Prop_Author" xml:space="preserve">
+    <value>Author</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Prop_AutoRotateSpeed" xml:space="preserve">
+    <value>Auto-Rotate Speed</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_BackgroundColour" xml:space="preserve">
+    <value>Background Colour</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_Bookmark" xml:space="preserve">
+    <value>Bookmark</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Prop_Description" xml:space="preserve">
+    <value>Description</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Prop_DoubleClickZoom" xml:space="preserve">
+    <value>Double-Click Zoom</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_DragFriction" xml:space="preserve">
+    <value>Drag Friction</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_DragToLookAround" xml:space="preserve">
+    <value>Drag to Look Around</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_FieldOfView" xml:space="preserve">
+    <value>Field of View</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_File" xml:space="preserve">
+    <value>File</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Prop_FullScreenButton" xml:space="preserve">
+    <value>Full-Screen Button</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_HighestPitch" xml:space="preserve">
+    <value>Highest Pitch</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_HorizonPitch" xml:space="preserve">
+    <value>Horizon Pitch</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_HorizonRoll" xml:space="preserve">
+    <value>Horizon Roll</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_HorizontalCoverage" xml:space="preserve">
+    <value>Horizontal Coverage</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_Icon" xml:space="preserve">
+    <value>Icon</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Prop_Id" xml:space="preserve">
+    <value>Id</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Prop_Image" xml:space="preserve">
+    <value>Image</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Prop_InitialPosition" xml:space="preserve">
+    <value>InitialPosition</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Prop_KeepBackgroundOutOfView" xml:space="preserve">
+    <value>Keep Background Out of View</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_KeyboardControl" xml:space="preserve">
+    <value>Keyboard Control</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_KeyboardZoom" xml:space="preserve">
+    <value>Keyboard Zoom</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_Label" xml:space="preserve">
+    <value>Label</value>
+    <comment>AttachmentMarker.cs, LinkMarker.cs</comment>
+  </data>
+  <data name="Prop_LeftmostYaw" xml:space="preserve">
+    <value>Leftmost Yaw</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_LogClickedPositions" xml:space="preserve">
+    <value>Log Clicked Positions</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_LowestPitch" xml:space="preserve">
+    <value>Lowest Pitch</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_MouseWheelZoom" xml:space="preserve">
+    <value>Mouse-Wheel Zoom</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_NarrowestView" xml:space="preserve">
+    <value>Narrowest View</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_NorthOffset" xml:space="preserve">
+    <value>North Offset</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_OpenEmbedded" xml:space="preserve">
+    <value>Open Embedded</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Prop_Position" xml:space="preserve">
+    <value>Position</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Prop_ResumeAfter" xml:space="preserve">
+    <value>Resume After</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_RightmostYaw" xml:space="preserve">
+    <value>Rightmost Yaw</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_SceneFade" xml:space="preserve">
+    <value>Scene Fade</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_ShowCompass" xml:space="preserve">
+    <value>Show Compass</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_ShowControls" xml:space="preserve">
+    <value>Show Controls</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_StartWithDeviceOrientation" xml:space="preserve">
+    <value>Start with Device Orientation</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_StopAutoRotateAfter" xml:space="preserve">
+    <value>Stop Auto-Rotate After</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_TargetScene" xml:space="preserve">
+    <value>TargetScene</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Prop_Text" xml:space="preserve">
+    <value>Text</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Prop_Title" xml:space="preserve">
+    <value>Title</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Prop_TouchPanSpeed" xml:space="preserve">
+    <value>Touch Pan Speed</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Prop_Url" xml:space="preserve">
+    <value>Url</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Prop_VerticalCoverage" xml:space="preserve">
+    <value>Vertical Coverage</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_VerticalOffset" xml:space="preserve">
+    <value>Vertical Offset</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_WidestView" xml:space="preserve">
+    <value>Widest View</value>
+    <comment>Scene.cs, TourDefaults.cs</comment>
+  </data>
+  <data name="Prop_ZoomButtons" xml:space="preserve">
+    <value>Zoom Buttons</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Properties" xml:space="preserve">
+    <value>Properties</value>
+    <comment>DockFactory.cs, PropertiesViewModel.cs</comment>
+  </data>
+  <data name="Remove" xml:space="preserve">
+    <value>Remove</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="RemovedOrReplacedImagesStayInMemory" xml:space="preserve">
+    <value>Removed or replaced images stay in memory while an undo step can still bring them back.</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="RemoveScene" xml:space="preserve">
+    <value>Remove Scene</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="RemovingAnIconPutsTheMarkersThat" xml:space="preserve">
+    <value>Removing an icon puts the markers that use it back on their default icon. Rename and Remove can be undone from the main window.</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="Rename" xml:space="preserve">
+    <value>Rename…</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="RenameFailed" xml:space="preserve">
+    <value>Rename failed</value>
+    <comment>MarkerIconsDialog.cs, SceneListViewModel.cs</comment>
+  </data>
+  <data name="RenameIcon" xml:space="preserve">
+    <value>Rename Icon</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="RenameID" xml:space="preserve">
+    <value>Rename ID…</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="RenameScene" xml:space="preserve">
+    <value>Rename Scene</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Replace" xml:space="preserve">
+    <value>Replace…</value>
+    <comment>SceneImageCellFactory.cs</comment>
+  </data>
+  <data name="ReplaceImage" xml:space="preserve">
+    <value>Replace Image…</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="ResetToTheDefault" xml:space="preserve">
+    <value>Reset to the default</value>
+    <comment>ResetToDefault.cs</comment>
+  </data>
+  <data name="ResetToTheDefaultValue" xml:space="preserve">
+    <value>Reset to the default ({0}{1})</value>
+    <comment>ResetToDefault.cs</comment>
+  </data>
+  <data name="RestartNow" xml:space="preserve">
+    <value>Restart Now</value>
+    <comment>SettingsWindow.axaml.cs</comment>
+  </data>
+  <data name="RestartRequired" xml:space="preserve">
+    <value>Restart required</value>
+    <comment>SettingsWindow.axaml.cs</comment>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Save failed</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="SaveTourFileAs" xml:space="preserve">
+    <value>Save Tour File As…</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Scene" xml:space="preserve">
+    <value>Scene ''{0}''</value>
+    <comment>SceneIdCellFactory.cs</comment>
+  </data>
+  <data name="SceneCount" xml:space="preserve">
+    <value>{0, plural, one {# scene} other {# scenes}}</value>
+    <comment>ExportDialog.cs, SceneListViewModel.cs</comment>
+  </data>
+  <data name="SceneDefaults" xml:space="preserve">
+    <value>Scene defaults</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="SceneInfoDisplay" xml:space="preserve">
+    <value>Scene Info Display</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="SceneLink" xml:space="preserve">
+    <value>Scene Link</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Scenes" xml:space="preserve">
+    <value>Scenes</value>
+    <comment>NewProjectDialog.cs</comment>
+  </data>
+  <data name="SearchEGAnchorOrArrowUp" xml:space="preserve">
+    <value>Search, e.g. "anchor" or "arrow up"</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="SelectPanoramaImage" xml:space="preserve">
+    <value>Select panorama image</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="SelectPanoramaImageS" xml:space="preserve">
+    <value>Select panorama image(s)</value>
+    <comment>NewProjectDialog.cs, SceneListViewModel.cs</comment>
+  </data>
+  <data name="SelectScene" xml:space="preserve">
+    <value>— select scene —</value>
+    <comment>SceneIdCellFactory.cs</comment>
+  </data>
+  <data name="SetAsFirstScene" xml:space="preserve">
+    <value>Set as First Scene</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="SizeBytes" xml:space="preserve">
+    <value>{0} B</value>
+    <comment>ImageInfo.cs</comment>
+  </data>
+  <data name="SizeKilobytes" xml:space="preserve">
+    <value>{0} KB</value>
+    <comment>ImageInfo.cs</comment>
+  </data>
+  <data name="SizeMegabytes" xml:space="preserve">
+    <value>{0} MB</value>
+    <comment>ImageInfo.cs</comment>
+  </data>
+  <data name="SizeMegapixels" xml:space="preserve">
+    <value>{0} MP</value>
+    <comment>ImageInfo.cs</comment>
+  </data>
+  <data name="SomeImagesCouldNotBeAdded" xml:space="preserve">
+    <value>Some images could not be added</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="SplitPanoramasIntoTiles" xml:space="preserve">
+    <value>Split panoramas into tiles</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="StatusLine" xml:space="preserve">
+    <value>{0}  ·  {1}, {2}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="SystemDefault" xml:space="preserve">
+    <value>System default</value>
+    <comment>SettingsViewModel.cs</comment>
+  </data>
+  <data name="TakesEffectAfterARestart" xml:space="preserve">
+    <value>Takes effect after a restart.</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="TheChangeCouldNotBeRevertedAnd" xml:space="preserve">
+    <value>The change could not be reverted and the undo history was cleared.{0}{0}{1}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="TheFileIsEmpty" xml:space="preserve">
+    <value>the file is empty.</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="TheFolderWillBeCreatedIfIt" xml:space="preserve">
+    <value>The folder will be created if it does not exist.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="TheIconsCouldNotBeLoaded" xml:space="preserve">
+    <value>The {0} icons could not be loaded: {1}</value>
+    <comment>IconSetBrowserDialog.cs</comment>
+  </data>
+  <data name="Theme" xml:space="preserve">
+    <value>Theme:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="TheNameNeedsAtLeastOneLetter" xml:space="preserve">
+    <value>The name needs at least one letter or digit.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="TheOpeningFieldOfViewIsOutside" xml:space="preserve">
+    <value>The opening field of view ({0}°) is outside the zoom limits ({1}° to {2}°); the viewer will open at {3}° instead.</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="TheOpeningViewLooksAtPitchOutside" xml:space="preserve">
+    <value>The opening view looks at pitch {0}°, outside the pitch limits ({1}° to {2}°).</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="TheOpeningViewLooksAtYawOutside" xml:space="preserve">
+    <value>The opening view looks at yaw {0}°, outside the yaw limits ({1}° to {2}°).</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="TheProjectHasUnsavedChangesDiscardThem" xml:space="preserve">
+    <value>The project has unsaved changes. Discard them?</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ThereIsNoCustomIconCalled" xml:space="preserve">
+    <value>There is no custom icon called ''{0}''.</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="TheseApplyToEverySceneAScene" xml:space="preserve">
+    <value>These apply to every scene. A scene can override any of them in its own properties; an empty box leaves the viewer's built-in value, shown in grey.</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="TheseApplyToTheTourAsA" xml:space="preserve">
+    <value>These apply to the tour as a whole. An untouched setting keeps the viewer's built-in behaviour, shown in grey.</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="TheTourIsWrittenAsIndexHtml" xml:space="preserve">
+    <value>The tour is written as index.html plus images; upload the whole folder to a web host.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="TheTourOpensOnThisScene" xml:space="preserve">
+    <value>The tour opens on this scene.</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="TheYawLimitsLeaveFromLeftTo" xml:space="preserve">
+    <value>The yaw limits leave {0}° from left to right, less than the narrowest view ({1}°): the view cannot fit between them.</value>
+    <comment>ViewLimitCheck.cs</comment>
+  </data>
+  <data name="ThisFolderIsNotEmptyFilesFrom" xml:space="preserve">
+    <value>This folder is not empty. Files from an earlier export will be replaced.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="ThisImageIsButItsCoverageIs" xml:space="preserve">
+    <value>This image is {0}, but its coverage is set to {1}° × {2}°, which is a different shape: it will look stretched in the tour.</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="ThisProjectHasNoCustomIconsYet" xml:space="preserve">
+    <value>This project has no custom icons yet.
+Add one from an icon set, or import an image of your own.</value>
+    <comment>MarkerIconsDialog.cs</comment>
+  </data>
+  <data name="ThisTourHasNoScenesYet" xml:space="preserve">
+    <value>This tour has no scenes yet.</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="ThumbnailMaxHeight" xml:space="preserve">
+    <value>Thumbnail max height:</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Tip_AddALinkToAnotherSceneIn" xml:space="preserve">
+    <value>Add a link to another scene in the middle of the view (Ctrl+L)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_AddAMarkerThatCarriesAFile" xml:space="preserve">
+    <value>Add a marker that carries a file (photo, video, PDF…) in the middle of the view (Ctrl+J)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_AddAnInfoMarkerInTheMiddle" xml:space="preserve">
+    <value>Add an info marker in the middle of the view (Ctrl+I)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_AddAWebLinkMarkerInThe" xml:space="preserve">
+    <value>Add a web link marker in the middle of the view (Ctrl+K)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_AddScenesFromPanoramaImages" xml:space="preserve">
+    <value>Add scenes from panorama images…</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="Tip_AddScenesFromPanoramaImagesCtrlShift" xml:space="preserve">
+    <value>Add scenes from panorama images (Ctrl+Shift+A)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_ClickForMemoryBreakdown" xml:space="preserve">
+    <value>Click for memory breakdown</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_CurrentZoom" xml:space="preserve">
+    <value>Current zoom</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Tip_DeleteTheSelectedMarkerDelete" xml:space="preserve">
+    <value>Delete the selected marker (Delete)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_DrawWhatVisitorsCanSeeViewLimits" xml:space="preserve">
+    <value>Draw what visitors can see (view limits and the opening field of view) over the panorama</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_ExportTheTourAsAWebPage" xml:space="preserve">
+    <value>Export the tour as a web page (Ctrl+E)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_FitImageToWindow" xml:space="preserve">
+    <value>Fit image to window (Ctrl+0)</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Tip_MoveTheSelectedSceneDown" xml:space="preserve">
+    <value>Move the selected scene down</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="Tip_MoveTheSelectedSceneUp" xml:space="preserve">
+    <value>Move the selected scene up</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="Tip_NewProjectCtrlN" xml:space="preserve">
+    <value>New project (Ctrl+N)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_OpenProjectCtrlO" xml:space="preserve">
+    <value>Open project (Ctrl+O)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_ProjectSettingsTitleAuthorAndTheDefaults" xml:space="preserve">
+    <value>Project settings: title, author and the defaults for every scene (Ctrl+Shift+P)</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="Tip_Redo" xml:space="preserve">
+    <value>Redo (Ctrl+Y)</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Tip_RedoStep" xml:space="preserve">
+    <value>Redo {0} (Ctrl+Y)</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Tip_RemoveTheSelectedScene" xml:space="preserve">
+    <value>Remove the selected scene</value>
+    <comment>ScenePanelView.axaml</comment>
+  </data>
+  <data name="Tip_SaveCtrlS" xml:space="preserve">
+    <value>Save (Ctrl+S)</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_Undo" xml:space="preserve">
+    <value>Undo (Ctrl+Z)</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Tip_UndoStep" xml:space="preserve">
+    <value>Undo {0} (Ctrl+Z)</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Tip_ZoomInCtrl" xml:space="preserve">
+    <value>Zoom in (Ctrl++)</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Tip_ZoomOutCtrl" xml:space="preserve">
+    <value>Zoom out (Ctrl+-)</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Tip_ZoomTo50OfNativeResolution" xml:space="preserve">
+    <value>Zoom to 50% of native resolution</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Tip_ZoomToNativeResolution" xml:space="preserve">
+    <value>Zoom to native pixel resolution (Ctrl+1)</value>
+    <comment>PanoramaEditorView.axaml</comment>
+  </data>
+  <data name="Title" xml:space="preserve">
+    <value>Title</value>
+    <comment>NewProjectDialog.cs, ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="TranscodeNonJPEGImagesToJPEGOn" xml:space="preserve">
+    <value>Transcode non-JPEG images to JPEG on import</value>
+    <comment>SettingsWindow.axaml</comment>
+  </data>
+  <data name="Undo_AddMarker" xml:space="preserve">
+    <value>Add Marker</value>
+    <comment>Actions.cs</comment>
+  </data>
+  <data name="Undo_AddMarkerIcon" xml:space="preserve">
+    <value>Add Marker Icon</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_AddScene" xml:space="preserve">
+    <value>Add Scene</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Undo_ChangeAttachment" xml:space="preserve">
+    <value>Change Attachment</value>
+    <comment>PropertiesViewModel.cs</comment>
+  </data>
+  <data name="Undo_ChangeAutoRotate" xml:space="preserve">
+    <value>Change Auto-Rotate</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeBookmark" xml:space="preserve">
+    <value>Change Bookmark</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Undo_ChangeCompass" xml:space="preserve">
+    <value>Change Compass</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultAutoRotate" xml:space="preserve">
+    <value>Change Default Auto-Rotate</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultCompass" xml:space="preserve">
+    <value>Change Default Compass</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultFieldOfView" xml:space="preserve">
+    <value>Change Default Field of View</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultHorizonCorrection" xml:space="preserve">
+    <value>Change Default Horizon Correction</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultLookLimit" xml:space="preserve">
+    <value>Change Default Look Limit</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultPanoramaCoverage" xml:space="preserve">
+    <value>Change Default Panorama Coverage</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeDefaultZoomLimit" xml:space="preserve">
+    <value>Change Default Zoom Limit</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeFieldOfView" xml:space="preserve">
+    <value>Change Field of View</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeFirstScene" xml:space="preserve">
+    <value>Change First Scene</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangeHorizonCorrection" xml:space="preserve">
+    <value>Change Horizon Correction</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeLinkMode" xml:space="preserve">
+    <value>Change Link Mode</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Undo_ChangeLinkTarget" xml:space="preserve">
+    <value>Change Link Target</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Undo_ChangeLookLimit" xml:space="preserve">
+    <value>Change Look Limit</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeMarkerIcon" xml:space="preserve">
+    <value>Change Marker Icon</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Undo_ChangeMarkerTheme" xml:space="preserve">
+    <value>Change Marker Theme</value>
+    <comment>TourDefaults.cs</comment>
+  </data>
+  <data name="Undo_ChangePanoramaCoverage" xml:space="preserve">
+    <value>Change Panorama Coverage</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_ChangeViewerBackground" xml:space="preserve">
+    <value>Change Viewer Background</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Undo_ChangeViewerControls" xml:space="preserve">
+    <value>Change Viewer Controls</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Undo_ChangeViewerDebugging" xml:space="preserve">
+    <value>Change Viewer Debugging</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Undo_ChangeViewerInteraction" xml:space="preserve">
+    <value>Change Viewer Interaction</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Undo_ChangeViewerTransitions" xml:space="preserve">
+    <value>Change Viewer Transitions</value>
+    <comment>TourViewerOptions.cs</comment>
+  </data>
+  <data name="Undo_ChangeZoomLimit" xml:space="preserve">
+    <value>Change Zoom Limit</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_DeleteMarker" xml:space="preserve">
+    <value>Delete Marker</value>
+    <comment>Actions.cs</comment>
+  </data>
+  <data name="Undo_EditAttachmentLabel" xml:space="preserve">
+    <value>Edit Attachment Label</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Undo_EditLinkLabel" xml:space="preserve">
+    <value>Edit Link Label</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Undo_EditLinkURL" xml:space="preserve">
+    <value>Edit Link URL</value>
+    <comment>LinkMarker.cs</comment>
+  </data>
+  <data name="Undo_EditMarkerLabel" xml:space="preserve">
+    <value>Edit Marker Label</value>
+    <comment>SceneMarker.cs</comment>
+  </data>
+  <data name="Undo_EditMarkerText" xml:space="preserve">
+    <value>Edit Marker Text</value>
+    <comment>InfoMarker.cs</comment>
+  </data>
+  <data name="Undo_EditProjectSettings" xml:space="preserve">
+    <value>Edit Project Settings</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_EditSceneAuthor" xml:space="preserve">
+    <value>Edit Scene Author</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_EditSceneDescription" xml:space="preserve">
+    <value>Edit Scene Description</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_EditSceneTitle" xml:space="preserve">
+    <value>Edit Scene Title</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_EditTourAuthor" xml:space="preserve">
+    <value>Edit Tour Author</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Undo_EditTourTitle" xml:space="preserve">
+    <value>Edit Tour Title</value>
+    <comment>TourInfo.cs</comment>
+  </data>
+  <data name="Undo_ImportMarkerIcon" xml:space="preserve">
+    <value>Import Marker Icon</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_MoveInitialView" xml:space="preserve">
+    <value>Move Initial View</value>
+    <comment>Scene.cs</comment>
+  </data>
+  <data name="Undo_MoveMarker" xml:space="preserve">
+    <value>Move Marker</value>
+    <comment>MarkerBase.cs</comment>
+  </data>
+  <data name="Undo_MoveScene" xml:space="preserve">
+    <value>Move Scene</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Undo_RemoveMarkerIcon" xml:space="preserve">
+    <value>Remove Marker Icon</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_RemoveScene" xml:space="preserve">
+    <value>Remove Scene</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Undo_RenameMarkerIcon" xml:space="preserve">
+    <value>Rename Marker Icon</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_RenameScene" xml:space="preserve">
+    <value>Rename Scene</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="Undo_ReplaceSceneImage" xml:space="preserve">
+    <value>Replace Scene Image</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="UndoFailed" xml:space="preserve">
+    <value>Undo failed</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="UndoHistoryStep" xml:space="preserve">
+    <value>{0, plural, one {Undo history: # step} other {Undo history: # steps}}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="UndoHistoryStepToRedo" xml:space="preserve">
+    <value>{0, plural, one {Undo history: # step · {1} to redo} other {Undo history: # steps · {1} to redo}}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="UnsavedChanges" xml:space="preserve">
+    <value>Unsaved changes</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="UntitledTour" xml:space="preserve">
+    <value>Untitled Tour</value>
+    <comment>SceneListViewModel.cs, TourInfo.cs</comment>
+  </data>
+  <data name="UpTo2048PxWide" xml:space="preserve">
+    <value>Up to 2048 px wide</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="UpTo4096PxWide" xml:space="preserve">
+    <value>Up to 4096 px wide</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="UpTo8192PxWide" xml:space="preserve">
+    <value>Up to 8192 px wide</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="UseAnImageOfYourOwnAs" xml:space="preserve">
+    <value>Use an image of your own as this marker's icon</value>
+    <comment>MarkerIconCellFactory.cs</comment>
+  </data>
+  <data name="UseAnyIconFromTheFluentMaterial" xml:space="preserve">
+    <value>Use any icon from the Fluent, Material, Tabler or Iconoir sets</value>
+    <comment>MarkerIconCellFactory.cs</comment>
+  </data>
+  <data name="UsedByMarker" xml:space="preserve">
+    <value>{0, plural, one {Used by # marker} other {Used by # markers}}</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="ValueDefault" xml:space="preserve">
+    <value>default</value>
+    <comment>ResetToDefault.cs</comment>
+  </data>
+  <data name="ValueOff" xml:space="preserve">
+    <value>off</value>
+    <comment>ResetToDefault.cs</comment>
+  </data>
+  <data name="ValueOn" xml:space="preserve">
+    <value>on</value>
+    <comment>ResetToDefault.cs</comment>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Version {0}</value>
+    <comment>AboutDialog.cs</comment>
+  </data>
+  <data name="Viewer" xml:space="preserve">
+    <value>Viewer</value>
+    <comment>ProjectSettingsDialog.cs</comment>
+  </data>
+  <data name="VisitorsDownloadOnlyThePartTheyLook" xml:space="preserve">
+    <value>Visitors download only the part they look at, at the detail they need. Much faster for large panoramas; the export takes longer and writes many small files.</value>
+    <comment>ExportDialog.cs</comment>
+  </data>
+  <data name="WebLink" xml:space="preserve">
+    <value>Web Link</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="WebLinkPlaceholder" xml:space="preserve">
+    <value>Web link</value>
+    <comment>SceneTreeNodes.cs</comment>
+  </data>
+  <data name="WindowTitle" xml:space="preserve">
+    <value>{0}{1} — Zenkei</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="WindowTitleUntitled" xml:space="preserve">
+    <value>Untitled{0} — Zenkei</value>
+    <comment>MainWindowViewModel.cs</comment>
+  </data>
+  <data name="YAMLTourFile" xml:space="preserve">
+    <value>YAML Tour File</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="YAMLTourFileLegacy" xml:space="preserve">
+    <value>YAML Tour File (legacy)</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="Yaw" xml:space="preserve">
+    <value>Yaw</value>
+    <comment>YawPitchControl.axaml</comment>
+  </data>
+  <data name="Zenkei" xml:space="preserve">
+    <value>Zenkei</value>
+    <comment>AboutDialog.cs</comment>
+  </data>
+  <data name="ZenkeiProject" xml:space="preserve">
+    <value>Zenkei Project</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="ZenkeiProjectZkp" xml:space="preserve">
+    <value>Zenkei Project (.zkp)</value>
+    <comment>MainWindow.axaml.cs</comment>
+  </data>
+  <data name="ZoomFactor" xml:space="preserve">
+    <value>×{0}</value>
+    <comment>PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="ZoomFit" xml:space="preserve">
+    <value>Fit</value>
+    <comment>PanoramaEditorView.axaml, PanoramaEditorViewModel.cs</comment>
+  </data>
+</root>

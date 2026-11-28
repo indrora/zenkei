@@ -6,6 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>zenkei</AssemblyName>
     <RootNamespace>Zenkei</RootNamespace>
+    <!-- Resources/Strings.resx is English; translations are Strings.<culture>.resx beside it. -->
+    <NeutralLanguage>en</NeutralLanguage>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\zenkei.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
@@ -54,6 +56,8 @@
     <PackageReference Include="Dock.Avalonia.Themes.Fluent" Version="12.2.0" />
     <PackageReference Include="Dock.Model.Mvvm" Version="12.2.0" />
     <PackageReference Include="FluentIcons.Avalonia" Version="2.1.345" />
+    <PackageReference Include="ResXLocalization.Avalonia" Version="2.0.0" />
+    <PackageReference Include="ResXLocalization.MessageFormat" Version="2.0.0" />
     <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
