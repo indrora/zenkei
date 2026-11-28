@@ -258,6 +258,15 @@ public static class PannellumExporter
             jw.WriteNumber("pitch", Round(initPitch));
             jw.WriteNumber("hfov", scene.HFov ?? doc.Default.HFov);
 
+            // Optional per-scene viewer settings; the YAML keys are Pannellum's own names.
+            if (!string.IsNullOrWhiteSpace(scene.Author))
+                jw.WriteString("author", scene.Author);
+            foreach (var (key, get, _) in TourYamlSerializer.ViewerNumbers)
+                if (get(scene) is { } number)
+                    jw.WriteNumber(key, number);
+            if (scene.Compass)
+                jw.WriteBoolean("compass", true);
+
             if (scene.Markers.Count > 0)
             {
                 jw.WriteStartArray("hotSpots");

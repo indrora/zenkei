@@ -87,6 +87,15 @@ public static class TourYamlSerializer
 
             sceneMap.Add("initial", FlowSeq(NumNode(scene.Initial.Yaw), NumNode(scene.Initial.Pitch)));
 
+            // Optional viewer settings: written only when set.
+            if (!string.IsNullOrEmpty(scene.Author))
+                sceneMap.Add("author", scene.Author);
+            foreach (var (key, get, _) in ViewerNumbers)
+                if (get(scene) is { } number)
+                    sceneMap.Add(key, NumNode(number));
+            if (scene.Compass)
+                sceneMap.Add("compass", "true");
+
             if (scene.Markers.Count > 0)
             {
                 var markersSeq = new YamlSequenceNode();
@@ -177,6 +186,12 @@ public static class TourYamlSerializer
         if (TryGetDouble(node, "hfov", out var hfov))
             scene.HFov = hfov;
 
+        scene.Author = GetString(node, "author");
+        foreach (var (key, _, set) in ViewerNumbers)
+            if (TryGetDouble(node, key, out var number))
+                set(scene, number);
+        scene.Compass = GetBool(node, "compass");
+
         if (TryGetSequence(node, "initial", out var initialSeq) && initialSeq.Children.Count >= 2)
         {
             scene.Initial = new YawPitch(
@@ -196,6 +211,26 @@ public static class TourYamlSerializer
 
         return scene;
     }
+
+    /// <summary>
+    /// The optional numeric viewer settings of a scene: YAML key (the same name
+    /// Pannellum uses), getter and setter.  One table drives both reading and writing,
+    /// and the exporter, so a setting cannot be saved but not loaded.
+    /// </summary>
+    internal static readonly (string Key, Func<Scene, double?> Get, Action<Scene, double?> Set)[] ViewerNumbers =
+    [
+        ("minHfov",                   s => s.MinHFov,                   (s, v) => s.MinHFov = v),
+        ("maxHfov",                   s => s.MaxHFov,                   (s, v) => s.MaxHFov = v),
+        ("minYaw",                    s => s.MinYaw,                    (s, v) => s.MinYaw = v),
+        ("maxYaw",                    s => s.MaxYaw,                    (s, v) => s.MaxYaw = v),
+        ("minPitch",                  s => s.MinPitch,                  (s, v) => s.MinPitch = v),
+        ("maxPitch",                  s => s.MaxPitch,                  (s, v) => s.MaxPitch = v),
+        ("autoRotate",                s => s.AutoRotate,                (s, v) => s.AutoRotate = v),
+        ("autoRotateInactivityDelay", s => s.AutoRotateInactivityDelay, (s, v) => s.AutoRotateInactivityDelay = v),
+        ("northOffset",               s => s.NorthOffset,               (s, v) => s.NorthOffset = v),
+        ("horizonPitch",              s => s.HorizonPitch,              (s, v) => s.HorizonPitch = v),
+        ("horizonRoll",               s => s.HorizonRoll,               (s, v) => s.HorizonRoll = v),
+    ];
 
     private static MarkerBase ParseMarker(YamlMappingNode node)
     {

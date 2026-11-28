@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Runtime.CompilerServices;
 using Zenkei.Editing;
 using Zenkei.Models.Markers;
@@ -99,6 +100,103 @@ public class Scene : INotifyPropertyChanged
     [Undoable("Change Field of View")]
     [Category("View"), Description("Horizontal field of view in degrees (overrides tour default)")]
     public double? HFov { get => _hFov; set { _hFov = value; OnPropertyChanged(); } }
+
+    // ── Viewer behaviour (Pannellum per-scene settings) ────────────────────────
+    // All optional: null / false means "leave the viewer's default", and nothing is
+    // written to the project file or the exported tour for it.  Angles are in the
+    // viewer's own convention: yaw −180…180 (0 = image centre), pitch −90 (down) … 90 (up).
+
+    private string? _author;
+    [Undoable("Edit Scene Author")]
+    [Category("Scene"), Description("Credit shown with the scene title in the tour (e.g. the photographer)")]
+    public string? Author { get => _author; set { _author = value; OnPropertyChanged(); } }
+
+    private double? _minHFov;
+    [Degrees, Range(1.0, 170.0)]
+    [Undoable("Change Zoom Limit")]
+    [DisplayName("Narrowest View")]
+    [Category("View Limits"), Description("Smallest field of view visitors can zoom in to (viewer default: 50°)")]
+    public double? MinHFov { get => _minHFov; set { _minHFov = value; OnPropertyChanged(); } }
+
+    private double? _maxHFov;
+    [Degrees, Range(1.0, 170.0)]
+    [Undoable("Change Zoom Limit")]
+    [DisplayName("Widest View")]
+    [Category("View Limits"), Description("Largest field of view visitors can zoom out to (viewer default: 120°)")]
+    public double? MaxHFov { get => _maxHFov; set { _maxHFov = value; OnPropertyChanged(); } }
+
+    private double? _minYaw;
+    [Degrees, Range(-180.0, 180.0)]
+    [Undoable("Change Look Limit")]
+    [DisplayName("Leftmost Yaw")]
+    [Category("View Limits"), Description("How far left visitors can turn; empty for a full circle")]
+    public double? MinYaw { get => _minYaw; set { _minYaw = value; OnPropertyChanged(); } }
+
+    private double? _maxYaw;
+    [Degrees, Range(-180.0, 180.0)]
+    [Undoable("Change Look Limit")]
+    [DisplayName("Rightmost Yaw")]
+    [Category("View Limits"), Description("How far right visitors can turn; empty for a full circle")]
+    public double? MaxYaw { get => _maxYaw; set { _maxYaw = value; OnPropertyChanged(); } }
+
+    private double? _minPitch;
+    [Degrees, Range(-90.0, 90.0)]
+    [Undoable("Change Look Limit")]
+    [DisplayName("Lowest Pitch")]
+    [Category("View Limits"), Description("How far down visitors can look (−90° is straight down)")]
+    public double? MinPitch { get => _minPitch; set { _minPitch = value; OnPropertyChanged(); } }
+
+    private double? _maxPitch;
+    [Degrees, Range(-90.0, 90.0)]
+    [Undoable("Change Look Limit")]
+    [DisplayName("Highest Pitch")]
+    [Category("View Limits"), Description("How far up visitors can look (90° is straight up)")]
+    public double? MaxPitch { get => _maxPitch; set { _maxPitch = value; OnPropertyChanged(); } }
+
+    private double? _autoRotate;
+    [Unit("°/s"), Range(-90.0, 90.0)]
+    [Undoable("Change Auto-Rotate")]
+    [DisplayName("Auto-Rotate Speed")]
+    [Category("Motion"), Description("Turns the view by itself at this speed; positive turns left, negative right, empty for off")]
+    public double? AutoRotate { get => _autoRotate; set { _autoRotate = value; OnPropertyChanged(); } }
+
+    private double? _autoRotateInactivityDelay;
+    [Unit("ms"), Range(0.0, 3_600_000.0)]
+    [Undoable("Change Auto-Rotate")]
+    [DisplayName("Resume After")]
+    [Category("Motion"), Description("Start rotating again this long after the visitor stops interacting; empty = never resume")]
+    public double? AutoRotateInactivityDelay
+    {
+        get => _autoRotateInactivityDelay;
+        set { _autoRotateInactivityDelay = value; OnPropertyChanged(); }
+    }
+
+    private bool _compass;
+    [Undoable("Change Compass", Coalesce = false)]
+    [DisplayName("Show Compass")]
+    [Category("Compass"), Description("Show a compass in the viewer")]
+    public bool Compass { get => _compass; set { _compass = value; OnPropertyChanged(); } }
+
+    private double? _northOffset;
+    [Degrees, Range(-180.0, 180.0)]
+    [Undoable("Change Compass")]
+    [DisplayName("North Offset")]
+    [Category("Compass"), Description("Yaw of the image centre measured from north, so the compass points the right way")]
+    public double? NorthOffset { get => _northOffset; set { _northOffset = value; OnPropertyChanged(); } }
+
+    private double? _horizonPitch;
+    [Degrees, Range(-90.0, 90.0)]
+    [Undoable("Change Horizon Correction")]
+    [DisplayName("Horizon Pitch")]
+    [Category("Horizon"), Description("Corrects a panorama whose horizon is tilted forwards or backwards")]
+    public double? HorizonPitch { get => _horizonPitch; set { _horizonPitch = value; OnPropertyChanged(); } }
+
+    private double? _horizonRoll;
+    [Degrees, Range(-180.0, 180.0)]
+    [Undoable("Change Horizon Correction")]
+    [DisplayName("Horizon Roll")]
+    [Category("Horizon"), Description("Corrects a panorama whose horizon is rolled to one side")]
+    public double? HorizonRoll { get => _horizonRoll; set { _horizonRoll = value; OnPropertyChanged(); } }
 
     // Get-only: the tree, the canvas and the undo tracker subscribe to this instance,
     // so it must never be swapped for another collection.
