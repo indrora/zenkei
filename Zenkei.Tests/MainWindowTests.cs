@@ -55,7 +55,7 @@ public class MainWindowTests
         var dir = Environment.GetEnvironmentVariable(ArtifactsVariable);
         if (string.IsNullOrWhiteSpace(dir)) return;
         Directory.CreateDirectory(dir);
-        frame.Save(Path.Combine(dir, name + ".png"));
+        frame.Save(Path.Combine(dir, name + ".png"), Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }
 
     [AvaloniaFact]

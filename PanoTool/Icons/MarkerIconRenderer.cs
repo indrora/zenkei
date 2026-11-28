@@ -87,7 +87,7 @@ public static class MarkerIconRenderer
             DrawGlyph(context, icon, pixelSize);
 
         using var stream = new MemoryStream();
-        target.Save(stream);
+        target.Save(stream, PngBitmapEncoderOptions.Default);
         return stream.ToArray();
     }
 

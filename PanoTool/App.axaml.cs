@@ -74,7 +74,7 @@ public partial class App : Application
                     var px = new PixelSize((int)win.Bounds.Width, (int)win.Bounds.Height);
                     using var rtb = new RenderTargetBitmap(px, new Vector(96, 96));
                     rtb.Render(win);
-                    rtb.Save(snapPath);
+                    rtb.Save(snapPath, PngBitmapEncoderOptions.Default);
                     desktop.Shutdown();
                 }, DispatcherPriority.Background);
             }

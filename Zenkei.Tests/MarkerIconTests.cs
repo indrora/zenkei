@@ -136,7 +136,7 @@ public partial class MarkerIconTests
         }
 
         using var stream = new MemoryStream();
-        sheet.Save(stream);
+        sheet.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         var dir = Environment.GetEnvironmentVariable("ZENKEI_TEST_ARTIFACTS");
         if (!string.IsNullOrWhiteSpace(dir))
         {
