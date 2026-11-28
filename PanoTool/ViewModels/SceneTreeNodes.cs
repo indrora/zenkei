@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
-using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -11,84 +10,20 @@ using Zenkei.Models.Markers;
 namespace Zenkei.ViewModels;
 
 /// <summary>
-/// Abstract base for all VS-style solution-explorer tree nodes
-/// displayed in the scene panel TreeView.
+/// Base for the rows of the Explorer tree: scenes at the top level, each scene's
+/// markers beneath it.  (The tour itself is the panel header, not a tree row.)
 /// </summary>
 public abstract class SceneTreeNode : ObservableObject
 {
-    /// Short icon glyph rendered before the label.
-    public abstract string Icon  { get; }
     public abstract string Label { get; }
+
     /// Non-null for expandable nodes; null for leaves (TreeView omits the expand arrow).
     public virtual ObservableCollection<SceneTreeNode>? Children => null;
-    // Helpers used by the tree selection handler.
-    public virtual Scene?      RelatedScene  => null;
-    public virtual MarkerBase? RelatedMarker => null;
-}
-
-// ── Root: the tour ─────────────────────────────────────────────────────────────
-
-/// <summary>Top-level project node that shows the tour title.</summary>
-public sealed class TourRootNode : SceneTreeNode
-{
-    private readonly TourDocument _doc;
-    public override string Icon  => "◆";
-    public override string Label => _doc.Information.Title is { Length: > 0 } t ? t : "Untitled Tour";
-    public override ObservableCollection<SceneTreeNode> Children { get; } = [];
-
-    public TourRootNode(TourDocument doc)
-    {
-        _doc = doc;
-        // Refresh label when the tour title is edited via the Properties panel.
-        if (doc.Information is INotifyPropertyChanged inpc)
-            inpc.PropertyChanged += (_, e) =>
-            {
-                if (e.PropertyName == nameof(TourInfo.Title))
-                    OnPropertyChanged(nameof(Label));
-            };
-    }
-}
-
-// ── "Scenes" folder ────────────────────────────────────────────────────────────
-
-/// <summary>"Scenes (N)" container node directly under the tour root.</summary>
-public sealed class ScenesFolderNode : SceneTreeNode
-{
-    public override string Icon  => "";
-    public override string Label => $"Scenes ({Children.Count})";
-    public override ObservableCollection<SceneTreeNode> Children { get; } = [];
-
-    public void AddScene(SceneItemNode node) => InsertScene(Children.Count, node);
-
-    /// Inserts a scene node at <paramref name="index"/> (clamped), e.g. when undo restores a scene.
-    public void InsertScene(int index, SceneItemNode node)
-    {
-        Children.Insert(Math.Clamp(index, 0, Children.Count), node);
-        OnPropertyChanged(nameof(Label));
-    }
-
-    /// Moves a scene node to <paramref name="newIndex"/>; no-op if either position is invalid.
-    public void MoveScene(SceneItemNode node, int newIndex)
-    {
-        var index = Children.IndexOf(node);
-        if (index < 0 || newIndex < 0 || newIndex >= Children.Count || index == newIndex) return;
-        Children.Move(index, newIndex);
-    }
-
-    public void RemoveScene(SceneItemNode node)
-    {
-        Children.Remove(node);
-        OnPropertyChanged(nameof(Label));
-    }
-
-    /// Finds the tree node for a given scene, or null.
-    public SceneItemNode? Find(Scene scene) =>
-        Children.OfType<SceneItemNode>().FirstOrDefault(n => n.Scene == scene);
 }
 
 // ── Scene item ─────────────────────────────────────────────────────────────────
 
-/// <summary>One scene entry, expandable to its image file and marker list.</summary>
+/// <summary>One scene row: thumbnail, ID and title; expandable to its markers.</summary>
 public sealed class SceneItemNode : SceneTreeNode
 {
     public Scene Scene { get; }
@@ -96,11 +31,15 @@ public sealed class SceneItemNode : SceneTreeNode
     private readonly SceneListViewModel _list;
     private readonly TourDefaults _defaults;
 
-    public override string Icon => ""; // rendered as thumbnail in AXAML
+    /// The scene ID — what links and the editor tab refer to.
+    public override string Label => Scene.Id;
 
-    // Manual override because [ObservableProperty] cannot produce an override accessor.
-    private string _label;
-    public override string Label => _label;
+    /// The human title, or "" when it would only repeat the ID (the default for a
+    /// freshly imported image) — the row then shows the ID alone.
+    public string Title =>
+        string.IsNullOrWhiteSpace(Scene.Title) || Scene.Title == Scene.Id ? "" : Scene.Title;
+
+    public bool HasTitle => Title.Length > 0;
 
     /// Scene thumbnail decoded from BitmapCache; null until RefreshThumbnails() is called.
     private Bitmap? _thumbnail;
@@ -113,27 +52,27 @@ public sealed class SceneItemNode : SceneTreeNode
     /// Called by SceneListViewModel to push a freshly-decoded bitmap.
     internal void SetThumbnail(Bitmap? bmp) => Thumbnail = bmp;
 
+    /// True for the scene the exported tour opens on.
     public bool IsDefaultScene => _defaults.FirstScene == Scene.Id;
 
+    /// The scene's markers, in document order.
     public override ObservableCollection<SceneTreeNode> Children { get; } = [];
-    public override Scene? RelatedScene => Scene;
 
     // ── Context-menu commands ─────────────────────────────────────────────────
-    public IRelayCommand RenameCommand     { get; }
-    public IRelayCommand ChangeImageCommand { get; }
-    public IRelayCommand RemoveCommand     { get; }
+    public IRelayCommand RenameCommand        { get; }
+    public IRelayCommand ChangeImageCommand   { get; }
+    public IRelayCommand SetAsFirstCommand    { get; }
+    public IRelayCommand MoveUpCommand        { get; }
+    public IRelayCommand MoveDownCommand      { get; }
+    public IRelayCommand RemoveCommand        { get; }
 
     public SceneItemNode(Scene scene, SceneListViewModel list, TourDefaults defaults)
     {
-        Scene    = scene;
-        _list    = list;
+        Scene     = scene;
+        _list     = list;
         _defaults = defaults;
-        _label   = scene.Id;
-        defaults.PropertyChanged += OnDefaultsChanged;
-        scene.PropertyChanged  += OnScenePropertyChanged;
-
-        // Only markers are direct children; InitialPovNode and ImageFileNode
-        // are no longer shown in the tree (their data is in the scene Properties).
+        defaults.PropertyChanged        += OnDefaultsChanged;
+        scene.PropertyChanged           += OnScenePropertyChanged;
         scene.Markers.CollectionChanged += OnMarkersChanged;
 
         foreach (var m in scene.Markers)
@@ -141,6 +80,9 @@ public sealed class SceneItemNode : SceneTreeNode
 
         RenameCommand      = new AsyncRelayCommand(() => list.RenameSceneAsync(scene));
         ChangeImageCommand = new AsyncRelayCommand(() => list.ChangeSceneImageAsync(scene));
+        SetAsFirstCommand  = new RelayCommand(() => list.SetFirstScene(scene), () => !IsDefaultScene);
+        MoveUpCommand      = new RelayCommand(() => list.MoveSceneBy(scene, -1));
+        MoveDownCommand    = new RelayCommand(() => list.MoveSceneBy(scene, +1));
         RemoveCommand      = new RelayCommand(() => list.RemoveSceneFor(scene));
     }
 
@@ -157,25 +99,40 @@ public sealed class SceneItemNode : SceneTreeNode
             mn.Detach();
     }
 
-    /// Called by SceneListViewModel after a rename to keep the label current.
-    public void RefreshLabel()
+    /// Called by SceneListViewModel after a rename to keep the row current.
+    public void RefreshLabel() => RefreshIdentity();
+
+    // ID, title and "first scene" all depend on the scene ID.
+    private void RefreshIdentity()
     {
-        _label = Scene.Id;
         OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(HasTitle));
+        OnPropertyChanged(nameof(IsDefaultScene));
+        SetAsFirstCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnDefaultsChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnDefaultsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(TourDefaults.FirstScene))
-            OnPropertyChanged(nameof(IsDefaultScene));
+        if (e.PropertyName != nameof(TourDefaults.FirstScene)) return;
+        OnPropertyChanged(nameof(IsDefaultScene));
+        SetAsFirstCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnScenePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnScenePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // When the scene's image changes, clear the stale thumbnail immediately.
-        // SceneListViewModel will push a new one after importing the replacement.
-        if (e.PropertyName == nameof(Scene.Image))
-            Thumbnail = null;
+        switch (e.PropertyName)
+        {
+            case nameof(Scene.Image):
+                // The old thumbnail is stale; SceneListViewModel pushes a new one after
+                // importing the replacement.
+                Thumbnail = null;
+                break;
+            case nameof(Scene.Id):
+            case nameof(Scene.Title):
+                RefreshIdentity();
+                break;
+        }
     }
 
     private void OnMarkersChanged(object? sender, NotifyCollectionChangedEventArgs e)
@@ -206,7 +163,7 @@ public sealed class SceneItemNode : SceneTreeNode
                 break;
 
             default:
-                // Replace (marker type switch), Reset, Move — full rebuild.
+                // Replace, Reset, Move — full rebuild.
                 foreach (var mn in Children.OfType<MarkerItemNode>().ToList())
                 {
                     Children.Remove(mn);
@@ -219,63 +176,19 @@ public sealed class SceneItemNode : SceneTreeNode
     }
 }
 
-// ── Initial POV synthetic node ─────────────────────────────────────────────────
-
-/// <summary>
-/// Synthetic leaf representing the scene's initial viewpoint.
-/// Selecting it shows only Yaw/Pitch via InitialViewSubject.
-/// Not serialised as a YAML marker.
-/// </summary>
-public sealed class InitialPovNode : SceneTreeNode
-{
-    private readonly Scene _scene;
-    public override string Icon  => "◎";
-    public override string Label => "Initial POV";
-    public override Scene? RelatedScene => _scene;
-    public InitialPovNode(Scene scene) => _scene = scene;
-}
-
-// ── Image file item ────────────────────────────────────────────────────────────
-
-/// <summary>Leaf node showing the scene's image filename.</summary>
-public sealed class ImageFileNode : SceneTreeNode
-{
-    private readonly Scene _scene;
-    private string _label;
-
-    public override string Icon => "▣";
-    public override string Label => _label;
-    public override Scene? RelatedScene => _scene;
-
-    // ── Context-menu command ──────────────────────────────────────────────────
-    public IRelayCommand ChangeImageCommand { get; }
-
-    public ImageFileNode(Scene scene, SceneListViewModel list)
-    {
-        _scene = scene;
-        _label = GetFilename();
-        ChangeImageCommand = new AsyncRelayCommand(() => list.ChangeSceneImageAsync(scene));
-    }
-
-    public void RefreshLabel()
-    {
-        _label = GetFilename();
-        OnPropertyChanged(nameof(Label));
-    }
-
-    private string GetFilename() =>
-        string.IsNullOrEmpty(_scene.Image) ? "(no image)" : Path.GetFileName(_scene.Image);
-}
-
 // ── Marker item ────────────────────────────────────────────────────────────────
 
-/// <summary>Leaf node for one marker; icon and colour reflect the marker type.</summary>
+/// <summary>
+/// Leaf row for one marker.  The badge (drawn by MarkerIconView from
+/// <see cref="MarkerType"/> / <see cref="IconName"/>) says what kind of marker it is,
+/// so the label carries only what the badge cannot: the text, target or address.
+/// </summary>
 public sealed class MarkerItemNode : SceneTreeNode
 {
-    public  MarkerBase Marker { get; }
-    private readonly Scene _scene;
+    public MarkerBase Marker { get; }
 
-    public override string Icon => ""; // rendered as a MarkerIconView badge in AXAML
+    /// The scene this marker belongs to.
+    public Scene Scene { get; }
 
     /// Serialised marker type ("info", "scene", "link") — colours the badge.
     public string MarkerType => Marker.Type;
@@ -285,14 +198,31 @@ public sealed class MarkerItemNode : SceneTreeNode
 
     public override string Label => Marker switch
     {
-        InfoMarker  im => Trunc(im.Text  ?? "", 40),
-        SceneMarker sm => $"→ {sm.TargetScene}",
-        LinkMarker  lm => $"↗ {TruncUrl(lm.Url ?? "")}",
+        InfoMarker  im => OrPlaceholder(Trunc(FirstLine(im.Text), 48), "(no text)"),
+        SceneMarker sm => OrPlaceholder(sm.TargetScene,                "(no target scene)"),
+        LinkMarker  lm => OrPlaceholder(HostOf(lm.Url),                "(no address)"),
         _              => "Marker"
     };
 
-    public override Scene?      RelatedScene  => _scene;
-    public override MarkerBase? RelatedMarker => Marker;
+    /// True while the label is a "(nothing set yet)" placeholder, shown dimmed.
+    public bool IsPlaceholder => Marker switch
+    {
+        InfoMarker  im => string.IsNullOrWhiteSpace(im.Text),
+        SceneMarker sm => string.IsNullOrWhiteSpace(sm.TargetScene),
+        LinkMarker  lm => string.IsNullOrWhiteSpace(lm.Url),
+        _              => false
+    };
+
+    /// Full, untruncated detail for the row's tooltip.
+    public string Detail => Marker switch
+    {
+        InfoMarker  im => OrPlaceholder(im.Text, "Info marker"),
+        SceneMarker sm => string.IsNullOrWhiteSpace(sm.Text)
+            ? $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}"
+            : $"Link to scene: {OrPlaceholder(sm.TargetScene, "(none)")}\n{sm.Text}",
+        LinkMarker  lm => OrPlaceholder(lm.Url, "Web link"),
+        _              => "Marker"
+    };
 
     // ── Context-menu command ──────────────────────────────────────────────────
     public IRelayCommand DeleteCommand { get; }
@@ -300,9 +230,9 @@ public sealed class MarkerItemNode : SceneTreeNode
     public MarkerItemNode(MarkerBase marker, Scene scene, SceneListViewModel list)
     {
         Marker = marker;
-        _scene = scene;
+        Scene  = scene;
         DeleteCommand = new RelayCommand(() => list.DeleteMarker(marker, scene));
-        // The label is derived from the marker's text / target / URL: follow edits
+        // The row is derived from the marker's text / target / URL / icon: follow edits
         // (including undo/redo) so the tree never shows a stale description.
         marker.PropertyChanged += OnMarkerPropertyChanged;
     }
@@ -317,14 +247,29 @@ public sealed class MarkerItemNode : SceneTreeNode
         if (e.PropertyName == nameof(MarkerBase.Marker))
             OnPropertyChanged(nameof(IconName));
         OnPropertyChanged(nameof(Label));
+        OnPropertyChanged(nameof(IsPlaceholder));
+        OnPropertyChanged(nameof(Detail));
+    }
+
+    private static string OrPlaceholder(string? value, string placeholder) =>
+        string.IsNullOrWhiteSpace(value) ? placeholder : value;
+
+    private static string FirstLine(string? s)
+    {
+        if (string.IsNullOrEmpty(s)) return "";
+        var end = s.IndexOfAny(['\r', '\n']);
+        return (end < 0 ? s : s[..end]).Trim();
     }
 
     private static string Trunc(string s, int max) =>
         s.Length <= max ? s : s[..(max - 1)] + "…";
 
-    private static string TruncUrl(string url)
+    /// The host of a URL (what a reader recognises), or the raw text if it is not one.
+    private static string HostOf(string? url)
     {
-        try { return new Uri(url).Host; }
-        catch { return Trunc(url, 40); }
+        if (string.IsNullOrWhiteSpace(url)) return "";
+        return Uri.TryCreate(url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host)
+            ? uri.Host
+            : Trunc(url.Trim(), 48);
     }
 }

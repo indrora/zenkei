@@ -12,8 +12,9 @@ using Zenkei.Storage;
 namespace Zenkei.ViewModels;
 
 /// <summary>
-/// Left dock tool — shows the VS-style scene explorer tree with add / remove.
-/// Selection changes are observable so PropertiesViewModel can follow them.
+/// Left dock tool — the Explorer.  Its header is the tour (title, scene count; click
+/// to edit tour properties) and below it is a two-level tree: scenes, each expandable
+/// to its markers.  Selection changes are pushed to PropertiesViewModel.
 ///
 /// This class owns the scene list: every structural edit (add, remove, reorder,
 /// replace image) is expressed with the primitives in the "Scene primitives" region
@@ -24,8 +25,9 @@ public partial class SceneListViewModel : Tool
     private static readonly string[] ImagePatterns = ["*.jpg", "*.jpeg", "*.png", "*.webp"];
 
     private readonly MainWindowViewModel _main;
-    private ScenesFolderNode? _scenesFolder;
     private TourSubject? _tourSubject;
+    // Document whose title the header is currently following.
+    private TourDocument? _headerDoc;
     // Guard against SelectedScene ↔ SelectedTreeNode sync loops.
     private bool _syncingTreeScene;
 
@@ -33,7 +35,8 @@ public partial class SceneListViewModel : Tool
     /// list after every structural change (see <see cref="SyncSceneDictionary"/>).
     public ObservableCollection<Scene> Scenes { get; } = [];
 
-    /// Single-element list containing the TourRootNode; bound to TreeView.ItemsSource.
+    /// One <see cref="SceneItemNode"/> per scene, index-aligned with <see cref="Scenes"/>;
+    /// bound to TreeView.ItemsSource.
     public ObservableCollection<SceneTreeNode> TreeNodes { get; } = [];
 
     [ObservableProperty]
@@ -62,6 +65,54 @@ public partial class SceneListViewModel : Tool
         CanClose = false;
         CanPin = true;
         CanFloat = true;
+
+        Scenes.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(SceneSummary));
+            OnPropertyChanged(nameof(HasScenes));
+        };
+
+        // The header is highlighted while the tour is what Properties shows, however
+        // that came about (header click, or something else replacing it).
+        _main.Properties.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PropertiesViewModel.Subject))
+                OnPropertyChanged(nameof(IsTourSelected));
+        };
+    }
+
+    // ── Header: the tour ──────────────────────────────────────────────────────
+
+    /// Tour title for the panel header.
+    public string TourTitle =>
+        _main.Document.Information.Title is { Length: > 0 } title ? title : "Untitled Tour";
+
+    /// "3 scenes" caption under the title.
+    public string SceneSummary => Scenes.Count switch
+    {
+        0 => "No scenes",
+        1 => "1 scene",
+        var n => $"{n} scenes",
+    };
+
+    public bool HasScenes => Scenes.Count > 0;
+
+    /// True while the Properties panel is showing the tour's own settings.
+    public bool IsTourSelected => _main.Properties.Subject is TourSubject;
+
+    /// <summary>Header click: show the tour's title, author and defaults in Properties.</summary>
+    [RelayCommand]
+    private void SelectTour()
+    {
+        _tourSubject ??= new TourSubject(_main.Document);
+        SelectedTreeNode = null; // the header, not a tree row, is now "selected"
+        _main.Properties.SetTourSubject(_tourSubject);
+    }
+
+    private void OnTourInfoChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(TourInfo.Title))
+            OnPropertyChanged(nameof(TourTitle));
     }
 
     // ── Selection ─────────────────────────────────────────────────────────────
@@ -87,8 +138,11 @@ public partial class SceneListViewModel : Tool
             _syncingTreeScene = true;
             try
             {
-                var node = _scenesFolder?.Find(value);
-                if (node != null && SelectedTreeNode != node)
+                // Keep a marker row of this scene selected (canvas ↔ tree agree on the
+                // scene already); otherwise highlight the scene row.
+                var onThisScene = SelectedTreeNode is MarkerItemNode mn && ReferenceEquals(mn.Scene, value);
+                var node = FindNode(value);
+                if (node != null && !onThisScene && SelectedTreeNode != node)
                     SelectedTreeNode = node;
             }
             finally { _syncingTreeScene = false; }
@@ -103,38 +157,22 @@ public partial class SceneListViewModel : Tool
         {
             switch (value)
             {
-                case TourRootNode:
-                    _tourSubject ??= new TourSubject(_main.Document);
-                    _main.Properties.SetTourSubject(_tourSubject);
-                    break;
-
-                case ScenesFolderNode:
-                    _main.Properties.SetScene(null);
-                    break;
-
                 case SceneItemNode sn:
                     SelectedScene = sn.Scene;
                     // Directly update Properties in case SelectedScene didn't change
                     // (OnSelectedSceneChanged is skipped when the value is the same).
+                    _main.GetOrCreateEditor(sn.Scene).SelectedMarker = null;
                     _main.Properties.SetScene(sn.Scene);
                     break;
 
-                case InitialPovNode ipn:
-                    SelectedScene = ipn.RelatedScene;
-                    _main.Properties.SetScene(ipn.RelatedScene);
-                    break;
-
-                case ImageFileNode ifn:
-                    SelectedScene = ifn.RelatedScene;
-                    break;
-
                 case MarkerItemNode mn:
-                    SelectedScene = mn.RelatedScene;
-                    if (mn.RelatedScene != null)
-                    {
-                        var editor = _main.GetOrCreateEditor(mn.RelatedScene);
+                    SelectedScene = mn.Scene;
+                    // Selecting in the editor also moves Properties to the marker.
+                    var editor = _main.GetOrCreateEditor(mn.Scene);
+                    if (ReferenceEquals(editor.SelectedMarker, mn.Marker))
+                        _main.Properties.SetMarker(mn.Marker, mn.Scene);
+                    else
                         editor.SelectedMarker = mn.Marker;
-                    }
                     break;
             }
         }
@@ -207,8 +245,13 @@ public partial class SceneListViewModel : Tool
 
     private void MoveSelectedScene(int direction)
     {
-        var scene = SelectedScene;
-        if (scene == null) return;
+        if (SelectedScene != null)
+            MoveSceneBy(SelectedScene, direction);
+    }
+
+    /// <summary>Moves a scene one place up (-1) or down (+1) in the tour order; one undo step.</summary>
+    internal void MoveSceneBy(Scene scene, int direction)
+    {
         var from = Scenes.IndexOf(scene);
         var to   = from + direction;
         if (from < 0 || to < 0 || to >= Scenes.Count) return;
@@ -231,9 +274,15 @@ public partial class SceneListViewModel : Tool
     [RelayCommand(CanExecute = nameof(HasSelectedScene))]
     private void SetAsFirstScene()
     {
-        // TourDefaults.FirstScene is [Undoable]; the tracker records this assignment.
         if (SelectedScene != null)
-            _main.Document.Default.FirstScene = SelectedScene.Id;
+            SetFirstScene(SelectedScene);
+    }
+
+    /// <summary>Makes <paramref name="scene"/> the one the exported tour opens on.</summary>
+    internal void SetFirstScene(Scene scene)
+    {
+        // TourDefaults.FirstScene is [Undoable]; the tracker records this assignment.
+        _main.Document.Default.FirstScene = scene.Id;
     }
 
     // ── Node action methods (called by tree node commands) ────────────────────
@@ -329,7 +378,7 @@ public partial class SceneListViewModel : Tool
         index = Math.Clamp(index, 0, Scenes.Count);
         Scenes.Insert(index, scene);
         SyncSceneDictionary();
-        _scenesFolder?.InsertScene(index, new SceneItemNode(scene, this, doc.Default));
+        TreeNodes.Insert(Math.Min(index, TreeNodes.Count), new SceneItemNode(scene, this, doc.Default));
         _main.TrackScene(scene);
 
         // Seed the thumbnail immediately so the tree row doesn't stay blank.
@@ -353,12 +402,12 @@ public partial class SceneListViewModel : Tool
             BitmapCache.Invalidate(store.CacheKeyFor(scene.Image));
         }
 
-        var node = _scenesFolder?.Find(scene);
+        var node = FindNode(scene);
         Scenes.RemoveAt(index);
         SyncSceneDictionary();
         if (node != null)
         {
-            _scenesFolder?.RemoveScene(node);
+            TreeNodes.Remove(node);
             node.Detach();
         }
 
@@ -379,8 +428,15 @@ public partial class SceneListViewModel : Tool
         Scenes.Move(index, newIndex);
         SyncSceneDictionary();
 
-        var node = _scenesFolder?.Find(scene);
-        if (node != null) _scenesFolder?.MoveScene(node, newIndex);
+        var nodeIndex = FindNode(scene) is { } node ? TreeNodes.IndexOf(node) : -1;
+        if (nodeIndex >= 0 && newIndex < TreeNodes.Count && nodeIndex != newIndex)
+        {
+            // Moving a row can drop the TreeView's selection; put it back afterwards.
+            var selected = SelectedTreeNode;
+            TreeNodes.Move(nodeIndex, newIndex);
+            if (selected != null && !ReferenceEquals(SelectedTreeNode, selected))
+                SelectedTreeNode = selected;
+        }
         NotifyMoveCommands();
     }
 
@@ -437,9 +493,16 @@ public partial class SceneListViewModel : Tool
     public void LoadFromDocument(TourDocument doc)
     {
         // Nodes of the previous document must stop listening to its model objects.
-        if (_scenesFolder != null)
-            foreach (var old in _scenesFolder.Children.OfType<SceneItemNode>())
-                old.Detach();
+        foreach (var old in TreeNodes.OfType<SceneItemNode>())
+            old.Detach();
+        TreeNodes.Clear();
+
+        // Follow the new document's title in the header.
+        if (_headerDoc != null)
+            _headerDoc.Information.PropertyChanged -= OnTourInfoChanged;
+        _headerDoc = doc;
+        doc.Information.PropertyChanged += OnTourInfoChanged;
+        OnPropertyChanged(nameof(TourTitle));
 
         _tourSubject = null;
         ProjectStore = doc.Store;
@@ -455,15 +518,8 @@ public partial class SceneListViewModel : Tool
             scene.RequestImageReplace = () => ChangeSceneImageAsync(scene);
         }
 
-        _scenesFolder = new ScenesFolderNode();
         foreach (var scene in doc.Scenes.Values)
-            _scenesFolder.AddScene(new SceneItemNode(scene, this, doc.Default));
-
-        var root = new TourRootNode(doc);
-        root.Children.Add(_scenesFolder);
-
-        TreeNodes.Clear();
-        TreeNodes.Add(root);
+            TreeNodes.Add(new SceneItemNode(scene, this, doc.Default));
 
         // Open the scene designated as default; fall back to first.
         var defaultId = doc.Default.FirstScene;
@@ -487,8 +543,8 @@ public partial class SceneListViewModel : Tool
     /// </summary>
     internal void RefreshThumbnails()
     {
-        if (_scenesFolder == null || ProjectStore == null) return;
-        foreach (var node in _scenesFolder.Children.OfType<SceneItemNode>())
+        if (ProjectStore == null) return;
+        foreach (var node in TreeNodes.OfType<SceneItemNode>())
             LoadNodeThumbnail(node);
     }
 
@@ -498,8 +554,8 @@ public partial class SceneListViewModel : Tool
     /// </summary>
     internal void RefreshThumbnailFor(Scene scene)
     {
-        if (_scenesFolder == null || ProjectStore == null) return;
-        var node = _scenesFolder.Find(scene);
+        if (ProjectStore == null) return;
+        var node = FindNode(scene);
         if (node != null) LoadNodeThumbnail(node);
     }
 
@@ -513,8 +569,11 @@ public partial class SceneListViewModel : Tool
 
     // ── Tree helpers ──────────────────────────────────────────────────────────
 
-    public void RefreshSceneNodeLabel(Scene scene) =>
-        _scenesFolder?.Find(scene)?.RefreshLabel();
+    public void RefreshSceneNodeLabel(Scene scene) => FindNode(scene)?.RefreshLabel();
+
+    /// The tree row for <paramref name="scene"/>, or null if it is not in the tour.
+    private SceneItemNode? FindNode(Scene scene) =>
+        TreeNodes.OfType<SceneItemNode>().FirstOrDefault(n => ReferenceEquals(n.Scene, scene));
 
     // ── Static helpers ────────────────────────────────────────────────────────
 

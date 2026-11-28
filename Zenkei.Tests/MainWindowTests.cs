@@ -3,6 +3,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using Xunit;
 using Zenkei.Models.Markers;
 using Zenkei.ViewModels;
@@ -66,6 +67,18 @@ public class MainWindowTests
         editor.AddInfoMarkerCommand.Execute(null);
         editor.AddSceneMarkerCommand.Execute(null);
         editor.AddLinkMarkerCommand.Execute(null);
+
+        // Give the frame something representative to show.
+        vm.Document.Information.Title = "Harbour Walk";
+        scene.Title = "Golden Hour";
+        vm.Document.Default.FirstScene = scene.Id;
+        ((InfoMarker)scene.Markers[0]).Text         = "The old lighthouse";
+        ((SceneMarker)scene.Markers[1]).TargetScene = "pano_arctic";
+        ((SceneMarker)scene.Markers[1]).Marker      = "door";
+        ((LinkMarker)scene.Markers[2]).Url          = "https://www.example.org/visit";
+        Dispatcher.UIThread.RunJobs();
+        foreach (var item in window.GetVisualDescendants().OfType<TreeViewItem>().ToList())
+            item.IsExpanded = true;
 
         Capture(window, "main-window");
 

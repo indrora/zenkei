@@ -11,8 +11,7 @@ namespace Zenkei.ViewModels;
 /// <see cref="Zenkei.Controls.ZenkeiPropertyGrid"/> in PropertiesView.
 ///
 /// Selection pipeline:
-///   TourRootNode      → SetTourSubject(TourSubject)  → Subject = TourSubject
-///   ScenesFolderNode  → SetScene(null)               → Subject = null
+///   Explorer header   → SetTourSubject(TourSubject)  → Subject = TourSubject
 ///   SceneItemNode     → SetScene(scene)              → Subject = scene
 ///   canvas POV drag   → SyncInitialView              → Subject = scene (no change)
 ///   MarkerItemNode /

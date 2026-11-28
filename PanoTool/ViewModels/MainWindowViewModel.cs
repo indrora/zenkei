@@ -117,8 +117,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public MainWindowViewModel()
     {
-        SceneList  = new SceneListViewModel(this);
+        // Order matters: the Explorer subscribes to the Properties panel's subject.
         Properties = new PropertiesViewModel(this);
+        SceneList  = new SceneListViewModel(this);
 
         _tracker = new DocumentChangeTracker(UndoStack, MarkDirty);
         UndoStack.Changed += (_, _) => OnUndoStackChanged();
