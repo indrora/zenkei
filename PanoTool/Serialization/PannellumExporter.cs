@@ -15,7 +15,8 @@ namespace Zenkei.Serialization;
 ///   &lt;outDir&gt;/tour.json
 ///   &lt;outDir&gt;/pannellum.min.js  (copied from Assets/Viewer/)
 ///   &lt;outDir&gt;/pannellum.min.css
-///   &lt;outDir&gt;/images/&lt;sceneId&gt;.jpg   (copied from source)
+///   &lt;outDir&gt;/images/&lt;sceneId&gt;.jpg   (copied from source, or scaled down — see ExportOptions)
+///   &lt;outDir&gt;/thumbs/&lt;sceneId&gt;.jpg   (small previews for the page's scene list)
 ///   &lt;outDir&gt;/icons/zk-&lt;name&gt;.png      (built-in marker icon glyphs in use)
 ///   &lt;outDir&gt;/icons/&lt;name&gt;.{png,svg}  (copied from user icon paths)
 ///
@@ -40,16 +41,24 @@ public static class PannellumExporter
     /// <see cref="MarkerIconRenderer.RenderGlyphPngs"/> for <see cref="UsedBuiltInIconNames"/>
     /// on the UI thread before calling.  Icons without an entry export as a plain badge.
     /// </param>
+    /// <param name="options">Image size, auto-load and scene-list choices; null = <see cref="ExportOptions.Default"/>.</param>
     public static void Export(TourDocument doc, string outputDir, string? tourBaseDir = null,
         Action<string>? log = null, Action<int, int>? onProgress = null,
-        IReadOnlyDictionary<string, byte[]>? markerIconPngs = null)
+        IReadOnlyDictionary<string, byte[]>? markerIconPngs = null,
+        ExportOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(doc);
         ArgumentException.ThrowIfNullOrEmpty(outputDir);
+        options = (options ?? ExportOptions.Default).Normalized();
+
+        // A list of one scene is no use to a visitor.
+        var withSceneList = options.SceneList && doc.Scenes.Count > 1;
 
         Directory.CreateDirectory(outputDir);
         Directory.CreateDirectory(Path.Combine(outputDir, "images"));
         Directory.CreateDirectory(Path.Combine(outputDir, "icons"));
+        if (withSceneList)
+            Directory.CreateDirectory(Path.Combine(outputDir, "thumbs"));
 
         var baseDir = tourBaseDir
             ?? (doc.CurrentPath != null ? Path.GetDirectoryName(doc.CurrentPath) : null)
@@ -66,8 +75,9 @@ public static class PannellumExporter
                 log?.Invoke($"Warning: viewer asset missing, the tour will not load without it: {src}");
         }
 
-        // Copy images — from ZIP store for .zkp projects, from filesystem for legacy .yml
+        // Write images — from ZIP store for .zkp projects, from filesystem for legacy .yml
         var imageMap = new Dictionary<string, string>(); // sceneId → relative images/ path
+        var thumbMap = new Dictionary<string, string>(); // sceneId → relative thumbs/ path
         var sceneEntries = doc.Scenes
             .Where(kv => !string.IsNullOrEmpty(kv.Value.Image))
             .ToList();
@@ -76,20 +86,15 @@ public static class PannellumExporter
 
         foreach (var (id, scene) in sceneEntries)
         {
-            var ext      = Path.GetExtension(scene.Image!).ToLowerInvariant();
-            var destName = $"{id}{ext}";
-            var destPath = Path.Combine(outputDir, "images", destName);
-
+            byte[]? bytes;
             if (doc.Store != null)
             {
-                using var imgStream = doc.Store.GetImageStream(scene.Image!);
-                if (imgStream == null)
+                bytes = doc.Store.GetImageBytes(scene.Image!);
+                if (bytes == null)
                 {
                     log?.Invoke($"Warning: image not found in archive for scene '{id}': {scene.Image}");
                     continue;
                 }
-                using var dest = File.Create(destPath);
-                imgStream.CopyTo(dest);
             }
             else
             {
@@ -101,10 +106,37 @@ public static class PannellumExporter
                     log?.Invoke($"Warning: image not found for scene '{id}': {srcImage}");
                     continue;
                 }
-                File.Copy(srcImage, destPath, overwrite: true);
+                bytes = File.ReadAllBytes(srcImage);
             }
+
+            // Scale down when asked to and the image is wider than the limit; otherwise
+            // the original bytes go out untouched (no re-encoding, no quality loss).
+            var ext    = Path.GetExtension(scene.Image!).ToLowerInvariant();
+            var scaled = options.MaxImageWidth is { } maxWidth
+                ? ImageScaler.ScaleDown(bytes, maxWidth, options.JpegQuality)
+                : null;
+            var destName = scaled != null ? $"{id}.jpg" : $"{id}{ext}";
+            File.WriteAllBytes(Path.Combine(outputDir, "images", destName), scaled ?? bytes);
             imageMap[id] = $"images/{destName}";
-            log?.Invoke($"Copied image: {destName}");
+            log?.Invoke(scaled != null
+                ? $"Wrote image: {destName} (scaled to {options.MaxImageWidth} px wide)"
+                : $"Copied image: {destName}");
+
+            if (withSceneList)
+            {
+                var thumb = ImageScaler.ScaleDown(bytes, ThumbnailWidth, ThumbnailQuality, always: true);
+                if (thumb != null)
+                {
+                    File.WriteAllBytes(Path.Combine(outputDir, "thumbs", $"{id}.jpg"), thumb);
+                    thumbMap[id] = $"thumbs/{id}.jpg";
+                }
+                else
+                {
+                    // The list still works without a picture.
+                    log?.Invoke($"Warning: could not make a thumbnail for scene '{id}'.");
+                }
+            }
+
             onProgress?.Invoke(++copied, total);
         }
 
@@ -138,17 +170,24 @@ public static class PannellumExporter
             log?.Invoke($"Copied icon: {destName}");
         }
 
+        // Plain UTF-8 without a byte-order mark, as web servers and JSON tools expect.
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
         // Build tour.json
-        var tourJson = BuildTourJson(doc, imageMap, customIconFiles);
-        File.WriteAllText(Path.Combine(outputDir, "tour.json"), tourJson, Encoding.UTF8);
+        var tourJson = BuildTourJson(doc, imageMap, thumbMap, customIconFiles, options, withSceneList);
+        File.WriteAllText(Path.Combine(outputDir, "tour.json"), tourJson, utf8);
         log?.Invoke("Wrote tour.json");
 
         // Build index.html
         var css  = BuildHotspotCss(builtInIconFiles, customIconFiles);
-        var html = BuildHtml(doc.Information.Title, css);
-        File.WriteAllText(Path.Combine(outputDir, "index.html"), html, Encoding.UTF8);
+        var html = TourPageTemplate.Build(doc.Information.Title, css);
+        File.WriteAllText(Path.Combine(outputDir, "index.html"), html, utf8);
         log?.Invoke("Wrote index.html");
     }
+
+    // Scene-list previews: 2:1 panoramas shown at 80×40 CSS px, so 320 px covers 4× displays.
+    private const int ThumbnailWidth   = 320;
+    private const int ThumbnailQuality = 80;
 
     /// <summary>
     /// Names of the built-in icons the tour's markers resolve to (type defaults
@@ -172,12 +211,22 @@ public static class PannellumExporter
     private static string BuildTourJson(
         TourDocument doc,
         Dictionary<string, string> imageMap,
-        Dictionary<string, string> customIconFiles)
+        Dictionary<string, string> thumbMap,
+        Dictionary<string, string> customIconFiles,
+        ExportOptions options,
+        bool withSceneList)
     {
         using var ms = new MemoryStream();
         using var jw = new Utf8JsonWriter(ms, new JsonWriterOptions { Indented = true });
 
         jw.WriteStartObject();
+
+        // Read by index.html, ignored by Pannellum (as are the "zk…" keys further down).
+        jw.WriteStartObject("zenkei");
+        jw.WriteString("title", doc.Information.Title ?? "");
+        jw.WriteString("author", doc.Information.Author ?? "");
+        jw.WriteBoolean("sceneList", withSceneList);
+        jw.WriteEndObject();
 
         // default section
         jw.WriteStartObject("default");
@@ -189,6 +238,8 @@ public static class PannellumExporter
         jw.WriteString("firstScene", firstScene);
         jw.WriteNumber("hfov", doc.Default.HFov);
         jw.WriteNumber("sceneFadeDuration", 1000);
+        if (options.AutoLoad)
+            jw.WriteBoolean("autoLoad", true);
         jw.WriteEndObject();
 
         // scenes section
@@ -199,6 +250,8 @@ public static class PannellumExporter
             jw.WriteString("type", "equirectangular");
             jw.WriteString("panorama", imageMap.GetValueOrDefault(id, ""));
             jw.WriteString("title", scene.Title);
+            if (thumbMap.TryGetValue(id, out var thumb))
+                jw.WriteString("zkThumb", thumb);
 
             var (initYaw, initPitch) = RadToPannellum(scene.Initial.Yaw, scene.Initial.Pitch);
             jw.WriteNumber("yaw", Round(initYaw));
@@ -239,8 +292,10 @@ public static class PannellumExporter
         {
             case LinkMarker lm:
                 jw.WriteString("type", "info");
-                jw.WriteString("text", "Link");
-                jw.WriteString("URL", lm.Url);
+                jw.WriteString("text", LinkLabel(lm));
+                // "URL" makes Pannellum open a new tab itself.  An embedded link must not
+                // have it; index.html attaches a click handler to "zkEmbed" instead.
+                jw.WriteString(lm.Embed && !string.IsNullOrWhiteSpace(lm.Url) ? "zkEmbed" : "URL", lm.Url);
                 break;
             case InfoMarker im:
                 jw.WriteString("type", "info");
@@ -295,27 +350,13 @@ public static class PannellumExporter
         return sb.ToString();
     }
 
-    private static string BuildHtml(string? tourTitle, string hotspotCss)
+    /// <summary>Tooltip (and embedded-window title) for a web link: its label, else the site name.</summary>
+    private static string LinkLabel(LinkMarker link)
     {
-        var title = string.IsNullOrWhiteSpace(tourTitle) ? "Panoramic Tour" : tourTitle.Trim();
-        return "<!DOCTYPE html>\n" +
-               "<html lang=\"en\">\n<head>\n" +
-               "  <meta charset=\"UTF-8\">\n" +
-               "  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n" +
-               $"  <title>{WebUtility.HtmlEncode(title)}</title>\n" +
-               "  <link rel=\"stylesheet\" href=\"pannellum.min.css\">\n" +
-               "  <style>\n" +
-               "    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }\n" +
-               "    #viewer { width: 100%; height: 100vh; }\n" +
-               hotspotCss +
-               "  </style>\n</head>\n<body>\n" +
-               "  <div id=\"viewer\"></div>\n" +
-               "  <script src=\"pannellum.min.js\"></script>\n" +
-               "  <script>\n" +
-               "    fetch('tour.json')\n" +
-               "      .then(r => r.json())\n" +
-               "      .then(cfg => pannellum.viewer('viewer', cfg));\n" +
-               "  </script>\n</body>\n</html>\n";
+        if (!string.IsNullOrWhiteSpace(link.Text)) return link.Text.Trim();
+        if (Uri.TryCreate(link.Url, UriKind.Absolute, out var uri) && !string.IsNullOrEmpty(uri.Host))
+            return uri.Host;
+        return "Link";
     }
 
     /// <summary>
