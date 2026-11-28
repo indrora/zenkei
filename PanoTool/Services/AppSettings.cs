@@ -11,7 +11,7 @@ public enum ThemeVariantSetting
 
 /// <summary>
 /// Look-and-feel theme package.
-/// Fluent = Avalonia Fluent Design (default).
+/// Fluent = Avalonia's Fluent 2 theme (default).
 /// Cupertino = Devolutions macOS-style theme (Devolutions.AvaloniaTheme.MacOS).
 /// DevExpress = Devolutions DevExpress-style theme (Devolutions.AvaloniaTheme.DevExpress).
 /// </summary>

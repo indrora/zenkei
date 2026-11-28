@@ -6,6 +6,7 @@
              xmlns:views="using:Zenkei.Views"
              xmlns:dockFluent="using:Dock.Avalonia.Themes.Fluent"
              xmlns:dockControls="using:Dock.Avalonia.Controls"
+             xmlns:fluent2="using:Avalonia.Themes.Fluent2"
 >
 
     <Application.DataTemplates>
@@ -27,7 +28,9 @@
     </Application.DataTemplates>
 
     <Application.Styles>
-        <FluentTheme />
+        <!-- Base theme: Fluent 2.  The Dock theme below, and the optional look-and-feel
+             layers SettingsService adds at start-up, sit on top of it. -->
+        <fluent2:Fluent2Theme />
         
         <dockFluent:DockFluentTheme/>
 
