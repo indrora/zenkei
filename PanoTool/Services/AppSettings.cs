@@ -44,6 +44,14 @@ public class AppSettings
     /// </summary>
     public double PreCacheMinMegapixels      { get; set; } = 0;
 
+    // ── Canvas ────────────────────────────────────────────────────────────────
+    /// <summary>
+    /// Draw what visitors can see (view limits, opening field of view) over the panorama
+    /// in the editor canvas.  View ▸ Show Visible Area.  The yaw/pitch map in Properties
+    /// always shows it.
+    /// </summary>
+    public bool ShowViewFrameOnCanvas       { get; set; } = true;
+
     // ── Image info display ────────────────────────────────────────────────────
     /// <summary>Which metadata fields to show in the Properties image info row.</summary>
     public ImageInfoStyle ImageInfoStyle     { get; set; } = ImageInfoStyle.MbAndDimensions;

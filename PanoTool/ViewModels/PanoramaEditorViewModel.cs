@@ -239,7 +239,10 @@ public partial class PanoramaEditorViewModel : Document
     /// </summary>
     public ViewFrame ViewFrame => ViewFrame.For(Scene, _main.Document.Default, withFieldOfView: true);
 
-    /// <summary>Tells the canvas the frame changed (a scene setting, or a tour default).</summary>
+    /// <summary>Whether the canvas should draw <see cref="ViewFrame"/> at all (View ▸ Show Visible Area).</summary>
+    public bool ShowViewFrame => _main.ShowViewFrame;
+
+    /// <summary>Tells the canvas the frame changed (a scene setting, a tour default, or the toggle).</summary>
     public void NotifyViewFrameChanged() => OnPropertyChanged(nameof(ViewFrame));
 
     // A marker can leave the scene through several doors (canvas, tree, Properties,

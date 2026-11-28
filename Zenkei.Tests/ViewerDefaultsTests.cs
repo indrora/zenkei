@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,6 +15,7 @@ using Zenkei.Editing;
 using Zenkei.Models;
 using Zenkei.Models.Markers;
 using Zenkei.Serialization;
+using Zenkei.Services;
 using Zenkei.Storage;
 using Zenkei.ViewModels;
 using Zenkei.Views;
@@ -405,6 +407,58 @@ public class ViewerDefaultsTests
         vm.Document.Default.FirstScene = scene.Id;
         Assert.Equal(2, notified);
         window.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task Canvas_DrawsTheFrameOnlyWhileShowVisibleAreaIsOn()
+    {
+        var remembered = SettingsService.Current.ShowViewFrameOnCanvas;
+        try
+        {
+            var (window, vm, scene) = await ShowEditorAsync();
+            scene.MaxPitch = 0; // nothing above the horizon is reachable: the top half is dimmed
+            var editor = vm.GetOrCreateEditor(scene);
+            var item   = window.GetLogicalDescendants().OfType<MenuItem>()
+                .Single(i => ReferenceEquals(i.Command, vm.ToggleViewFrameCommand));
+
+            // A point in the sky, well above the horizon and away from the markers.
+            var canvas = window.GetVisualDescendants().OfType<PanoramaCanvas>().Single();
+            var probe  = canvas.TranslatePoint(new Point(canvas.Bounds.Width * 0.25, canvas.Bounds.Height * 0.5 - 40), window)!.Value;
+            int Brightness()
+            {
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                using var stream = new MemoryStream();
+                window.CaptureRenderedFrame()!.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+                using var bitmap = SKBitmap.Decode(stream.ToArray());
+                var c = bitmap.GetPixel((int)probe.X, (int)probe.Y);
+                return c.Red + c.Green + c.Blue;
+            }
+
+            vm.ShowViewFrame = true;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.ShowViewFrame);
+            Assert.True(item.IsChecked);
+            var dimmed = Brightness();
+
+            item.Command!.Execute(null); // View ▸ Show Visible Area
+            Assert.False(vm.ShowViewFrame);
+            Assert.False(editor.ShowViewFrame);
+            Assert.False(SettingsService.Current.ShowViewFrameOnCanvas); // remembered
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(item.IsChecked);
+            var plain = Brightness();
+
+            Assert.True(plain > dimmed + 30, $"expected the sky to be brighter without the frame ({plain} vs {dimmed})");
+
+            // The point editor in Properties keeps showing it either way.
+            Assert.Equal(0, InProperties<YawPitchControl>(window).Single().Frame?.MaxPitch);
+            window.Close();
+        }
+        finally
+        {
+            SettingsService.Current.ShowViewFrameOnCanvas = remembered;
+        }
     }
 
     [AvaloniaFact]

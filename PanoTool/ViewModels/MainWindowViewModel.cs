@@ -284,6 +284,25 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand(CanExecute = nameof(HasCurrentScene))]
     private void ZoomFit() => WithCurrentEditor(e => e.PanZoomScale = null);
 
+    /// <summary>
+    /// Whether the canvases draw what visitors can see (view limits, opening field of
+    /// view) over the panorama.  An editor preference, remembered between sessions; the
+    /// yaw/pitch map in Properties shows the same thing regardless.
+    /// </summary>
+    [ObservableProperty]
+    private bool _showViewFrame = SettingsService.Current.ShowViewFrameOnCanvas;
+
+    partial void OnShowViewFrameChanged(bool value)
+    {
+        SettingsService.Current.ShowViewFrameOnCanvas = value;
+        SettingsService.TrySave();
+        foreach (var editor in _editors.Values)
+            editor.NotifyViewFrameChanged(); // redraw with or without it
+    }
+
+    [RelayCommand]
+    private void ToggleViewFrame() => ShowViewFrame = !ShowViewFrame;
+
     [RelayCommand(CanExecute = nameof(HasSeveralScenes))]
     private void NextScene() => StepScene(+1);
 

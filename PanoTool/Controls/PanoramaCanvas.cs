@@ -376,8 +376,9 @@ public class PanoramaCanvas : Control
         {
             // What visitors can see: out-of-reach parts dimmed, and the opening view's
             // field of view framed around the initial-view marker.  Under the markers,
-            // so they stay easy to grab.
-            if (DataContext is PanoramaEditorViewModel frameVm)
+            // so they stay easy to grab.  Optional (View ▸ Show Visible Area); the
+            // yaw/pitch map in Properties is where this is always shown.
+            if (DataContext is PanoramaEditorViewModel { ShowViewFrame: true } frameVm)
             {
                 ViewFramePainter.Draw(context, dest, frameVm.ViewFrame,
                     Scene.Initial.Yaw * 180.0 / Math.PI,

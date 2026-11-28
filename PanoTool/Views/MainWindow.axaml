@@ -168,6 +168,15 @@
           Command="{Binding ZoomActualCommand}"
           InputGesture="Ctrl+D1"/>
         <Separator/>
+        <!-- Ticked while the canvas draws the view limits and opening field of view.
+             The click toggles the tick itself; the command toggles the setting, and
+             the one-way binding keeps the two in step. -->
+        <MenuItem Header="Show _Visible Area"
+          ToggleType="CheckBox"
+          IsChecked="{Binding ShowViewFrame, Mode=OneWay}"
+          Command="{Binding ToggleViewFrameCommand}"
+          ToolTip.Tip="Draw what visitors can see (view limits and the opening field of view) over the panorama"/>
+        <Separator/>
         <MenuItem Header="_Next Scene"
           Command="{Binding NextSceneCommand}"
           InputGesture="Ctrl+PageDown"/>
