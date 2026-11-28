@@ -1,4 +1,5 @@
 using System.Linq;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.PropertyGrid.Controls;
@@ -15,13 +16,27 @@ public class MultilineTextCellFactory : AbstractCellEditFactory
 {
     public override int ImportPriority => 1200;
 
+    /// <summary>
+    /// TextBox that can tell its own programmatic refreshes from user edits.
+    /// Styled as a plain TextBox.
+    /// </summary>
+    private sealed class CellTextBox : TextBox
+    {
+        /// True while the factory is copying the model value into the box.
+        public bool IsRefreshing { get; set; }
+
+        protected override Type StyleKeyOverride => typeof(TextBox);
+    }
+
+    private static bool Handles(PropertyCellContext context) =>
+        context.Property.PropertyType == typeof(string)
+        && context.Property.Attributes.OfType<MultilineAttribute>().Any();
+
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
-        if (context.Property.PropertyType != typeof(string)) return null;
-        if (!context.Property.Attributes.OfType<MultilineAttribute>().Any())
-            return null;
+        if (!Handles(context)) return null;
 
-        var box = new TextBox
+        var box = new CellTextBox
         {
             AcceptsReturn = true,
             TextWrapping  = Avalonia.Media.TextWrapping.Wrap,
@@ -30,24 +45,34 @@ public class MultilineTextCellFactory : AbstractCellEditFactory
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
 
-        box.TextChanged += (_, _) =>
+        // Write back synchronously from the Text property, and only for user edits.
+        // TextBox.TextChanged is raised later, from the dispatcher: by then the grid may
+        // have moved on to another object, and the late event would write this box's
+        // stale text over whatever the property holds now (seen as an info marker's
+        // text being wiped after it was set while another marker was selected).
+        box.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != TextBox.TextProperty || box.IsRefreshing) return;
             SetAndRaise(context, box, box.Text ?? "", context.GetValue());
+        };
 
         return box;
     }
 
     public override bool HandlePropertyChanged(PropertyCellContext context)
     {
-        if (context.CellEdit is not TextBox box) return false;
-        if (context.Property.PropertyType != typeof(string)) return false;
-        if (!context.Property.Attributes.OfType<MultilineAttribute>().Any())
-            return false;
+        if (context.CellEdit is not CellTextBox box) return false;
+        if (!Handles(context)) return false;
 
         ValidateProperty(box, context.Property, context.Target);
 
         var current = context.Property.GetValue(context.Target) as string ?? "";
         if (box.Text != current)
-            box.Text = current;
+        {
+            box.IsRefreshing = true;
+            try { box.Text = current; }
+            finally { box.IsRefreshing = false; }
+        }
         return true;
     }
 }
