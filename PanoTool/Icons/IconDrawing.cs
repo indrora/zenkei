@@ -7,13 +7,15 @@ using Avalonia.Media.Immutable;
 namespace Zenkei.Icons;
 
 /// <summary>
-/// A single-colour icon drawn from a fragment of SVG, as an Avalonia image.
+/// An icon drawn from a fragment of SVG, as an Avalonia image.
 ///
 /// This is not a general SVG renderer.  It understands what the bundled icon sets
 /// actually use — paths, circles, rectangles, groups, <c>use</c>, fills, strokes (width,
-/// caps, joins, dashes), fill rules, opacity and transforms — and draws every painted
-/// thing in one colour.  Path data goes through Avalonia's own parser, which reads the
-/// compact notation the sets are written in.
+/// caps, joins, dashes), fill rules, opacity and transforms.  Paint written as
+/// "currentColor" (which is how the sets draw) or not written at all takes the colour
+/// the drawing is built with; a colour spelled out in the markup is kept, which is how
+/// an icon saved in a project carries the colours chosen for it.  Path data goes
+/// through Avalonia's own parser, which reads the compact notation the sets use.
 ///
 /// Immutable once built, so one instance can be drawn anywhere, any number of times.
 /// </summary>
@@ -26,10 +28,23 @@ public sealed class IconDrawing : IImage
     /// <summary>The grid the icon was drawn on (24 × 24 for most sets).</summary>
     public Size Size { get; }
 
-    private IconDrawing(Size size, List<Shape> shapes)
+    /// <summary>
+    /// True when the drawing is a complete marker badge (its own disc included) rather
+    /// than a glyph to put on the marker type's disc.  Set by <see cref="WholeBadgeAttribute"/>
+    /// on the document's root element.
+    /// </summary>
+    public bool IsWholeBadge { get; }
+
+    /// <summary>Root attribute that marks a saved icon as a complete badge: <c>data-zk-badge="full"</c>.</summary>
+    public const string WholeBadgeAttribute = "data-zk-badge";
+    /// <summary>The attribute's value, and with the name what the exporter looks for.</summary>
+    public const string WholeBadgeMarker = "data-zk-badge=\"full\"";
+
+    private IconDrawing(Size size, List<Shape> shapes, bool wholeBadge)
     {
-        Size    = size;
-        _shapes = shapes;
+        Size         = size;
+        _shapes      = shapes;
+        IsWholeBadge = wholeBadge;
     }
 
     /// <summary>True when nothing would be drawn.</summary>
@@ -50,7 +65,7 @@ public sealed class IconDrawing : IImage
             // xlink is declared in case a set writes xlink:href.
             var root = XElement.Parse(
                 $"<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">{body}</svg>");
-            return Build(root, new Size(size, size), color);
+            return Build(root, new Size(size, size), color, wholeBadge: false);
         }
         catch
         {
@@ -77,7 +92,7 @@ public sealed class IconDrawing : IImage
                 size = new Size(box[2], box[3]);
             else if (Number(root, "width") is > 0 and var w && Number(root, "height") is > 0 and var h)
                 size = new Size(w, h);
-            return Build(root, size, color);
+            return Build(root, size, color, wholeBadge: (string?)root.Attribute(WholeBadgeAttribute) == "full");
         }
         catch
         {
@@ -85,7 +100,7 @@ public sealed class IconDrawing : IImage
         }
     }
 
-    private static IconDrawing? Build(XElement root, Size size, Color color)
+    private static IconDrawing? Build(XElement root, Size size, Color color, bool wholeBadge)
     {
         var brush = new ImmutableSolidColorBrush(color);
         var byId  = root.Descendants()
@@ -96,24 +111,46 @@ public sealed class IconDrawing : IImage
         var shapes = new List<Shape>();
         foreach (var child in root.Elements())
             Walk(child, Style.Default, brush, byId, shapes, depth: 0);
-        return shapes.Count == 0 ? null : new IconDrawing(size, shapes);
+        return shapes.Count == 0 ? null : new IconDrawing(size, shapes, wholeBadge);
+    }
+
+    /// <summary>
+    /// What a fill or stroke is painted with: nothing, the drawing's own colour
+    /// ("currentColor", or nothing said), or a colour spelled out in the markup.
+    /// </summary>
+    private readonly record struct Paint(bool None, Color? Explicit)
+    {
+        public static readonly Paint Inherit = new(false, null);
+        public static readonly Paint Nothing = new(true, null);
+
+        public static Paint Parse(string value)
+        {
+            var text = value.Trim();
+            if (text.Equals("none", StringComparison.OrdinalIgnoreCase)) return Nothing;
+            if (text.Equals("currentColor", StringComparison.OrdinalIgnoreCase)) return Inherit;
+            // Anything unreadable (a gradient reference, say) falls back to the drawing's colour.
+            return Color.TryParse(text, out var color) ? new Paint(false, color) : Inherit;
+        }
+
+        public ImmutableSolidColorBrush? Brush(ImmutableSolidColorBrush own) =>
+            None ? null : Explicit is { } color ? new ImmutableSolidColorBrush(color) : own;
     }
 
     /// <summary>The presentation attributes that are inherited down the tree.</summary>
     private readonly record struct Style(
-        bool Fill, bool Stroke, double StrokeWidth, PenLineCap Cap, PenLineJoin Join, double MiterLimit,
+        Paint Fill, Paint Stroke, double StrokeWidth, PenLineCap Cap, PenLineJoin Join, double MiterLimit,
         IReadOnlyList<double>? Dashes, bool EvenOdd, double Opacity, Matrix Transform)
     {
         // SVG's own defaults: filled, not stroked.
         public static readonly Style Default = new(
-            Fill: true, Stroke: false, StrokeWidth: 1, PenLineCap.Flat, PenLineJoin.Miter, 4,
+            Fill: Paint.Inherit, Stroke: Paint.Nothing, StrokeWidth: 1, PenLineCap.Flat, PenLineJoin.Miter, 4,
             Dashes: null, EvenOdd: false, Opacity: 1, Matrix.Identity);
 
         public Style With(XElement e)
         {
             var style = this;
-            if ((string?)e.Attribute("fill") is { } fill)       style = style with { Fill = !IsNone(fill) };
-            if ((string?)e.Attribute("stroke") is { } stroke)   style = style with { Stroke = !IsNone(stroke) };
+            if ((string?)e.Attribute("fill") is { } fill)       style = style with { Fill = Paint.Parse(fill) };
+            if ((string?)e.Attribute("stroke") is { } stroke)   style = style with { Stroke = Paint.Parse(stroke) };
             if (Number(e, "stroke-width") is { } width)         style = style with { StrokeWidth = Math.Max(0, width) };
             if (Number(e, "stroke-miterlimit") is { } miter)    style = style with { MiterLimit = Math.Max(1, miter) };
             if ((string?)e.Attribute("stroke-linecap") is { } cap)
@@ -190,20 +227,22 @@ public sealed class IconDrawing : IImage
 
     private static void Add(Geometry geometry, Style style, ImmutableSolidColorBrush brush, List<Shape> shapes)
     {
-        if (!style.Fill && !style.Stroke) return;
+        var fill   = style.Fill.Brush(brush);
+        var stroke = style.StrokeWidth > 0 ? style.Stroke.Brush(brush) : null;
+        if (fill is null && stroke is null) return;
         if (!style.Transform.IsIdentity)
             geometry.Transform = new MatrixTransform(style.Transform);
 
         IPen? pen = null;
-        if (style.Stroke && style.StrokeWidth > 0)
+        if (stroke is not null)
         {
             // Avalonia's dashes are in multiples of the line width; SVG's are lengths.
             var dashes = style.Dashes is { Count: > 0 } d
                 ? new ImmutableDashStyle(d.Select(v => v / style.StrokeWidth), 0)
                 : null;
-            pen = new ImmutablePen(brush, style.StrokeWidth, dashes, style.Cap, style.Join, style.MiterLimit);
+            pen = new ImmutablePen(stroke, style.StrokeWidth, dashes, style.Cap, style.Join, style.MiterLimit);
         }
-        shapes.Add(new Shape(geometry, style.Fill ? brush : null, pen, style.Opacity));
+        shapes.Add(new Shape(geometry, fill, pen, style.Opacity));
     }
 
     private static Geometry RoundedRect(double x, double y, double w, double h, double rx, double ry)

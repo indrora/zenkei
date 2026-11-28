@@ -241,6 +241,8 @@ public static class PannellumExporter
 
         // Copy user icons (legacy projects: name → image path in the tour file).
         var customIconFiles = new Dictionary<string, string>(); // iconName → icons/ file
+        // SVG icons that are a complete badge (their own disc included), by icon name.
+        var wholeBadgeIcons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (name, path) in doc.Icons)
         {
             // Imported icons live in the archive; legacy projects point at a file.
@@ -256,6 +258,9 @@ public static class PannellumExporter
             var destName = CssSafe(name) + Path.GetExtension(path).ToLowerInvariant();
             File.WriteAllBytes(Path.Combine(outputDir, "icons", destName), iconBytes);
             customIconFiles[name] = destName;
+            if (destName.EndsWith(".svg", StringComparison.OrdinalIgnoreCase)
+                && Encoding.UTF8.GetString(iconBytes).Contains(Zenkei.Icons.IconDrawing.WholeBadgeMarker, StringComparison.Ordinal))
+                wholeBadgeIcons.Add(name);
             log?.Invoke($"Copied icon: {destName}");
         }
 
@@ -268,7 +273,7 @@ public static class PannellumExporter
         log?.Invoke("Wrote tour.json");
 
         // Build index.html
-        var css  = BuildHotspotCss(builtInIconFiles, customIconFiles);
+        var css  = BuildHotspotCss(builtInIconFiles, customIconFiles, wholeBadgeIcons);
         var html = TourPageTemplate.Build(doc.Information.Title, css);
         File.WriteAllText(Path.Combine(outputDir, "index.html"), html, utf8);
         log?.Invoke("Wrote index.html");
@@ -514,7 +519,8 @@ public static class PannellumExporter
 
     private static string BuildHotspotCss(
         Dictionary<string, string> builtInIconFiles,
-        Dictionary<string, string> customIconFiles)
+        Dictionary<string, string> customIconFiles,
+        HashSet<string> wholeBadgeIcons)
     {
         var sb = new StringBuilder();
 
@@ -537,14 +543,16 @@ public static class PannellumExporter
 
         foreach (var (name, file) in customIconFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
-            if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase) && !wholeBadgeIcons.Contains(name))
             {
-                // An icon taken from an icon set: a white drawing on the type's disc,
-                // just like a built-in icon (the browser draws the SVG itself).
+                // An icon taken from an icon set: a drawing on the type's disc, just
+                // like a built-in icon (the browser draws the SVG itself).  One saved
+                // with a disc of its own falls through to the whole-badge rule below.
                 sb.AppendLine($"    .zk-custom-{CssSafe(name)} {{ background-image: url('icons/{file}'); }}");
                 continue;
             }
-            // An imported picture is the whole hotspot: no disc, no border.
+            // An imported picture, or a set icon with its own disc, is the whole hotspot:
+            // no disc and no border from the marker type.
             sb.AppendLine($"    .zk-custom-{CssSafe(name)} {{ background-image: url('icons/{file}'); background-size: cover;" +
                           " background-color: transparent; border: none; border-radius: 0; box-shadow: none; }");
         }

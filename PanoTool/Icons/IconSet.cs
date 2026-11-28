@@ -97,6 +97,49 @@ public sealed class IconSet
     }
 
     /// <summary>
+    /// The SVG file a project keeps for an icon taken from this set, or null if the set
+    /// has no such icon.  The file credits its source in a comment.
+    ///
+    /// With no <paramref name="badgeColor"/> it is just the glyph, drawn in
+    /// <paramref name="iconColor"/>, to go on the marker type's coloured disc.  With one,
+    /// it is the complete badge — a disc of that colour with the glyph on it — and is
+    /// marked so (<see cref="IconDrawing.WholeBadgeAttribute"/>) for the editor and the
+    /// exporter, which then leave the marker type's disc out.
+    /// </summary>
+    /// <param name="iconColor">"#RRGGBB" for the glyph.</param>
+    /// <param name="badgeColor">"#RRGGBB" for a disc of the icon's own, or null.</param>
+    public string? ProjectSvg(string? name, string iconColor = "#FFFFFF", string? badgeColor = null)
+    {
+        if (Resolve(name) is not { } resolved) return null;
+        var body   = _icons[resolved].Replace("currentColor", iconColor, StringComparison.Ordinal);
+        var credit = $"<!-- {Name}: {resolved} ({License}) {Url} -->";
+        var head   = $"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{Size}\" height=\"{Size}\" viewBox=\"0 0 {Size} {Size}\"";
+
+        if (string.IsNullOrEmpty(badgeColor))
+            return $"{head}>{credit}{body}</svg>";
+
+        // The same proportions the editor uses for a built-in icon on its disc: the
+        // glyph fills 64% of the badge, inside a slightly lighter rim.
+        static string N(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        const double glyph = 0.64;
+        var half   = Size / 2.0;
+        var rim    = Size / 24.0 * 1.5;
+        var offset = Size * (1 - glyph) / 2.0;
+        return $"{head} {IconDrawing.WholeBadgeMarker}>{credit}"
+             + $"<circle cx=\"{N(half)}\" cy=\"{N(half)}\" r=\"{N(half - rim / 2)}\" fill=\"{badgeColor}\" "
+             + $"stroke=\"{Lighten(badgeColor)}\" stroke-width=\"{N(rim)}\"/>"
+             + $"<g transform=\"translate({N(offset)} {N(offset)}) scale({N(glyph)})\">{body}</g></svg>";
+    }
+
+    /// <summary>A colour 45% of the way to white, for a badge's rim; the colour itself if it cannot be read.</summary>
+    internal static string Lighten(string color)
+    {
+        if (!Color.TryParse(color, out var c)) return color;
+        static byte Mix(byte v) => (byte)Math.Round(v + (255 - v) * 0.45);
+        return $"#{Mix(c.R):X2}{Mix(c.G):X2}{Mix(c.B):X2}";
+    }
+
+    /// <summary>
     /// Icon names matching every word of <paramref name="query"/> (in the name or one of
     /// its alternative names), best matches first: exact, then names starting with the
     /// query, then the rest alphabetically.  An empty query lists everything.

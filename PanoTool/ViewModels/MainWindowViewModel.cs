@@ -20,8 +20,15 @@ public record SceneImageSpec(string Id, string FilePath);
 
 /// <summary>A custom marker icon in the project, as listed by the Marker Icons dialog.</summary>
 /// <param name="UsageCount">Number of markers currently using it.</param>
-/// <summary>An icon picked in the icon-set browser: which set, and its name there.</summary>
-public record IconSetChoice(MarkerIconTheme Theme, string IconName);
+/// <summary>
+/// An icon picked in the icon-set browser: which set, its name there, and how to colour it.
+/// </summary>
+/// <param name="IconColor">"#RRGGBB" the glyph is drawn in.</param>
+/// <param name="BadgeColor">
+/// "#RRGGBB" for a disc of the icon's own; null to put the glyph on the marker type's
+/// coloured disc, like a built-in icon.
+/// </param>
+public record IconSetChoice(MarkerIconTheme Theme, string IconName, string IconColor = "#FFFFFF", string? BadgeColor = null);
 
 public record CustomIconInfo(string Name, int UsageCount)
 {
@@ -1112,17 +1119,24 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (IconSetPickerDelegate == null) return null;
         var choice = await IconSetPickerDelegate();
-        return choice == null ? null : AddIconFromSet(choice.Theme, choice.IconName, marker);
+        return choice == null
+            ? null
+            : AddIconFromSet(choice.Theme, choice.IconName, marker, choice.IconColor, choice.BadgeColor);
     }
 
     /// <summary>
     /// Adds the icon called <paramref name="iconName"/> in <paramref name="theme"/>'s set
     /// to the project as a custom icon named after it ("tabler-anchor").  It is stored as
-    /// a small SVG file, so the project does not depend on the set staying the same, and
-    /// it is drawn like a built-in icon: white, on the marker type's coloured disc.
+    /// a small SVG file, so the project does not depend on the set staying the same.
+    ///
+    /// By default it is drawn like a built-in icon: white, on the marker type's coloured
+    /// disc.  <paramref name="iconColor"/> changes the glyph's colour, and
+    /// <paramref name="badgeColor"/> gives it a disc of its own in that colour instead
+    /// of the marker type's.  Colours that cannot be read fall back to those defaults.
     /// One undo step.  Returns the icon's name, or null if the set has no such icon.
     /// </summary>
-    public string? AddIconFromSet(MarkerIconTheme theme, string iconName, MarkerBase? marker = null)
+    public string? AddIconFromSet(MarkerIconTheme theme, string iconName, MarkerBase? marker = null,
+        string? iconColor = null, string? badgeColor = null)
     {
         IconSet set;
         try { set = IconSets.For(theme); }
@@ -1132,12 +1146,11 @@ public partial class MainWindowViewModel : ViewModelBase
             return null;
         }
 
-        if (set.Resolve(iconName) is not { } resolved || set.Svg(resolved) is not { } svg) return null;
-
-        // Say where it came from, inside the file: it travels with the project.
-        var credit = $"<!-- {set.Name}: {resolved} ({set.License}) {set.Url} -->";
-        var close  = svg.IndexOf('>') + 1;
-        svg = svg[..close] + credit + svg[close..];
+        if (set.Resolve(iconName) is not { } resolved) return null;
+        var svg = set.ProjectSvg(resolved,
+            TourViewerOptions.NormalizeColor(iconColor) ?? "#FFFFFF",
+            TourViewerOptions.NormalizeColor(badgeColor));
+        if (svg == null) return null;
 
         var name = UniqueIconName($"{set.Id}-{resolved}", Document.Icons.Keys);
         return AddCustomIcon(name, GlyphIconExtension, System.Text.Encoding.UTF8.GetBytes(svg), marker, "Add Marker Icon");

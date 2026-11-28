@@ -77,10 +77,11 @@ public static class MarkerIconRenderer
             if (selected)
                 context.DrawEllipse(null, SelectionPen, center, radius + 4, radius + 4);
 
-            if (image is IconDrawing)
+            if (image is IconDrawing { IsWholeBadge: false })
             {
-                // An icon taken from an icon set: a white drawing that goes on the
-                // marker type's disc, exactly like a built-in icon.
+                // An icon taken from an icon set: a drawing that goes on the marker
+                // type's disc, exactly like a built-in icon.  (One saved with a disc of
+                // its own is a whole badge, drawn below like an imported picture.)
                 var (discFill, discBorder) = PaletteFor(markerType);
                 context.DrawEllipse(discFill, discBorder, center, radius, radius);
                 var glyph = radius * 2 * GlyphScale;
@@ -89,7 +90,8 @@ public static class MarkerIconRenderer
                 return;
             }
 
-            // An imported picture is the whole badge (as in the exported tour): no disc.
+            // An imported picture, or a set icon with its own disc, is the whole badge
+            // (as in the exported tour): no disc from the marker type.
             DrawFitted(context, image, center, radius);
             return;
         }
