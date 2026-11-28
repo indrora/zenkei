@@ -9,7 +9,7 @@ namespace Zenkei.Views;
 /// Usage: var result = await new InputDialog(title, prompt, defaultValue).ShowAsync(ownerWindow);
 /// Returns null if the user cancels.
 /// </summary>
-public sealed class InputDialog : Window
+public sealed class InputDialog : DialogWindow
 {
     private readonly TextBox _textBox;
     private string? _result;
@@ -20,7 +20,6 @@ public sealed class InputDialog : Window
         Width       = 380;
         CanResize   = false;
         SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _textBox = new TextBox
         {
@@ -72,7 +71,7 @@ public sealed class InputDialog : Window
 
     public async Task<string?> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return _result;
     }
 }

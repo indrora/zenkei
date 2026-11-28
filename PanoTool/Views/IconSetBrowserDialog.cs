@@ -14,7 +14,7 @@ namespace Zenkei.Views;
 /// Tabler, Iconoir) — thousands each, so there is a search box.  The dialog only
 /// chooses; the caller adds the icon to the project as a custom marker icon.
 /// </summary>
-public sealed class IconSetBrowserDialog : Window
+public sealed class IconSetBrowserDialog : DialogWindow
 {
     /// <summary>Icons per row of the grid.  The dialog's width is fixed to fit them.</summary>
     internal const int Columns = 9;
@@ -43,8 +43,6 @@ public sealed class IconSetBrowserDialog : Window
         CanResize             = true;
         MinWidth              = Width;
         MaxWidth              = Width;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar         = false;
 
         _sets = new ComboBox
         {
@@ -197,7 +195,7 @@ public sealed class IconSetBrowserDialog : Window
     /// <summary>Shows the dialog; returns the chosen icon, or null if it was cancelled.</summary>
     public async Task<IconSetChoice?> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return _result;
     }
 

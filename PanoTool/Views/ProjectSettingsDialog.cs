@@ -21,7 +21,7 @@ namespace Zenkei.Views;
 /// Everything is edited on a working copy; the document is only written when the
 /// user clicks OK, so Cancel has nothing to put back.
 /// </summary>
-public sealed class ProjectSettingsDialog : Window
+public sealed class ProjectSettingsDialog : DialogWindow
 {
     private readonly TourDefaults      _working;
     private readonly TourViewerOptions _workingViewer;
@@ -49,8 +49,6 @@ public sealed class ProjectSettingsDialog : Window
         Height                = 560;
         MinWidth              = 380;
         MinHeight             = 360;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar         = false;
 
         // ── General ──────────────────────────────────────────────────────────
         _title  = new TextBox { Text = doc.Information.Title  ?? "", Margin = new Thickness(0, 0, 0, 10) };
@@ -177,7 +175,7 @@ public sealed class ProjectSettingsDialog : Window
     /// </summary>
     public async Task<bool> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return _applied;
     }
 }

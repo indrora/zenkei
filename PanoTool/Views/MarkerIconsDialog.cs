@@ -13,7 +13,7 @@ namespace Zenkei.Views;
 /// rename and remove.  Each action takes effect immediately and is one undo step in
 /// the main window, so the dialog only has a Close button.
 /// </summary>
-public sealed class MarkerIconsDialog : Window
+public sealed class MarkerIconsDialog : DialogWindow
 {
     private readonly MainWindowViewModel _vm;
     private readonly ListBox   _list;
@@ -30,8 +30,6 @@ public sealed class MarkerIconsDialog : Window
         Height                = 400;
         MinWidth              = 340;
         MinHeight             = 260;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar         = false;
 
         _list = new ListBox
         {
@@ -128,7 +126,7 @@ public sealed class MarkerIconsDialog : Window
         Reload();
     }
 
-    public Task ShowAsync(Window owner) => ShowDialog(owner);
+    public Task ShowAsync(Window owner) => ShowModalAsync(owner);
 
     private async Task RenameSelectedAsync()
     {

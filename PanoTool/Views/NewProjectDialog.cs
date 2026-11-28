@@ -12,7 +12,7 @@ namespace Zenkei.Views;
 /// images when creating a new project.  Returns <see cref="NewProjectOptions"/>
 /// on OK (Create requires at least one scene), or null on cancel.
 /// </summary>
-public sealed class NewProjectDialog : Window
+public sealed class NewProjectDialog : DialogWindow
 {
     private readonly TextBox       _title;
     private readonly TextBox       _author;
@@ -32,7 +32,6 @@ public sealed class NewProjectDialog : Window
         Width                 = 500;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _title  = new TextBox { PlaceholderText = "e.g. Museum Walkthrough", Margin = new Thickness(0, 0, 0, 10) };
         _author = new TextBox { PlaceholderText = "e.g. Jane Smith",         Margin = new Thickness(0, 0, 0, 10) };
@@ -219,7 +218,7 @@ public sealed class NewProjectDialog : Window
 
     public async Task<NewProjectOptions?> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return _result;
     }
 }

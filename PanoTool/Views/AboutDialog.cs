@@ -9,7 +9,7 @@ using Avalonia.Platform;
 namespace Zenkei.Views;
 
 /// <summary>Help ▸ About: application icon, name, version and a one-line description.</summary>
-public sealed class AboutDialog : Window
+public sealed class AboutDialog : DialogWindow
 {
     public AboutDialog()
     {
@@ -17,8 +17,6 @@ public sealed class AboutDialog : Window
         Width                 = 360;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        ShowInTaskbar         = false;
 
         var close = new Button
         {
@@ -69,7 +67,7 @@ public sealed class AboutDialog : Window
         Content = panel;
     }
 
-    public Task ShowAsync(Window owner) => ShowDialog(owner);
+    public Task ShowAsync(Window owner) => ShowModalAsync(owner);
 
     /// <summary>
     /// The product version without build metadata ("1.2.0", not "1.2.0+3f9c…");

@@ -10,7 +10,7 @@ using Zenkei.ViewModels;
 
 namespace Zenkei.Views;
 
-public partial class SettingsWindow : Window
+public partial class SettingsWindow : DialogWindow
 {
     public SettingsWindow()
     {
@@ -35,58 +35,9 @@ public partial class SettingsWindow : Window
 
     private void OnCancelClick(object? sender, RoutedEventArgs e) => Close();
 
-    private async Task<bool> AskRestartAsync()
-    {
-        bool confirmed = false;
-        var dlg = new Window
-        {
-            Title = "Restart required",
-            Width = 380,
-            Height = 130,
-            CanResize = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-        };
-
-        var restartBtn = new Button
-        {
-            Content = "Restart Now",
-            IsDefault = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-        var laterBtn = new Button
-        {
-            Content = "Later",
-            IsCancel = true,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-        };
-
-        restartBtn.Click += (_, _) => { confirmed = true; dlg.Close(); };
-        laterBtn.Click   += (_, _) => dlg.Close();
-
-        dlg.Content = new StackPanel
-        {
-            Margin = new Thickness(20),
-            Spacing = 16,
-            Children =
-            {
-                new TextBlock
-                {
-                    Text = "Look & Feel changes take effect after a restart.",
-                    TextWrapping = TextWrapping.Wrap,
-                },
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 8,
-                    Children = { restartBtn, laterBtn },
-                },
-            },
-        };
-
-        await dlg.ShowDialog(this);
-        return confirmed;
-    }
+    private Task<bool> AskRestartAsync() =>
+        new ConfirmDialog("Restart required", "Look & Feel changes take effect after a restart.",
+            confirmText: "Restart Now", cancelText: "Later").ShowAsync(this);
 
     private static void RestartApp()
     {

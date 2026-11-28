@@ -5,24 +5,25 @@ using Avalonia.Layout;
 namespace Zenkei.Views;
 
 /// <summary>
-/// Minimal yes/no confirmation dialog.
+/// Minimal yes/no confirmation dialog.  The captions default to the commonest use,
+/// confirming that unsaved changes may be thrown away.
 /// Usage: var discard = await new ConfirmDialog(title, message).ShowAsync(ownerWindow);
 /// </summary>
-public sealed class ConfirmDialog : Window
+public sealed class ConfirmDialog : DialogWindow
 {
     private bool _confirmed;
 
-    public ConfirmDialog(string title, string message)
+    public ConfirmDialog(string title, string message,
+        string confirmText = "Discard changes", string cancelText = "Cancel")
     {
         Title       = title;
         Width       = 380;
         CanResize   = false;
         SizeToContent = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var discard = new Button
         {
-            Content   = "Discard changes",
+            Content   = confirmText,
             IsDefault = true,
             MinWidth  = 130,
             Margin    = new Thickness(0, 0, 8, 0)
@@ -31,7 +32,7 @@ public sealed class ConfirmDialog : Window
 
         var cancel = new Button
         {
-            Content  = "Cancel",
+            Content  = cancelText,
             IsCancel = true,
             MinWidth = 80
         };
@@ -62,7 +63,7 @@ public sealed class ConfirmDialog : Window
 
     public async Task<bool> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return _confirmed;
     }
 }

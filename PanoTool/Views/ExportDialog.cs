@@ -12,7 +12,7 @@ namespace Zenkei.Views;
 /// whether it loads by itself, whether visitors get a scene list.
 /// Returns an <see cref="ExportRequest"/>, or null if cancelled.
 /// </summary>
-public sealed class ExportDialog : Window
+public sealed class ExportDialog : DialogWindow
 {
     /// <summary>Image-size choices: label and the width limit it stands for (null = untouched).</summary>
     private static readonly (string Label, int? MaxWidth)[] SizeChoices =
@@ -48,7 +48,6 @@ public sealed class ExportDialog : Window
         Width                 = 460;
         CanResize             = false;
         SizeToContent         = SizeToContent.Height;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         _folder = new TextBox
         {
@@ -195,7 +194,7 @@ public sealed class ExportDialog : Window
     /// <summary>Shows the dialog and returns the confirmed request, or null on cancel.</summary>
     public async Task<ExportRequest?> ShowAsync(Window owner)
     {
-        await ShowDialog(owner);
+        await ShowModalAsync(owner);
         return Result;
     }
 

@@ -62,13 +62,11 @@ public partial class MainWindow : Window
         vm.MarkerIconsDialogDelegate = async () =>
             await new MarkerIconsDialog(vm).ShowAsync(this);
 
-        // The browser can be asked for from the Marker Icons dialog as well as from
-        // Properties, so it belongs to whichever of this window's dialogs is in front.
+        // Every dialog is shown through DialogWindow.ShowModalAsync, which puts it over
+        // whichever dialog is already in front (the icon browser over Marker Icons, an
+        // error over either).  The system file pickers get the same treatment below.
         vm.IconSetPickerDelegate = async () =>
-        {
-            var owner = OwnedWindows.LastOrDefault(w => w.IsVisible) ?? this;
-            return await new IconSetBrowserDialog(vm.Document.Default.MarkerTheme).ShowAsync(owner);
-        };
+            await new IconSetBrowserDialog(vm.Document.Default.MarkerTheme).ShowAsync(this);
 
         vm.FilePickerDelegate = async (title, filters) =>
         {
@@ -78,7 +76,7 @@ public partial class MainWindow : Window
                 AllowMultiple = true,
                 FileTypeFilter = FiltersFrom(filters)
             };
-            var files = await StorageProvider.OpenFilePickerAsync(opts);
+            var files = await DialogWindow.FrontOf(this).StorageProvider.OpenFilePickerAsync(opts);
             return files.Select(f => f.TryGetLocalPath() ?? "").Where(p => !string.IsNullOrEmpty(p));
         };
 
@@ -95,7 +93,7 @@ public partial class MainWindow : Window
                     new FilePickerFileType("YAML Tour File (legacy)")   { Patterns = ["*.yml", "*.yaml"] }
                 ]
             };
-            var files = await StorageProvider.OpenFilePickerAsync(opts);
+            var files = await DialogWindow.FrontOf(this).StorageProvider.OpenFilePickerAsync(opts);
             return files.Select(f => f.TryGetLocalPath() ?? "").FirstOrDefault(p => !string.IsNullOrEmpty(p));
         };
 
@@ -110,26 +108,12 @@ public partial class MainWindow : Window
                     ? [new FilePickerFileType("Zenkei Project")   { Patterns = ["*.zkp"] }]
                     : [new FilePickerFileType("YAML Tour File")   { Patterns = ["*.yml", "*.yaml"] }]
             };
-            var file = await StorageProvider.SaveFilePickerAsync(opts);
+            var file = await DialogWindow.FrontOf(this).StorageProvider.SaveFilePickerAsync(opts);
             return file?.TryGetLocalPath();
         };
 
         vm.ShowErrorDelegate = async (title, message) =>
-        {
-            var dlg = new Window
-            {
-                Title   = title,
-                Width   = 400,
-                Height  = 150,
-                Content = new TextBlock
-                {
-                    Text         = message,
-                    Margin       = new Avalonia.Thickness(16),
-                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                }
-            };
-            await dlg.ShowDialog(this);
-        };
+            await new MessageDialog(title, message).ShowAsync(this);
 
         vm.InputDialogDelegate = async (title, prompt, defaultValue) =>
             await new InputDialog(title, prompt, defaultValue).ShowAsync(this);
@@ -137,12 +121,12 @@ public partial class MainWindow : Window
         vm.FolderPickerDelegate = async (title) =>
         {
             var opts = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
-            var folders = await StorageProvider.OpenFolderPickerAsync(opts);
+            var folders = await DialogWindow.FrontOf(this).StorageProvider.OpenFolderPickerAsync(opts);
             return folders.Count > 0 ? folders[0].TryGetLocalPath() : null;
         };
 
         vm.OpenSettingsDelegate = async () =>
-            await new SettingsWindow().ShowDialog(this);
+            await new SettingsWindow().ShowModalAsync(this);
 
         vm.ConfirmDialogDelegate = async (title, message) =>
             await new ConfirmDialog(title, message).ShowAsync(this);

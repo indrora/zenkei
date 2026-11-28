@@ -1,15 +1,14 @@
-<Window xmlns="https://github.com/avaloniaui"
+<views:DialogWindow xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:Zenkei.ViewModels"
         xmlns:svc="using:Zenkei.Services"
+        xmlns:views="using:Zenkei.Views"
         x:Class="Zenkei.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Title="Preferences"
         Width="440"
         SizeToContent="Height"
-        WindowStartupLocation="CenterOwner"
-        CanResize="False"
-        ShowInTaskbar="False">
+        CanResize="False">
 
   <Window.Styles>
     <Style Selector="TextBlock.SectionHeader">
@@ -128,4 +127,4 @@
     </StackPanel>
 
   </StackPanel>
-</Window>
+</views:DialogWindow>
