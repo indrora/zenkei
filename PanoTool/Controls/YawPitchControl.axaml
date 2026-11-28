@@ -28,5 +28,9 @@
                      HorizontalAlignment="Stretch"/>
     </Grid>
 
+    <!-- Says when this point is somewhere visitors cannot look (see Problem). -->
+    <TextBlock x:Name="ProblemText" Classes="valueProblem" FontSize="11" Foreground="#E5484D"
+               TextWrapping="Wrap" Margin="4,0,0,0" IsVisible="False"/>
+
   </StackPanel>
 </UserControl>

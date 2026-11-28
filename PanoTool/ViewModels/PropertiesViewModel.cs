@@ -88,6 +88,17 @@ public partial class PropertiesViewModel : Tool
     }
 
     /// <summary>
+    /// What is wrong with a scene's view setting as things stand — a limit above its
+    /// partner, an opening view the limits do not allow — or null when it is fine.
+    /// Only scenes have such combinations.
+    /// </summary>
+    public string? ProblemFor(object target, string propertyName)
+    {
+        if (target is not Scene scene || string.IsNullOrEmpty(propertyName)) return null;
+        return ViewLimitCheck.ForScene(scene, _main.Document.Default).GetValueOrDefault(propertyName);
+    }
+
+    /// <summary>
     /// Rebuilds the grid for the current subject.  Called when a tour default changed,
     /// so placeholders and mini-maps that show inherited values catch up.
     /// </summary>

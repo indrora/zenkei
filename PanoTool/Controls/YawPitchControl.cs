@@ -17,6 +17,7 @@ public partial class YawPitchControl : UserControl
     private MarkerLocationControl _map = null!;
     private NumericUpDown _yawNud   = null!;
     private NumericUpDown _pitchNud = null!;
+    private TextBlock _problemText = null!;
 
     private YawPitch _value;
     public YawPitch Value
@@ -27,6 +28,20 @@ public partial class YawPitchControl : UserControl
             if (_value.Equals(value)) return;
             _value = value;
             NotifyChanged();
+        }
+    }
+
+    /// <summary>
+    /// What is wrong with this position, shown in red under the boxes; null or empty
+    /// when nothing is.
+    /// </summary>
+    public string? Problem
+    {
+        get => _problemText.Text;
+        set
+        {
+            _problemText.Text      = value;
+            _problemText.IsVisible = !string.IsNullOrEmpty(value);
         }
     }
 
@@ -50,6 +65,7 @@ public partial class YawPitchControl : UserControl
         _map     = this.FindControl<MarkerLocationControl>("Map")!;
         _yawNud  = this.FindControl<NumericUpDown>("YawNud")!;
         _pitchNud = this.FindControl<NumericUpDown>("PitchNud")!;
+        _problemText = this.FindControl<TextBlock>("ProblemText")!;
 
         // InnerRightContentProperty is a TextBox styled property not expressible in
         // AXAML on NumericUpDown — must be set in code.

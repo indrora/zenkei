@@ -46,6 +46,13 @@ public class ZenkeiPropertyGrid : PGControl
     public Func<object, string, object?>? InheritedValueProvider { get; set; }
 
     /// <summary>
+    /// What is wrong with a property's value in combination with the others — (object,
+    /// property name) → reason, or null when it is fine.  Cells show the reason under
+    /// the value; set by whoever hosts the grid.
+    /// </summary>
+    public Func<object, string, string?>? ProblemProvider { get; set; }
+
+    /// <summary>
     /// What visitors can see around a yaw/pitch property of the edited object, for its
     /// mini-map — (object, property name) → frame, or null; set by PropertiesView.
     /// </summary>
@@ -58,9 +65,11 @@ public class ZenkeiPropertyGrid : PGControl
         // YawPitchCellFactory (priority 2000) must be registered before
         // DegreeCellFactory (priority 1000) so it wins for YawPitch properties.
         Factories.AddFactory(new YawPitchCellFactory(
-            (target, property) => ViewFrameProvider?.Invoke(target, property)));
+            (target, property) => ViewFrameProvider?.Invoke(target, property),
+            (target, property) => ProblemProvider?.Invoke(target, property)));
         Factories.AddFactory(new DegreeCellFactory(
-            (target, property) => InheritedValueProvider?.Invoke(target, property)));
+            (target, property) => InheritedValueProvider?.Invoke(target, property),
+            (target, property) => ProblemProvider?.Invoke(target, property)));
         // InheritableBoolCellFactory renders bool? (follow the default / on / off).
         Factories.AddFactory(new InheritableBoolCellFactory(
             (target, property) => InheritedValueProvider?.Invoke(target, property)));

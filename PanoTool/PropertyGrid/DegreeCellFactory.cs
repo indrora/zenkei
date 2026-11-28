@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using Avalonia;
@@ -20,6 +21,10 @@ namespace Zenkei.PropertyGrid;
 /// empty box means "not set" and shows the default as its placeholder (the inherited
 /// value when the grid can supply one, else the word "default"); while a value is set,
 /// a reset button beside the box puts it back to the default.
+///
+/// A value that is fine on its own but impossible together with the others (a lower
+/// limit above its upper limit, say) is called out: the box gets a red border and the
+/// reason is written under it.  The grid supplies those reasons.
 /// Registered by <see cref="Zenkei.Controls.ZenkeiPropertyGrid"/>.
 /// </summary>
 public class DegreeCellFactory : AbstractCellEditFactory
@@ -30,7 +35,20 @@ public class DegreeCellFactory : AbstractCellEditFactory
     // (edited object, property name) → the value the property has when left unset.
     private readonly Func<object, string, object?>? _inherited;
 
-    public DegreeCellFactory(Func<object, string, object?>? inherited = null) => _inherited = inherited;
+    // (edited object, property name) → what is wrong with the value as things stand, or null.
+    private readonly Func<object, string, string?>? _problems;
+
+    public DegreeCellFactory(Func<object, string, object?>? inherited = null,
+        Func<object, string, string?>? problems = null)
+    {
+        _inherited = inherited;
+        _problems  = problems;
+    }
+
+    /// <summary>Marks the line of text that says what is wrong, so styles and tests can find it.</summary>
+    public const string ProblemClass = "valueProblem";
+
+    internal static readonly IBrush ProblemBrush = new SolidColorBrush(Color.Parse("#E5484D"));
 
     /// <summary>NumericUpDown that can tell the factory's refreshes from user edits.</summary>
     private sealed class CellNumericUpDown : NumericUpDown
@@ -45,6 +63,8 @@ public class DegreeCellFactory : AbstractCellEditFactory
         public required CellNumericUpDown Box { get; init; }
         public Button? Reset { get; init; }
         public required string Suffix { get; init; }
+        /// <summary>Says what is wrong with the value; collapsed while nothing is.</summary>
+        public required TextBlock Problem { get; init; }
     }
 
     private static string? SuffixFor(PropertyCellContext context)
@@ -99,15 +119,48 @@ public class DegreeCellFactory : AbstractCellEditFactory
             VerticalAlignment = VerticalAlignment.Center,
         });
 
-        var reset = isNullable ? ResetToDefault.CreateButton() : null;
-        var cell  = new DegreeCell
+        var reset   = isNullable ? ResetToDefault.CreateButton() : null;
+        var problem = new TextBlock
+        {
+            FontSize     = 11,
+            Foreground   = ProblemBrush,
+            TextWrapping = TextWrapping.Wrap,
+            Margin       = new Thickness(2, 3, 0, 2),
+            IsVisible    = false,
+        };
+        problem.Classes.Add(ProblemClass);
+        var cell = new DegreeCell
         {
             Box               = nud,
             Reset             = reset,
             Suffix            = suffix,
+            Problem           = problem,
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            RowDefinitions    = new RowDefinitions("Auto,Auto"),
         };
         cell.Children.Add(nud);
+        Grid.SetRow(problem, 1);
+        Grid.SetColumnSpan(problem, 2);
+        cell.Children.Add(problem);
+
+        // Whether this value is possible depends on the others (its partner limit, the
+        // field of view), so look again whenever the edited object changes.  Only
+        // while the cell is on screen: the object outlives it.
+        PropertyChangedEventHandler onTargetChanged = (_, _) => UpdateProblem(cell, context);
+        cell.AttachedToVisualTree += (_, _) =>
+        {
+            if (context.Target is INotifyPropertyChanged target)
+            {
+                target.PropertyChanged -= onTargetChanged;
+                target.PropertyChanged += onTargetChanged;
+            }
+            UpdateProblem(cell, context);
+        };
+        cell.DetachedFromVisualTree += (_, _) =>
+        {
+            if (context.Target is INotifyPropertyChanged target)
+                target.PropertyChanged -= onTargetChanged;
+        };
         if (reset != null)
         {
             Grid.SetColumn(reset, 1);
@@ -154,9 +207,29 @@ public class DegreeCellFactory : AbstractCellEditFactory
         if (context.CellEdit is not DegreeCell cell) return false;
         if (SuffixFor(context) == null) return false;
 
-        ValidateProperty(cell, context.Property, context.Target);
+        ValidateProperty(cell.Box, context.Property, context.Target);
         Refresh(cell, context);
         return true;
+    }
+
+    /// <summary>Shows (or clears) what is wrong with the value in combination with the others.</summary>
+    private void UpdateProblem(DegreeCell cell, PropertyCellContext context)
+    {
+        string? problem = null;
+        try { problem = context.Target == null ? null : _problems?.Invoke(context.Target, context.Property.Name); }
+        catch { /* a provider problem must not break the cell */ }
+
+        var wrong = !string.IsNullOrEmpty(problem);
+        cell.Problem.Text      = problem;
+        cell.Problem.IsVisible = wrong;
+
+        // A red border on the box and one line of text under it.  Not the validation
+        // error state: the theme writes the message out for that too, and once is enough.
+        if (wrong)
+            cell.Box.BorderBrush = ProblemBrush;
+        else
+            cell.Box.ClearValue(Avalonia.Controls.Primitives.TemplatedControl.BorderBrushProperty);
+        cell.Box.Classes.Set(ProblemClass, wrong);
     }
 
     /// <summary>Shows the model's current value, the default it falls back to, and the reset button.</summary>
@@ -173,6 +246,7 @@ public class DegreeCellFactory : AbstractCellEditFactory
         finally { nud.IsRefreshing = false; }
 
         UpdateResetButton(cell, context);
+        UpdateProblem(cell, context);
     }
 
     /// <summary>The reset button shows only while the value is set; the placeholder names the default.</summary>

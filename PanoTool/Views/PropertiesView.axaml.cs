@@ -29,6 +29,7 @@ public partial class PropertiesView : UserControl
             grid.IconSetPicker       = vm.PickMarkerIconFromSetAsync;
             grid.InheritedValueProvider = vm.InheritedValue;
             grid.ViewFrameProvider      = vm.ViewFrameFor;
+            grid.ProblemProvider        = vm.ProblemFor;
         }
     }
 }

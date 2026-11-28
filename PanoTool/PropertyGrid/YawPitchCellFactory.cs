@@ -23,7 +23,15 @@ public class YawPitchCellFactory : AbstractCellEditFactory
     // (edited object, property name) → what to draw on that property's map, or null.
     private readonly Func<object, string, ViewFrame?>? _frames;
 
-    public YawPitchCellFactory(Func<object, string, ViewFrame?>? frames = null) => _frames = frames;
+    // (edited object, property name) → what is wrong with that position, or null.
+    private readonly Func<object, string, string?>? _problems;
+
+    public YawPitchCellFactory(Func<object, string, ViewFrame?>? frames = null,
+        Func<object, string, string?>? problems = null)
+    {
+        _frames   = frames;
+        _problems = problems;
+    }
 
     public override Control? HandleNewProperty(PropertyCellContext context)
     {
@@ -47,6 +55,7 @@ public class YawPitchCellFactory : AbstractCellEditFactory
         PropertyChangedEventHandler onTargetChanged = (_, e) =>
         {
             if (ViewFrame.DependsOn(e.PropertyName)) UpdateFrame(ctrl, context);
+            UpdateProblem(ctrl, context); // the position itself, or a limit, may have moved
         };
         ctrl.AttachedToVisualTree += (_, _) =>
         {
@@ -87,5 +96,14 @@ public class YawPitchCellFactory : AbstractCellEditFactory
         try { frame = context.Target == null ? null : _frames?.Invoke(context.Target, context.Property.Name); }
         catch { /* a provider problem must not break the cell */ }
         ctrl.Frame = frame;
+        UpdateProblem(ctrl, context);
+    }
+
+    private void UpdateProblem(YawPitchControl ctrl, PropertyCellContext context)
+    {
+        string? problem = null;
+        try { problem = context.Target == null ? null : _problems?.Invoke(context.Target, context.Property.Name); }
+        catch { /* a provider problem must not break the cell */ }
+        ctrl.Problem = problem;
     }
 }

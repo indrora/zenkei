@@ -155,6 +155,10 @@ public sealed class ProjectSettingsDialog : DialogWindow
         {
             // At tour level, what an unset setting falls back to is the viewer itself.
             InheritedValueProvider = (_, property) => ViewerBuiltIns.Get(property),
+            // Tour-wide limits that contradict each other are called out as they are typed.
+            ProblemProvider        = (target, property) => target is TourDefaults defaults
+                ? ViewLimitCheck.ForTour(defaults).GetValueOrDefault(property)
+                : null,
             DataContext            = subject,
         };
         var tab = new DockPanel();

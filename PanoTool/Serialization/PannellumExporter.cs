@@ -97,6 +97,14 @@ public static class PannellumExporter
         int total = sceneEntries.Count;
         int copied = 0;
 
+        // View limits that cannot work are exported as they are (the viewer copes in its
+        // own way), but not silently.
+        foreach (var message in ViewLimitCheck.ForTour(doc.Default).Values.Distinct())
+            log?.Invoke($"Warning: tour defaults: {message}");
+        foreach (var (id, scene) in doc.Scenes)
+            foreach (var message in ViewLimitCheck.Messages(scene, doc.Default))
+                log?.Invoke($"Warning: scene '{id}': {message}");
+
         foreach (var (id, scene) in sceneEntries)
         {
             byte[]? bytes;
