@@ -527,10 +527,19 @@ public static class PannellumExporter
         foreach (var (name, file) in builtInIconFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             sb.AppendLine($"    .zk-icon-{CssSafe(name)} {{ background-image: url('icons/{file}'); }}");
 
-        // A custom image is the whole hotspot: no disc, no border.
         foreach (var (name, file) in customIconFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            if (file.EndsWith(".svg", StringComparison.OrdinalIgnoreCase))
+            {
+                // An icon taken from an icon set: a white drawing on the type's disc,
+                // just like a built-in icon (the browser draws the SVG itself).
+                sb.AppendLine($"    .zk-custom-{CssSafe(name)} {{ background-image: url('icons/{file}'); }}");
+                continue;
+            }
+            // An imported picture is the whole hotspot: no disc, no border.
             sb.AppendLine($"    .zk-custom-{CssSafe(name)} {{ background-image: url('icons/{file}'); background-size: cover;" +
                           " background-color: transparent; border: none; border-radius: 0; box-shadow: none; }");
+        }
 
         return sb.ToString();
     }

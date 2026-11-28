@@ -32,6 +32,9 @@ public class ZenkeiPropertyGrid : PGControl
     /// <summary>Imports an image as a custom icon and assigns it to the marker; set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.MarkerBase, Task>? IconImporter { get; set; }
 
+    /// <summary>Lets the user take an icon from the bundled icon sets for the marker; set by PropertiesView.</summary>
+    public Func<Zenkei.Models.Markers.MarkerBase, Task>? IconSetPicker { get; set; }
+
     /// <summary>Lets the user choose a file for an attachment marker; set by PropertiesView.</summary>
     public Func<Zenkei.Models.Markers.AttachmentMarker, Task>? AttachmentPicker { get; set; }
 
@@ -79,7 +82,8 @@ public class ZenkeiPropertyGrid : PGControl
         // MarkerIconCellFactory renders MarkerBase.Marker as a drop-down of icon badges.
         Factories.AddFactory(new MarkerIconCellFactory(
             () => CustomIconNames?.Invoke(),
-            m => IconImporter?.Invoke(m)));
+            m => IconImporter?.Invoke(m),
+            m => IconSetPicker?.Invoke(m)));
 
 
         this.DefaultOptionsButton.Content = new FluentIcons.Avalonia.SymbolIcon{ Symbol = FluentIcons.Common.Symbol.Filter };

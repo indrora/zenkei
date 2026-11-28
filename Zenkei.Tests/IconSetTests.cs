@@ -20,7 +20,7 @@ namespace Zenkei.Tests;
 
 /// <summary>
 /// The bundled icon sets (Fluent, Material, Tabler, Iconoir): the data, the drawing of
-/// their SVG.
+/// their SVG, the browser dialog, and icons taken from a set as custom marker icons.
 /// </summary>
 public class IconSetTests : IDisposable
 {
@@ -157,6 +157,180 @@ public class IconSetTests : IDisposable
             Colors.White);
         Assert.NotNull(drawing);
         Assert.Equal(new Size(32, 16), drawing.Size);
+    }
+
+    // ── Icons from a set as custom icons ──────────────────────────────────────
+
+    private static async Task<(MainWindowViewModel Vm, Scene Scene)> EditorAsync()
+    {
+        var vm = new MainWindowViewModel
+        {
+            FilePickerDelegate = (_, _) => Task.FromResult<IEnumerable<string>>([TestData.File("pano_sunset.jpg")]),
+        };
+        await vm.SceneList.AddImageCommand.ExecuteAsync(null);
+        return (vm, vm.Document.Scenes["pano_sunset"]);
+    }
+
+    [AvaloniaFact]
+    public async Task AnIconFromASet_BecomesACustomIcon_DrawnLikeABuiltInOne_AndIsOneUndoStep()
+    {
+        var (vm, scene) = await EditorAsync();
+        var marker = new InfoMarker { Text = "Harbour" };
+        scene.Markers.Add(marker);
+        vm.UndoStack.Seal();
+        var steps = vm.UndoStack.UndoCount;
+
+        // As the browser does: the user picks Tabler's anchor for this marker.
+        vm.IconSetPickerDelegate = () => Task.FromResult<IconSetChoice?>(new IconSetChoice(MarkerIconTheme.Tabler, "anchor"));
+        var name = await vm.AddIconFromSetAsync(marker);
+
+        Assert.Equal("tabler-anchor", name);
+        Assert.Equal("tabler-anchor", marker.Marker);
+        Assert.Equal("icons/tabler-anchor.svg", vm.Document.Icons["tabler-anchor"]);
+        Assert.Equal(steps + 1, vm.UndoStack.UndoCount);
+        Assert.Equal("_Undo Add Marker Icon", vm.UndoMenuHeader);
+
+        // Stored as a small self-contained SVG that says where it came from.
+        var svg = Encoding.UTF8.GetString(vm.Document.Store!.GetImageBytes("icons/tabler-anchor.svg")!);
+        Assert.StartsWith("<svg ", svg);
+        Assert.Contains("<!-- Tabler Icons: anchor (MIT) https://github.com/tabler/tabler-icons -->", svg);
+
+        // The renderer gets a vector drawing, which is what puts it on the type's disc.
+        Assert.IsType<IconDrawing>(MarkerIconRenderer.CustomIconProvider!("tabler-anchor"));
+        Assert.Equal([new CustomIconInfo("tabler-anchor", 1)], vm.CustomIcons);
+
+        // A second one of the same gets its own name; an unknown icon adds nothing.
+        Assert.Equal("tabler-anchor-2", vm.AddIconFromSet(MarkerIconTheme.Tabler, "anchor"));
+        Assert.Null(vm.AddIconFromSet(MarkerIconTheme.Tabler, "no-such-icon-anywhere"));
+        Assert.Equal(steps + 2, vm.UndoStack.UndoCount);
+
+        vm.UndoCommand.Execute(null);
+        vm.UndoCommand.Execute(null);
+        Assert.Empty(vm.Document.Icons);
+        Assert.Null(marker.Marker);
+
+        // Cancelling the browser adds nothing.
+        vm.IconSetPickerDelegate = () => Task.FromResult<IconSetChoice?>(null);
+        Assert.Null(await vm.AddIconFromSetAsync(marker));
+        Assert.Empty(vm.Document.Icons);
+    }
+
+    [AvaloniaFact]
+    public async Task AnIconFromASet_IsDrawnOnTheMarkerTypesDisc()
+    {
+        var (vm, _) = await EditorAsync();
+        vm.AddIconFromSet(MarkerIconTheme.Iconoir, "trekking");
+
+        using var target = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(64, 64), new Vector(96, 96));
+        using (var context = target.CreateDrawingContext())
+            MarkerIconRenderer.Draw(context, new Point(32, 32), 24, "scene", "iconoir-trekking");
+        using var stream = new MemoryStream();
+        target.Save(stream, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        using var bitmap = SKBitmap.Decode(stream.ToArray());
+
+        // Near the rim the disc shows through in the scene-link green; inside there is white ink.
+        var (fill, _) = MarkerIconLibrary.ColorsFor("scene");
+        var rim = bitmap.GetPixel(32, 12);
+        Assert.InRange(rim.Red, fill.R - 6, fill.R + 6);
+        Assert.InRange(rim.Green, fill.G - 6, fill.G + 6);
+        var white = 0;
+        for (var y = 16; y < 48; y++)
+            for (var x = 16; x < 48; x++)
+            {
+                var px = bitmap.GetPixel(x, y);
+                if (px.Red > 230 && px.Green > 230 && px.Blue > 230) white++;
+            }
+        Assert.True(white > 30, $"only {white} white pixels inside the badge");
+    }
+
+    [AvaloniaFact]
+    public async Task Export_WritesASetIconAsSvg_OnTheTypesDisc()
+    {
+        var (vm, scene) = await EditorAsync();
+        var marker = new LinkMarker { Url = "https://example.org", Coords = new YawPitch(0, 1.5) };
+        scene.Markers.Add(marker);
+        vm.AddIconFromSet(MarkerIconTheme.Material, "anchor", marker);
+        var outDir = Path.Combine(TestData.NewTempDirectory(), "export");
+
+        Assert.Null(await vm.ExportToAsync(outDir));
+
+        var file = Path.Combine(outDir, "icons", "mdi-anchor.svg");
+        Assert.True(File.Exists(file));
+        Assert.StartsWith("<svg ", File.ReadAllText(file));
+
+        var spot = JsonDocument.Parse(File.ReadAllText(Path.Combine(outDir, "tour.json"))).RootElement
+            .GetProperty("scenes").GetProperty("pano_sunset").GetProperty("hotSpots")[0];
+        Assert.Equal("zk-hotspot zk-type-link zk-custom-mdi-anchor", spot.GetProperty("cssClass").GetString());
+
+        // Just the picture: the disc, its colour and its border stay (unlike an imported image).
+        var html = File.ReadAllText(Path.Combine(outDir, "index.html"));
+        Assert.Contains(".zk-custom-mdi-anchor { background-image: url('icons/mdi-anchor.svg'); }", html);
+    }
+
+    // ── Browser dialog ────────────────────────────────────────────────────────
+
+    [AvaloniaFact]
+    public void Browser_ListsASet_SearchesIt_AndReturnsWhatWasPicked()
+    {
+        var dialog = new IconSetBrowserDialog(MarkerIconTheme.Tabler);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var tabler = IconSets.For(MarkerIconTheme.Tabler);
+        Assert.Equal(MarkerIconTheme.Tabler, dialog.CurrentTheme);
+        Assert.Equal(tabler.Names.Count, dialog.ShownNames.Count);
+
+        // Only what is on screen is built: a few rows, not thousands of tiles.
+        var tiles = dialog.GetVisualDescendants().OfType<IconSetBrowserDialog.IconTile>().Count();
+        Assert.InRange(tiles, IconSetBrowserDialog.Columns, 40 * IconSetBrowserDialog.Columns);
+
+        var add = dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Add to Project"));
+        Assert.False(add.IsEnabled);
+        SaveFrame(dialog, "icon-set-browser-all.png");
+
+        var search = dialog.GetVisualDescendants().OfType<TextBox>()
+            .Single(t => t.PlaceholderText?.StartsWith("Search") == true);
+        search.Text = "anchor";
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal("anchor", dialog.ShownNames[0]);
+        Assert.True(dialog.ShownNames.Count < 20);
+
+        // Click the first tile.
+        var first = dialog.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Tag, "anchor"));
+        first.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Assert.Equal(new IconSetChoice(MarkerIconTheme.Tabler, "anchor"), dialog.Selection);
+        Assert.True(add.IsEnabled);
+        SaveFrame(dialog, "icon-set-browser.png");
+
+        // Another set: the search stays, the selection does not.
+        var sets = dialog.GetVisualDescendants().OfType<ComboBox>().Single();
+        sets.SelectedItem = MarkerIconTheme.Iconoir;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Null(dialog.Selection);
+        Assert.False(add.IsEnabled);
+        Assert.All(dialog.ShownNames, n => Assert.Contains("anchor", n));
+        Assert.All(dialog.ShownNames, n => Assert.True(IconSets.For(MarkerIconTheme.Iconoir).Contains(n)));
+        dialog.Close();
+    }
+
+    [AvaloniaFact]
+    public async Task MarkerIconsDialog_AddsAnIconFromASet()
+    {
+        var (vm, _) = await EditorAsync();
+        vm.IconSetPickerDelegate = () => Task.FromResult<IconSetChoice?>(new IconSetChoice(MarkerIconTheme.Fluent, "star-24-regular"));
+        var dialog = new MarkerIconsDialog(vm);
+        dialog.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var fromSet = dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "From Icon Set…"));
+        fromSet.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["fluent-star-24-regular"], vm.CustomIcons.Select(i => i.Name).ToArray());
+        var list = dialog.GetVisualDescendants().OfType<ListBox>().Single();
+        Assert.Equal(1, list.ItemCount);
+        Assert.Equal(new CustomIconInfo("fluent-star-24-regular", 0), list.SelectedItem); // selected, ready to rename
+        dialog.Close();
     }
 
     /// <summary>Keeps a picture of the window when ZENKEI_TEST_ARTIFACTS is set.</summary>

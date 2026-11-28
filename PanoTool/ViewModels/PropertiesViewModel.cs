@@ -123,6 +123,10 @@ public partial class PropertiesViewModel : Tool
     /// <summary>Lets the user pick an image, adds it to the project as an icon and gives it to <paramref name="marker"/>.</summary>
     public Task ImportMarkerIconAsync(MarkerBase marker) => _main.ImportMarkerIconAsync(marker);
 
+    /// <summary>Lets the user pick an icon from the bundled icon sets, adds it to the project and gives it to <paramref name="marker"/>.</summary>
+    public Task PickMarkerIconFromSetAsync(MarkerBase marker) =>
+        marker == null ? Task.CompletedTask : _main.AddIconFromSetAsync(marker);
+
     // ── Attachments (used by the grid's attachment cell) ──────────────────────
 
     /// <summary>"brochure.pdf · 1.2 MB" for the marker's file, or null when nothing is attached.</summary>

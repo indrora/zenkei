@@ -15,6 +15,14 @@ public sealed class EnumDescriptionConverter : IValueConverter
 {
     public static readonly EnumDescriptionConverter Instance = new();
 
+    /// <summary>The value's <see cref="DescriptionAttribute"/> text, or its name when it has none.</summary>
+    public static string Describe(Enum value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        var name = value.ToString();
+        return value.GetType().GetField(name)?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? name;
+    }
+
     public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value == null) return null;

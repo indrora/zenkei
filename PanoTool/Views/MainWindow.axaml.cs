@@ -62,6 +62,14 @@ public partial class MainWindow : Window
         vm.MarkerIconsDialogDelegate = async () =>
             await new MarkerIconsDialog(vm).ShowAsync(this);
 
+        // The browser can be asked for from the Marker Icons dialog as well as from
+        // Properties, so it belongs to whichever of this window's dialogs is in front.
+        vm.IconSetPickerDelegate = async () =>
+        {
+            var owner = OwnedWindows.LastOrDefault(w => w.IsVisible) ?? this;
+            return await new IconSetBrowserDialog(vm.Document.Default.MarkerTheme).ShowAsync(owner);
+        };
+
         vm.FilePickerDelegate = async (title, filters) =>
         {
             var opts = new FilePickerOpenOptions

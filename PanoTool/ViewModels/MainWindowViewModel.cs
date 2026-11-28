@@ -20,6 +20,9 @@ public record SceneImageSpec(string Id, string FilePath);
 
 /// <summary>A custom marker icon in the project, as listed by the Marker Icons dialog.</summary>
 /// <param name="UsageCount">Number of markers currently using it.</param>
+/// <summary>An icon picked in the icon-set browser: which set, and its name there.</summary>
+public record IconSetChoice(MarkerIconTheme Theme, string IconName);
+
 public record CustomIconInfo(string Name, int UsageCount)
 {
     public string UsageText => UsageCount switch
@@ -133,6 +136,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public Func<ExportRequest, int, Task<ExportRequest?>>?    ExportDialogDelegate    { get; set; }
     /// Opens the Marker Icons dialog.
     public Func<Task>?                                        MarkerIconsDialogDelegate { get; set; }
+    /// Lets the user pick an icon from the bundled icon sets; null if they cancelled.
+    public Func<Task<IconSetChoice?>>?                        IconSetPickerDelegate   { get; set; }
     /// Shows a folder in the system file manager.
     public Action<string>?                                    RevealFolderDelegate    { get; set; }
     /// Asks the window to close (it confirms unsaved changes itself).
@@ -945,10 +950,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private const string CustomIconPrefix = "icons/";
 
-    // Decoded custom icons by archive key.  A null entry remembers a file that would
-    // not decode, so it is not retried on every repaint.
-    private readonly Dictionary<string, Avalonia.Media.Imaging.Bitmap?> _customIconCache =
+    // Decoded custom icons by archive key: a bitmap for an imported picture, an
+    // IconDrawing for an icon taken from an icon set (stored as SVG).  A null entry
+    // remembers a file that would not decode, so it is not retried on every repaint.
+    private readonly Dictionary<string, Avalonia.Media.IImage?> _customIconCache =
         new(StringComparer.OrdinalIgnoreCase);
+
+    // Icons taken from an icon set are stored as SVG; that extension is what tells the
+    // renderer and the exporter to treat them as a glyph on the marker's disc.
+    private const string GlyphIconExtension = ".svg";
 
     // Defaults object whose MarkerTheme the renderer currently follows.
     private TourDefaults? _themeSource;
@@ -993,21 +1003,28 @@ public partial class MainWindowViewModel : ViewModelBase
         if (!Document.Icons.TryGetValue(name, out var key) || string.IsNullOrEmpty(key)) return null;
         if (_customIconCache.TryGetValue(key, out var cached)) return cached;
 
-        Avalonia.Media.Imaging.Bitmap? bitmap = null;
+        Avalonia.Media.IImage? image = null;
         try
         {
             if (Document.Store?.GetImageBytes(key) is { } bytes)
             {
-                using var stream = new MemoryStream(bytes);
-                bitmap = new Avalonia.Media.Imaging.Bitmap(stream);
+                if (key.EndsWith(GlyphIconExtension, StringComparison.OrdinalIgnoreCase))
+                {
+                    image = IconDrawing.FromDocument(System.Text.Encoding.UTF8.GetString(bytes), Avalonia.Media.Colors.White);
+                }
+                else
+                {
+                    using var stream = new MemoryStream(bytes);
+                    image = new Avalonia.Media.Imaging.Bitmap(stream);
+                }
             }
         }
         catch
         {
-            bitmap = null; // unreadable: the marker falls back to a built-in icon
+            image = null; // unreadable: the marker falls back to a built-in icon
         }
-        _customIconCache[key] = bitmap;
-        return bitmap;
+        _customIconCache[key] = image;
+        return image;
     }
 
     /// <summary>
@@ -1047,13 +1064,25 @@ public partial class MainWindowViewModel : ViewModelBase
             return null;
         }
 
-        var doc  = Document;
-        var name = UniqueIconName(Path.GetFileNameWithoutExtension(path), doc.Icons.Keys);
-        var key  = $"{CustomIconPrefix}{name}{Path.GetExtension(path).ToLowerInvariant()}";
+        var name = UniqueIconName(Path.GetFileNameWithoutExtension(path), Document.Icons.Keys);
+        return AddCustomIcon(name, Path.GetExtension(path).ToLowerInvariant(), bytes, marker, "Import Marker Icon");
+    }
 
-        using (UndoStack.BeginGroup("Import Marker Icon"))
+    /// <summary>
+    /// Puts an icon file into the project under <paramref name="name"/> and, when a
+    /// marker is given, assigns it to that marker.  One undo step.
+    /// </summary>
+    private string? AddCustomIcon(string name, string extension, byte[] bytes, MarkerBase? marker, string description)
+    {
+        var store = Document.Store;
+        if (store == null || string.IsNullOrEmpty(name) || bytes == null || bytes.Length == 0) return null;
+
+        var doc = Document;
+        var key = $"{CustomIconPrefix}{name}{extension}";
+
+        using (UndoStack.BeginGroup(description))
         {
-            UndoStack.Execute(new DelegateAction("Import Marker Icon",
+            UndoStack.Execute(new DelegateAction(description,
                 redo: () =>
                 {
                     store.PutImageBytes(key, bytes);
@@ -1070,6 +1099,48 @@ public partial class MainWindowViewModel : ViewModelBase
             if (marker != null) marker.Marker = name;
         }
         return name;
+    }
+
+    // ── Icons from the bundled icon sets ──────────────────────────────────────
+
+    /// <summary>
+    /// Lets the user pick any icon from the bundled icon sets and adds it to the
+    /// project as a custom icon, assigning it to <paramref name="marker"/> when one is
+    /// given.  Returns the new icon's name, or null if nothing was added.
+    /// </summary>
+    public async Task<string?> AddIconFromSetAsync(MarkerBase? marker = null)
+    {
+        if (IconSetPickerDelegate == null) return null;
+        var choice = await IconSetPickerDelegate();
+        return choice == null ? null : AddIconFromSet(choice.Theme, choice.IconName, marker);
+    }
+
+    /// <summary>
+    /// Adds the icon called <paramref name="iconName"/> in <paramref name="theme"/>'s set
+    /// to the project as a custom icon named after it ("tabler-anchor").  It is stored as
+    /// a small SVG file, so the project does not depend on the set staying the same, and
+    /// it is drawn like a built-in icon: white, on the marker type's coloured disc.
+    /// One undo step.  Returns the icon's name, or null if the set has no such icon.
+    /// </summary>
+    public string? AddIconFromSet(MarkerIconTheme theme, string iconName, MarkerBase? marker = null)
+    {
+        IconSet set;
+        try { set = IconSets.For(theme); }
+        catch (Exception ex)
+        {
+            AppLog.Error($"Could not load the {theme} icon set: {ex.Message}");
+            return null;
+        }
+
+        if (set.Resolve(iconName) is not { } resolved || set.Svg(resolved) is not { } svg) return null;
+
+        // Say where it came from, inside the file: it travels with the project.
+        var credit = $"<!-- {set.Name}: {resolved} ({set.License}) {set.Url} -->";
+        var close  = svg.IndexOf('>') + 1;
+        svg = svg[..close] + credit + svg[close..];
+
+        var name = UniqueIconName($"{set.Id}-{resolved}", Document.Icons.Keys);
+        return AddCustomIcon(name, GlyphIconExtension, System.Text.Encoding.UTF8.GetBytes(svg), marker, "Add Marker Icon");
     }
 
     // ── Managing custom icons (Project ▸ Marker Icons) ────────────────────────

@@ -26,6 +26,7 @@ public partial class PropertiesView : UserControl
             grid.AttachmentPicker    = vm.PickAttachmentAsync;
             grid.CustomIconNames     = () => vm.CustomIconNames;
             grid.IconImporter        = vm.ImportMarkerIconAsync;
+            grid.IconSetPicker       = vm.PickMarkerIconFromSetAsync;
             grid.InheritedValueProvider = vm.InheritedValue;
             grid.ViewFrameProvider      = vm.ViewFrameFor;
         }

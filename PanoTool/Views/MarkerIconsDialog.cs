@@ -26,7 +26,7 @@ public sealed class MarkerIconsDialog : Window
         _vm = vm ?? throw new ArgumentNullException(nameof(vm));
 
         Title                 = "Marker Icons";
-        Width                 = 420;
+        Width                 = 460;
         Height                = 400;
         MinWidth              = 340;
         MinHeight             = 260;
@@ -59,7 +59,7 @@ public sealed class MarkerIconsDialog : Window
 
         _empty = new TextBlock
         {
-            Text                = "This project has no custom icons yet.\nImport an image to use it as a marker's icon.",
+            Text                = "This project has no custom icons yet.\nAdd one from an icon set, or import an image of your own.",
             TextAlignment       = TextAlignment.Center,
             TextWrapping        = TextWrapping.Wrap,
             Opacity             = 0.6,
@@ -72,6 +72,14 @@ public sealed class MarkerIconsDialog : Window
         import.Click += async (_, _) =>
         {
             var name = await _vm.ImportCustomIconAsync();
+            Reload(select: name);
+        };
+
+        var fromSet = new Button { Content = "From Icon Set…", MinWidth = 90, HorizontalAlignment = HorizontalAlignment.Stretch };
+        ToolTip.SetTip(fromSet, "Add any icon from the Fluent, Material, Tabler or Iconoir sets");
+        fromSet.Click += async (_, _) =>
+        {
+            var name = await _vm.AddIconFromSetAsync();
             Reload(select: name);
         };
 
@@ -96,7 +104,7 @@ public sealed class MarkerIconsDialog : Window
         var buttons = new DockPanel { Margin = new Thickness(10, 0, 0, 0), LastChildFill = false };
         DockPanel.SetDock(close, Avalonia.Controls.Dock.Bottom);
         buttons.Children.Add(close);
-        var actions = new StackPanel { Spacing = 6, Children = { import, _rename, _remove } };
+        var actions = new StackPanel { Spacing = 6, Children = { fromSet, import, _rename, _remove } };
         DockPanel.SetDock(actions, Avalonia.Controls.Dock.Top);
         buttons.Children.Add(actions);
 
