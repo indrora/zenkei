@@ -13,6 +13,7 @@ public partial class SettingsViewModel : ObservableObject
     // ── Appearance ────────────────────────────────────────────────────────────
     [ObservableProperty] private ThemeVariantSetting _themeVariant;
     [ObservableProperty] private LookAndFeel _lookAndFeel;
+    [ObservableProperty] private DockThemeSetting _dockTheme;
 
     // ── Performance ───────────────────────────────────────────────────────────
     // NumericUpDown.Value is decimal? — keep as decimal here, convert to int on commit.
@@ -45,6 +46,7 @@ public partial class SettingsViewModel : ObservableObject
     // ── Enum collections for combo boxes ─────────────────────────────────────
     public IEnumerable<ThemeVariantSetting> ThemeVariants   => Enum.GetValues<ThemeVariantSetting>();
     public IEnumerable<LookAndFeel>         LookAndFeels    => Enum.GetValues<LookAndFeel>();
+    public IEnumerable<DockThemeSetting>    DockThemes      => Enum.GetValues<DockThemeSetting>();
     public IEnumerable<ImageInfoStyle>      ImageInfoStyles => Enum.GetValues<ImageInfoStyle>();
 
     public SettingsViewModel()
@@ -52,6 +54,7 @@ public partial class SettingsViewModel : ObservableObject
         var s = SettingsService.Current;
         _themeVariant       = s.ThemeVariant;
         _lookAndFeel        = s.LookAndFeel;
+        _dockTheme          = s.DockTheme;
         _bitmapCacheMaxHeight = s.BitmapCacheMaxHeight;
         _preCacheOnOpen     = s.PreCacheOnOpen;
         _preCacheMinMegapixels = (decimal)Math.Clamp(s.PreCacheMinMegapixels, 0, 1000);
@@ -66,6 +69,7 @@ public partial class SettingsViewModel : ObservableObject
         var s = SettingsService.Current;
         s.ThemeVariant        = ThemeVariant;
         s.LookAndFeel         = LookAndFeel;
+        s.DockTheme           = DockTheme;
         s.BitmapCacheMaxHeight = (int)BitmapCacheMaxHeight;
         s.PreCacheOnOpen      = PreCacheOnOpen;
         s.PreCacheMinMegapixels = (double)Math.Clamp(PreCacheMinMegapixels, 0, 1000);

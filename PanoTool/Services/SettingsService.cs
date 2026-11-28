@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.IO;
 using System.Text.Json;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Styling;
 using Devolutions.AvaloniaTheme.DevExpress;
 using Devolutions.AvaloniaTheme.MacOS;
@@ -111,8 +113,76 @@ public static class SettingsService
     {
         ApplyThemeVariant();
         ApplyLookAndFeel();
+        ApplyDockTheme();
         BitmapCache.MaxEditorHeight = Current.BitmapCacheMaxHeight;
     }
+
+    // ── Dock panel colours ────────────────────────────────────────────────────
+
+    // The preset currently merged into the application's resources, if any.
+    private static IResourceProvider? s_dockPreset;
+    // Application whose theme changes we already follow (one subscription per app).
+    private static Application? s_dockThemeWatched;
+
+    /// <summary>
+    /// Where the Dock library keeps the light or dark version of a preset; null for
+    /// <see cref="DockThemeSetting.Default"/>, which uses no preset.
+    /// </summary>
+    internal static Uri? DockPresetUri(DockThemeSetting theme, bool dark)
+    {
+        var name = theme switch
+        {
+            DockThemeSetting.Rider  => dark ? "RiderDark"  : "RiderLight",
+            DockThemeSetting.VsCode => dark ? "VsCodeDark" : "VsCodeLight",
+            _                       => null,
+        };
+        return name == null ? null : new Uri($"avares://Dock.Avalonia.Themes.Fluent/Presets/Ide/{name}.axaml");
+    }
+
+    /// <summary>
+    /// Gives the docked panels the colours of the chosen preset, in the version that
+    /// matches the application's current light / dark theme, replacing whatever preset
+    /// was in effect.  Takes effect at once, and is re-applied by itself when the
+    /// theme switches between light and dark (including a change of the system theme).
+    /// </summary>
+    public static void ApplyDockTheme()
+    {
+        var app = Application.Current;
+        if (app == null) return;
+
+        if (!ReferenceEquals(s_dockThemeWatched, app))
+        {
+            s_dockThemeWatched = app;
+            // Only while a preset is in effect: "Default" has no light / dark to swap.
+            app.ActualThemeVariantChanged += (_, _) => { if (s_dockPreset != null) ApplyDockTheme(); };
+        }
+
+        var merged = app.Resources.MergedDictionaries;
+        if (s_dockPreset != null)
+        {
+            merged.Remove(s_dockPreset);
+            s_dockPreset = null;
+        }
+
+        var uri = DockPresetUri(Current.DockTheme, app.ActualThemeVariant == ThemeVariant.Dark);
+        if (uri == null) return;
+
+        try
+        {
+            var include = new ResourceInclude((Uri?)null) { Source = uri };
+            _ = include.Loaded; // load now: a missing preset should fail here, not at first paint
+            merged.Add(include);
+            s_dockPreset = include;
+        }
+        catch (Exception ex)
+        {
+            // The panels simply keep the Dock theme's own colours.
+            AppLog.Warn($"Could not apply the dock colour preset '{Current.DockTheme}': {ex.Message}");
+        }
+    }
+
+    /// <summary>The preset <see cref="ApplyDockTheme"/> last merged, or null (for tests).</summary>
+    internal static Uri? AppliedDockPreset => (s_dockPreset as ResourceInclude)?.Source;
 
     public static void ApplyThemeVariant()
     {

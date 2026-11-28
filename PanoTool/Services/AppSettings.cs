@@ -22,6 +22,19 @@ public enum LookAndFeel
     [Description("DevExpress")] DevExpress,
 }
 
+/// <summary>
+/// Colours of the docked panels (Explorer, Properties, Output, document tabs): one of
+/// the Dock library's IDE presets.  Each has a light and a dark version; the one that
+/// matches the application theme is used.
+/// </summary>
+public enum DockThemeSetting
+{
+    /// <summary>No preset: the Dock theme's own colours.</summary>
+    [Description("Default")] Default,
+    [Description("Rider")]   Rider,
+    [Description("VS Code")] VsCode,
+}
+
 /// <summary>Controls what metadata is displayed in the scene Properties panel.</summary>
 public enum ImageInfoStyle
 {
@@ -34,6 +47,8 @@ public class AppSettings
 {
     public ThemeVariantSetting ThemeVariant  { get; set; } = ThemeVariantSetting.Dark;
     public LookAndFeel         LookAndFeel   { get; set; } = LookAndFeel.Fluent;
+    /// <summary>Colour preset for the docked panels; follows the theme's light / dark.</summary>
+    public DockThemeSetting    DockTheme     { get; set; } = DockThemeSetting.Rider;
     /// <summary>Max pixel height for editor thumbnail decode (BitmapCache).</summary>
     public int  BitmapCacheMaxHeight         { get; set; } = 2048;
     /// <summary>Decode and cache all scene images in the background after opening a project.</summary>

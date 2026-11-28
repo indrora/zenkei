@@ -57,11 +57,7 @@
         </Style>
     </Application.Styles>
 
-    <Application.Resources>
-  <ResourceDictionary>
-    <ResourceDictionary.MergedDictionaries>
-      <ResourceInclude Source="avares://Dock.Avalonia.Themes.Fluent/Presets/Ide/RiderDark.axaml" />
-    </ResourceDictionary.MergedDictionaries>
-  </ResourceDictionary>
-    </Application.Resources>
+    <!-- The colours of the docked panels (Preferences ▸ Dock panels) are merged into
+         the application's resources at run time by SettingsService.ApplyDockTheme,
+         which picks the light or dark version of the chosen preset. -->
 </Application>

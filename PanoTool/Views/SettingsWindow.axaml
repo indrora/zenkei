@@ -22,7 +22,7 @@
 
     <!-- Appearance -->
     <TextBlock Text="Appearance" Classes="SectionHeader"/>
-    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto">
+    <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,8,Auto,8,Auto,Auto">
       <TextBlock Grid.Row="0" Grid.Column="0" Text="Theme:" VerticalAlignment="Center"/>
       <ComboBox Grid.Row="0" Grid.Column="1"
                 ItemsSource="{Binding ThemeVariants}"
@@ -45,6 +45,20 @@
           </DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
+      <TextBlock Grid.Row="4" Grid.Column="0" Text="Dock panels:" VerticalAlignment="Center"/>
+      <ComboBox Grid.Row="4" Grid.Column="1" x:Name="DockThemeBox"
+                ItemsSource="{Binding DockThemes}"
+                SelectedItem="{Binding DockTheme}"
+                HorizontalAlignment="Stretch">
+        <ComboBox.ItemTemplate>
+          <DataTemplate>
+            <TextBlock Text="{Binding Converter={x:Static svc:EnumDescriptionConverter.Instance}}"/>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <TextBlock Grid.Row="5" Grid.Column="1"
+                 Text="Colours of the Explorer, Properties and Output panels. Follows the light or dark theme."
+                 FontSize="11" Opacity="0.6" Margin="0,2,0,0" TextWrapping="Wrap"/>
     </Grid>
 
     <!-- Performance -->
