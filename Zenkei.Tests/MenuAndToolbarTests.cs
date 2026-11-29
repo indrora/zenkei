@@ -216,6 +216,7 @@ public class MenuAndToolbarTests
         Assert.False(vm.DeleteMarkerCommand.CanExecute(null));
         Assert.False(vm.NextSceneCommand.CanExecute(null));
         Assert.False(vm.SceneList.RenameSceneCommand.CanExecute(null));
+        Assert.False(vm.SceneList.ShiftSceneHalfTurnCommand.CanExecute(null));
         Assert.False(vm.UndoCommand.CanExecute(null));
 
         vm.FilePickerDelegate = (_, _) => Task.FromResult<IEnumerable<string>>(
@@ -226,6 +227,7 @@ public class MenuAndToolbarTests
         Assert.True(vm.ZoomInCommand.CanExecute(null));
         Assert.True(vm.NextSceneCommand.CanExecute(null));
         Assert.True(vm.SceneList.RenameSceneCommand.CanExecute(null));
+        Assert.True(vm.SceneList.ShiftSceneHalfTurnCommand.CanExecute(null));
         Assert.True(vm.UndoCommand.CanExecute(null));
         Assert.False(vm.DeleteMarkerCommand.CanExecute(null)); // still no marker selected
 

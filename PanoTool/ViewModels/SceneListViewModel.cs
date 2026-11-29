@@ -45,6 +45,7 @@ public partial class SceneListViewModel : Tool
     [NotifyCanExecuteChangedFor(nameof(MoveSceneDownCommand))]
     [NotifyCanExecuteChangedFor(nameof(RenameSceneCommand))]
     [NotifyCanExecuteChangedFor(nameof(ChangeSceneImageCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShiftSceneHalfTurnCommand))]
     [NotifyCanExecuteChangedFor(nameof(SetAsFirstSceneCommand))]
     private Scene? _selectedScene;
 
