@@ -150,6 +150,29 @@ app: publish
     codesign --force --deep -s - "$app"
     echo "Built $app"
 
+# Build dist/Zenkei.app, then pack it into dist/zenkei-<version>-<rid>.dmg (macOS only).
+# The disk image holds the app plus an /Applications shortcut, so installing is a drag.
+# hdiutil ships with macOS; UDZO is a compressed read-only image.
+# The app inside is only ad-hoc signed (see `app`), so this is for your own machines
+# and testers; public distribution needs Developer ID signing and notarization.
+[macos]
+dmg: app
+    #!/usr/bin/env sh
+    set -eu
+    v=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
+    out="{{ dist }}/zenkei-$v-{{ rid }}.dmg"
+    stage="{{ dist }}/dmg-stage"
+
+    rm -rf "$stage" "$out"
+    mkdir -p "$stage"
+    # ditto keeps the bundle's signature, permissions and symlinks intact.
+    ditto "{{ dist }}/Zenkei.app" "$stage/Zenkei.app"
+    ln -s /Applications "$stage/Applications"
+
+    hdiutil create -volname "Zenkei" -srcfolder "$stage" -ov -format UDZO "$out" >/dev/null
+    rm -rf "$stage"
+    echo "Packaged $out"
+
 # Remove build output and the dist/ folder.
 clean: _rm-dist
     dotnet clean {{ solution }} -c Debug -v quiet
