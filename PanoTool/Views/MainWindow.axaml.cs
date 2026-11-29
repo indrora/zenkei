@@ -15,6 +15,9 @@ public partial class MainWindow : Window
     // (fired when we call Close() ourselves) doesn't open another dialog.
     private bool _closeConfirmed;
 
+    // True once the macOS system menu bar has been built from the window's menu.
+    private bool _nativeMenuInstalled;
+
     // View-model whose recent-files list the File > Open Recent menu mirrors.
     private MainWindowViewModel? _recentSource;
 
@@ -48,6 +51,18 @@ public partial class MainWindow : Window
     {
         HookRecentFiles(DataContext as MainWindowViewModel);
         if (DataContext is not MainWindowViewModel vm) return;
+
+        // On a Mac the menu bar belongs at the top of the screen, not in the window.
+        // Done once: the window's menu is the source the native one follows.
+        // Posted: the menu items copy their commands from the view-model through
+        // bindings, which are not live yet while the DataContext is still being set.
+        // Mirrored too early, the native items would have no command and be greyed out.
+        if (!_nativeMenuInstalled && this.FindControl<Menu>("MainMenu") is { } menu)
+        {
+            _nativeMenuInstalled = true;
+            Avalonia.Threading.Dispatcher.UIThread.Post(
+                () => NativeMenuMirror.Install(this, menu, vm), Avalonia.Threading.DispatcherPriority.Loaded);
+        }
 
         vm.CloseWindowDelegate = Close;
 

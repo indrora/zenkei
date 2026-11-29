@@ -64,6 +64,8 @@ public partial class App : Application
                 return;
             }
 
+            // Before any window: see NativeMenuMirror.InstallApplicationMenu.
+            NativeMenuMirror.InstallApplicationMenu(vm);
             desktop.MainWindow = new MainWindow { DataContext = vm };
 
             if (projectPath != null)

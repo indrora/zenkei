@@ -1,6 +1,7 @@
 <Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="Zenkei.App"
+             Name="Zenkei"
              xmlns:local="using:Zenkei"
              xmlns:vm="using:Zenkei.ViewModels"
              xmlns:views="using:Zenkei.Views"
@@ -8,6 +9,19 @@
              xmlns:dockControls="using:Dock.Avalonia.Controls"
              xmlns:fluent2="using:Avalonia.Themes.Fluent2"
 >
+
+    <!-- The macOS application menu.  It has to be declared here, as Avalonia's docs show:
+         the platform builds its own default ("About Avalonia") as it starts, before any
+         code of ours runs, and only a menu that is already on the Application replaces
+         it.  The text, shortcut and commands are filled in from NativeMenuMirror, which knows the
+         view-model (and the language); the order here is the order it relies on. -->
+    <NativeMenu.Menu>
+        <NativeMenu>
+            <NativeMenuItem/>
+            <NativeMenuItemSeparator/>
+            <NativeMenuItem/>
+        </NativeMenu>
+    </NativeMenu.Menu>
 
     <Application.DataTemplates>
         <!-- Explicit templates for Dock tool/document ViewModels -->
