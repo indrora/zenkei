@@ -93,6 +93,63 @@ package: publish
     tar -czf "$out" -C "{{ dist }}/{{ rid }}" .
     echo "Packaged $out"
 
+# Publish, then wrap the result as dist/Zenkei.app (macOS only).
+# Layout: Contents/MacOS holds the whole publish output (the apphost `zenkei` plus its
+# managed/native libraries and Assets/Viewer, which the app locates next to the binary),
+# Contents/Resources holds the icon.  The icon is built from art/appleIcon.appiconset;
+# iconutil insists on its own file names, hence the copy-and-rename loop.
+# The bundle is ad-hoc signed (`-s -`): Apple Silicon refuses to run unsigned code, but
+# this is NOT a Developer ID signature, so Gatekeeper will still warn on other machines.
+# Override `rid` (e.g. `just rid=osx-x64 app`) to cross-package.
+[macos]
+app: publish
+    #!/usr/bin/env sh
+    set -eu
+    app="{{ dist }}/Zenkei.app"
+    iconset="{{ dist }}/zenkei.iconset"
+    src="art/appleIcon.appiconset"
+
+    # CFBundleVersion is whatever git says; CFBundleShortVersionString must be
+    # numeric, so take it from the tag if it looks like one, else fall back to 0.0.0.
+    full=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
+    short=$(echo "$full" | sed -E 's/^v//; s/^([0-9]+(\.[0-9]+){0,2}).*/\1/')
+    case "$short" in ''|*[!0-9.]*) short=0.0.0 ;; esac
+
+    rm -rf "$app" "$iconset"
+    mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$iconset"
+    cp -R "{{ dist }}/{{ rid }}/." "$app/Contents/MacOS/"
+
+    # appleIcon_16@2x.png -> icon_16x16@2x.png, appleIcon_16.png -> icon_16x16.png, ...
+    for f in "$src"/appleIcon_*.png; do
+        n=$(basename "$f" .png); n=${n#appleIcon_}
+        base=${n%@2x}; suffix=${n#"$base"}
+        cp "$f" "$iconset/icon_${base}x${base}${suffix}.png"
+    done
+    iconutil -c icns "$iconset" -o "$app/Contents/Resources/zenkei.icns"
+    rm -rf "$iconset"
+
+    cat > "$app/Contents/Info.plist" <<EOF
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+    <plist version="1.0">
+    <dict>
+        <key>CFBundleName</key><string>Zenkei</string>
+        <key>CFBundleDisplayName</key><string>Zenkei</string>
+        <key>CFBundleIdentifier</key><string>app.zenkei.editor</string>
+        <key>CFBundleExecutable</key><string>zenkei</string>
+        <key>CFBundleIconFile</key><string>zenkei</string>
+        <key>CFBundlePackageType</key><string>APPL</string>
+        <key>CFBundleShortVersionString</key><string>$short</string>
+        <key>CFBundleVersion</key><string>$full</string>
+        <key>LSMinimumSystemVersion</key><string>12.0</string>
+        <key>NSHighResolutionCapable</key><true/>
+    </dict>
+    </plist>
+    EOF
+
+    codesign --force --deep -s - "$app"
+    echo "Built $app"
+
 # Remove build output and the dist/ folder.
 clean: _rm-dist
     dotnet clean {{ solution }} -c Debug -v quiet
