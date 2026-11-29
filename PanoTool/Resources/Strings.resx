@@ -1144,6 +1144,34 @@ Tours are exported for the Pannellum web viewer.</value>
     <value>_Rename ID…</value>
     <comment>MainWindow.axaml</comment>
   </data>
+  <data name="Menu_ShiftHalfTurn" xml:space="preserve">
+    <value>Shift Image 180° _Horizontally</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="Tip_ShiftHalfTurn" xml:space="preserve">
+    <value>Swap the left and right halves of the panorama, so the edges meet in the middle</value>
+    <comment>MainWindow.axaml</comment>
+  </data>
+  <data name="ShiftHalfTurn" xml:space="preserve">
+    <value>Shift 180°</value>
+    <comment>MainWindow.axaml, ScenePanelView.axaml</comment>
+  </data>
+  <data name="CouldNotShiftImage" xml:space="preserve">
+    <value>Could not shift the image</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="ShiftNeedsFullWidth" xml:space="preserve">
+    <value>Only a panorama that goes all the way round (360° wide) can be shifted. This scene covers {0}°.</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="ShiftCannotWriteImage" xml:space="preserve">
+    <value>The image could not be read, or its format cannot be saved again.</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
+  <data name="Undo_ShiftSceneHalfTurn" xml:space="preserve">
+    <value>Shift Scene 180°</value>
+    <comment>SceneListViewModel.cs</comment>
+  </data>
   <data name="Menu_ReplaceImage" xml:space="preserve">
     <value>Replace _Image…</value>
     <comment>MainWindow.axaml</comment>

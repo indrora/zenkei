@@ -71,8 +71,9 @@ public sealed class SceneItemNode : SceneTreeNode
     // ── Context-menu commands ─────────────────────────────────────────────────
     public IRelayCommand RenameCommand        { get; }
     public IRelayCommand ChangeImageCommand   { get; }
+    public IRelayCommand ShiftHalfTurnCommand { get; }
     public IRelayCommand SetAsFirstCommand    { get; }
-    public IRelayCommand MoveUpCommand        { get; }
+    public IRelayCommand MoveUpCommand       { get; }
     public IRelayCommand MoveDownCommand      { get; }
     public IRelayCommand RemoveCommand        { get; }
 
@@ -90,6 +91,7 @@ public sealed class SceneItemNode : SceneTreeNode
 
         RenameCommand      = new AsyncRelayCommand(() => list.RenameSceneAsync(scene));
         ChangeImageCommand = new AsyncRelayCommand(() => list.ChangeSceneImageAsync(scene));
+        ShiftHalfTurnCommand = new AsyncRelayCommand(() => list.ShiftSceneHalfTurnAsync(scene));
         SetAsFirstCommand  = new RelayCommand(() => list.SetFirstScene(scene), () => !IsDefaultScene);
         MoveUpCommand      = new RelayCommand(() => list.MoveSceneBy(scene, -1));
         MoveDownCommand    = new RelayCommand(() => list.MoveSceneBy(scene, +1));

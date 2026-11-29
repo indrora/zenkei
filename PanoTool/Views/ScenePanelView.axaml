@@ -116,6 +116,8 @@
                             Icon="{icx:SymbolIcon Symbol=Rename}"/>
                   <MenuItem Header="{l:Localize {x:Static res:StringsKeys.ReplaceImage}}"     Command="{Binding ChangeImageCommand}"
                             Icon="{icx:SymbolIcon Symbol=ImageEdit}"/>
+                  <MenuItem Header="{l:Localize {x:Static res:StringsKeys.ShiftHalfTurn}}"    Command="{Binding ShiftHalfTurnCommand}"
+                            Icon="{icx:SymbolIcon Symbol=ArrowSwap}"/>
                   <MenuItem Header="{l:Localize {x:Static res:StringsKeys.SetAsFirstScene}}" Command="{Binding SetAsFirstCommand}"
                             Icon="{icx:SymbolIcon Symbol=Home}"/>
                   <Separator/>

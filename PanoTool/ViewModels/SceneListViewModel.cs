@@ -309,6 +309,10 @@ public partial class SceneListViewModel : Tool
     private Task ChangeSceneImageAsync() =>
         SelectedScene != null ? ChangeSceneImageAsync(SelectedScene) : Task.CompletedTask;
 
+    [RelayCommand(CanExecute = nameof(HasSelectedScene))]
+    private Task ShiftSceneHalfTurnAsync() =>
+        SelectedScene != null ? ShiftSceneHalfTurnAsync(SelectedScene) : Task.CompletedTask;
+
     /// <summary>Makes the selected scene the one the exported tour opens on.</summary>
     [RelayCommand(CanExecute = nameof(HasSelectedScene))]
     private void SetAsFirstScene()
@@ -367,6 +371,43 @@ public partial class SceneListViewModel : Tool
         if (scene.Haov == null && scene.Vaov == null
             && PartialPanoramaNote(Path.GetFileName(path), newBytes, _main.Document.Default) is { } note)
             await WarnAboutPartialPanoramasAsync([note]);
+    }
+
+    /// <summary>
+    /// Swaps the left and right halves of the scene's panorama (a 180° turn of the view)
+    /// and turns the scene's markers, opening view and compass with it, as one undo step.
+    /// Fixes an export that cut the subject in two at the image edges.
+    /// </summary>
+    internal async Task ShiftSceneHalfTurnAsync(Scene scene)
+    {
+        var store = _main.Document.Store;
+        if (store == null || string.IsNullOrEmpty(scene.Image)) return;
+
+        // Only an image that wraps all the way round has edges that meet; shifting a
+        // partial one would just put a hole in the middle of it.
+        var coverage = PanoramaCoverage.For(scene, _main.Document.Default);
+        if (coverage.Haov < 360)
+        {
+            await _main.ShowErrorAsync(T(S.CouldNotShiftImage), T(S.ShiftNeedsFullWidth, Fmt(coverage.Haov, "0.##")));
+            return;
+        }
+
+        var key      = scene.Image;
+        var oldBytes = store.GetImageBytes(key);
+        var newBytes = oldBytes == null ? null : PanoramaShifter.ShiftHalfTurn(oldBytes);
+        if (newBytes == null)
+        {
+            await _main.ShowErrorAsync(T(S.CouldNotShiftImage), T(S.ShiftCannotWriteImage));
+            return;
+        }
+
+        // Taken before anything moves so undo can put every angle back exactly.
+        var angles = new PanoramaShifter.HalfTurnAngles(scene);
+
+        _main.UndoStack.Execute(new DelegateAction(T(S.Undo_ShiftSceneHalfTurn),
+            redo: () => { SetSceneImage(scene, key, newBytes, replacesKey: key); angles.Apply(); },
+            undo: () => { SetSceneImage(scene, key, oldBytes, replacesKey: key); angles.Restore(); },
+            scene));
     }
 
     /// <summary>Removes a marker from its scene (recorded for undo by the change tracker).</summary>

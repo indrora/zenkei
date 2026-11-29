@@ -199,6 +199,9 @@
         <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ReplaceImage}}"
           Command="{Binding SceneList.ChangeSceneImageCommand}"
           Icon="{icx:SymbolIcon Symbol=ImageEdit}"/>
+        <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_ShiftHalfTurn}}"
+          Command="{Binding SceneList.ShiftSceneHalfTurnCommand}"
+          Icon="{icx:SymbolIcon Symbol=ArrowSwap}"/>
         <MenuItem Header="{l:Localize {x:Static res:StringsKeys.Menu_SetAsFirstScene}}"
           Command="{Binding SceneList.SetAsFirstSceneCommand}"
           Icon="{icx:SymbolIcon Symbol=Home}"/>
@@ -316,6 +319,11 @@
               <ic:SymbolIcon Symbol="ImageAdd"/>
               <TextBlock Text="{l:Localize {x:Static res:StringsKeys.AddScenes}}"/>
             </StackPanel>
+          </Button>
+
+          <Button Classes="tool" Command="{Binding SceneList.ShiftSceneHalfTurnCommand}"
+            ToolTip.Tip="{l:Localize {x:Static res:StringsKeys.Tip_ShiftHalfTurn}}">
+            <ic:SymbolIcon Symbol="ArrowSwap"/>
           </Button>
 
           <Rectangle Classes="toolSeparator"/>
