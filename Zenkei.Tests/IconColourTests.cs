@@ -213,16 +213,17 @@ public class IconColourTests : IDisposable
         Assert.Equal("#369", choice.Box.Text); // not rewritten under the cursor
         Assert.Equal(1, changes);
 
-        var red = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, "#E53935"));
+        var red = choice.PaletteButtons.Single(b => Equals(b.Tag, "#FFC800"));
         red.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-        Assert.Equal("#E53935", choice.Color);
-        Assert.Equal("#E53935", choice.Box.Text);
+        Assert.Equal("#FFC800", choice.Color);
+        Assert.Equal("#FFC800", choice.Box.Text);
         Assert.Equal(2, changes);
 
         choice.Color = "nonsense";     // ignored
-        Assert.Equal("#E53935", choice.Color);
+        Assert.Equal("#FFC800", choice.Color);
         Assert.Equal(2, changes);
-        Assert.Equal(ColorChoice.Palette.Count, window.GetVisualDescendants().OfType<Button>().Count());
+        // The palette buttons plus the swatch that opens the full picker.
+        Assert.Equal(ColorChoice.Palette.Count + 1, window.GetVisualDescendants().OfType<Button>().Count());
         window.Close();
     }
 
@@ -247,16 +248,16 @@ public class IconColourTests : IDisposable
         own.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
         Assert.True(choices[1].IsEnabled);
-        var purple = choices[1].GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Tag, "#8E24AA"));
+        var purple = choices[1].PaletteButtons.Single(b => Equals(b.Tag, "#000000"));
         purple.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(new IconSetChoice(MarkerIconTheme.Tabler, "anchor", "#FFC800", "#8E24AA"), dialog.Selection);
+        Assert.Equal(new IconSetChoice(MarkerIconTheme.Tabler, "anchor", "#FFC800", "#000000"), dialog.Selection);
 
         // The preview shows it as it will look on a marker.
         var preview = dialog.GetVisualDescendants().OfType<IconSetBrowserDialog.IconTile>().Last(t => t.Width == 40);
         Assert.Equal(Color.Parse("#FFC800"), preview.IconColor);
-        Assert.Equal(Color.Parse("#8E24AA"), preview.BadgeColor);
+        Assert.Equal(Color.Parse("#000000"), preview.BadgeColor);
         SaveFrame(dialog, "icon-set-browser-colours.png");
 
         // Unticking goes back to the marker type's colour.

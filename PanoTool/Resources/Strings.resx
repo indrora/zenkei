@@ -1602,7 +1602,7 @@ Tours are exported for the Pannellum web viewer.</value>
   </data>
   <data name="Prop_Title" xml:space="preserve">
     <value>Title</value>
-    <comment>TourInfo.cs</comment>
+    <comment>TourInfo.cs, AttachmentMarker.cs</comment>
   </data>
   <data name="Prop_TouchPanSpeed" xml:space="preserve">
     <value>Touch Pan Speed</value>
@@ -2296,5 +2296,29 @@ Add one from an icon set, or import an image of your own.</value>
   <data name="ZoomFit" xml:space="preserve">
     <value>Fit</value>
     <comment>PanoramaEditorView.axaml, PanoramaEditorViewModel.cs</comment>
+  </data>
+  <data name="Prop_Caption" xml:space="preserve">
+    <value>Caption</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Undo_EditAttachmentTitle" xml:space="preserve">
+    <value>Edit Attachment Title</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Undo_EditAttachmentCaption" xml:space="preserve">
+    <value>Edit Attachment Caption</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Desc_HeadingOfThePreviewWindowTheLabel" xml:space="preserve">
+    <value>Heading of the preview window; the label, then the file name, is used when empty</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="Desc_TextShownUnderTheFileInThe" xml:space="preserve">
+    <value>Text shown under the file in the preview window</value>
+    <comment>AttachmentMarker.cs</comment>
+  </data>
+  <data name="MoreColours" xml:space="preserve">
+    <value>More colours…</value>
+    <comment>ColorChoice.cs: button that opens the full colour picker</comment>
   </data>
 </root>

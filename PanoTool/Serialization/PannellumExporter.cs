@@ -475,7 +475,19 @@ public static class PannellumExporter
                 jw.WriteString("text", LinkLabel(lm));
                 // "URL" makes Pannellum open a new tab itself.  An embedded link must not
                 // have it; index.html attaches a click handler to "zkEmbed" instead.
-                jw.WriteString(lm.Embed && !string.IsNullOrWhiteSpace(lm.Url) ? "zkEmbed" : "URL", lm.Url);
+                // A video site's watch page cannot be framed, so a recognised address is
+                // swapped for the site's player; the original stays as the "open in a new
+                // tab" target (zkEmbedPage).
+                if (lm.Embed && !string.IsNullOrWhiteSpace(lm.Url))
+                {
+                    var player = EmbedUrls.ToPlayerUrl(lm.Url);
+                    jw.WriteString("zkEmbed", player ?? lm.Url);
+                    if (player != null) jw.WriteString("zkEmbedPage", lm.Url.Trim());
+                }
+                else
+                {
+                    jw.WriteString("URL", lm.Url);
+                }
                 break;
             case InfoMarker im:
                 jw.WriteString("type", "info");
@@ -485,8 +497,9 @@ public static class PannellumExporter
             {
                 var name = string.IsNullOrWhiteSpace(am.FileName) ? Path.GetFileName(am.File) : am.FileName.Trim();
                 jw.WriteString("type", "info");
-                jw.WriteString("text", !string.IsNullOrWhiteSpace(am.Text) ? am.Text.Trim()
-                                     : !string.IsNullOrEmpty(name)         ? name
+                jw.WriteString("text", !string.IsNullOrWhiteSpace(am.Text)  ? am.Text.Trim()
+                                     : !string.IsNullOrWhiteSpace(am.Title) ? am.Title.Trim()
+                                     : !string.IsNullOrEmpty(name)          ? name
                                      : "Attachment");
                 // index.html opens a preview for "zkAttachment"; without the file the
                 // marker is still shown, as a plain tooltip.
@@ -496,6 +509,8 @@ public static class PannellumExporter
                     jw.WriteString("url", url);
                     jw.WriteString("name", string.IsNullOrEmpty(name) ? Path.GetFileName(url) : name);
                     jw.WriteString("kind", AttachmentKind(name));
+                    if (!string.IsNullOrWhiteSpace(am.Title))   jw.WriteString("title", am.Title.Trim());
+                    if (!string.IsNullOrWhiteSpace(am.Caption)) jw.WriteString("caption", am.Caption.Trim());
                     jw.WriteEndObject();
                 }
                 break;
@@ -583,7 +598,8 @@ public static class PannellumExporter
                                        ? (string.IsNullOrWhiteSpace(target.Title) ? target.Id : target.Title)
                                        : sm.TargetScene,
             LinkMarker lm       => LinkLabel(lm),
-            AttachmentMarker am => !string.IsNullOrWhiteSpace(am.Text) ? am.Text : am.FileName,
+            AttachmentMarker am => !string.IsNullOrWhiteSpace(am.Text) ? am.Text
+                                 : !string.IsNullOrWhiteSpace(am.Title) ? am.Title : am.FileName,
             _                   => null,
         };
 

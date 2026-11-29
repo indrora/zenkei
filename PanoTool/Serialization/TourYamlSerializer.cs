@@ -283,6 +283,8 @@ public static class TourYamlSerializer
                 File     = GetString(node, "file") ?? "",
                 FileName = GetString(node, "name"),
                 Text     = GetString(node, "text"),
+                Title    = GetString(node, "title"),
+                Caption  = GetString(node, "caption"),
             },
             "scene" => new SceneMarker
             {
@@ -329,6 +331,8 @@ public static class TourYamlSerializer
                 node.Add("file", am.File);
                 if (!string.IsNullOrEmpty(am.FileName)) node.Add("name", am.FileName);
                 if (!string.IsNullOrEmpty(am.Text))     node.Add("text", am.Text);
+                if (!string.IsNullOrEmpty(am.Title))    node.Add("title", am.Title);
+                if (!string.IsNullOrEmpty(am.Caption))  node.Add("caption", am.Caption);
                 break;
             case SceneMarker sm:
                 node.Add("scene", sm.TargetScene);

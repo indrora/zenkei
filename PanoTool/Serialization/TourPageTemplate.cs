@@ -113,7 +113,10 @@ internal static class TourPageTemplate
     #zk-embed-media audio { width: min(520px, 90%); }
     #zk-embed-media p { max-width: 420px; padding: 24px; margin: 0; text-align: center;
       line-height: 1.5; opacity: 0.85; }
-    #zk-embed-frame[hidden], #zk-embed-media[hidden], #zk-embed-save[hidden] { display: none; }
+    #zk-embed-caption { margin: 0; padding: 10px 16px 12px; font-size: 13px; line-height: 1.5;
+      white-space: pre-wrap; max-height: 25%; overflow: auto; }
+    #zk-embed-frame[hidden], #zk-embed-media[hidden], #zk-embed-save[hidden],
+    #zk-embed-caption[hidden] { display: none; }
 
     /* ── Load failure ── */
     #zk-error { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -154,6 +157,7 @@ internal static class TourPageTemplate
       </div>
       <iframe id="zk-embed-frame" title="Preview" referrerpolicy="no-referrer"></iframe>
       <div id="zk-embed-media" hidden></div>
+      <p id="zk-embed-caption" hidden></p>
     </div>
   </div>
 
@@ -171,7 +175,8 @@ internal static class TourPageTemplate
     }
 
     // ── Preview window: embedded links and attachments ──────────────────────
-    // item: { url, title, kind, name }.  kind is 'page' for someone else's web page,
+    // item: { url, title, caption, kind, name, pageUrl }.  pageUrl is where "open in a new
+    // tab" goes when url is a video site's player rather than the page people know.  kind is 'page' for someone else's web page,
     // or how to show one of the tour's own files: 'image', 'video', 'audio', 'frame'
     // (PDF, text) or 'file' (no preview).  name is set for attachments and becomes
     // the download name.
@@ -181,7 +186,10 @@ internal static class TourPageTemplate
       media.textContent = '';
 
       $('zk-embed-title').textContent = item.title || item.name || item.url;
-      $('zk-embed-pop').href = item.url;
+      $('zk-embed-pop').href = item.pageUrl || item.url;
+      var caption = $('zk-embed-caption');
+      caption.textContent = item.caption || '';   // textContent: the caption is plain text
+      caption.hidden = !item.caption;
       var save = $('zk-embed-save');
       save.hidden = !item.name;
       if (item.name) {
@@ -211,8 +219,17 @@ internal static class TourPageTemplate
         // refuse to show a PDF inside a sandboxed frame.
         if (item.kind === 'page') {
           frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups');
+          // Video players: full screen, and a referrer.  YouTube refuses to play a video
+          // whose embedding page sends none (error 153), so "no-referrer" is only for
+          // the tour's own files.
+          frame.setAttribute('allow', 'autoplay; fullscreen; picture-in-picture; encrypted-media');
+          frame.setAttribute('allowfullscreen', '');
+          frame.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
         } else {
           frame.removeAttribute('sandbox');
+          frame.removeAttribute('allow');
+          frame.removeAttribute('allowfullscreen');
+          frame.setAttribute('referrerpolicy', 'no-referrer');
         }
         frame.src = item.url;
       }
@@ -396,12 +413,13 @@ internal static class TourPageTemplate
           }
           if (spot.zkEmbed) {
             spot.clickHandlerFunc = function () {
-              openViewer({ url: spot.zkEmbed, title: spot.text, kind: 'page' });
+              openViewer({ url: spot.zkEmbed, title: spot.text, kind: 'page', pageUrl: spot.zkEmbedPage });
             };
           } else if (spot.zkAttachment) {
             var file = spot.zkAttachment;
             spot.clickHandlerFunc = function () {
-              openViewer({ url: file.url, title: spot.text, kind: file.kind, name: file.name });
+              openViewer({ url: file.url, title: file.title || spot.text, caption: file.caption,
+                          kind: file.kind, name: file.name });
             };
           }
         });
